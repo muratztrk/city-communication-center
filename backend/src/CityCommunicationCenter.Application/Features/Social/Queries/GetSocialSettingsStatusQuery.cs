@@ -1,3 +1,5 @@
+using CityCommunicationCenter.Application.Features.EDevlet;
+
 namespace CityCommunicationCenter.Application.Features.Social;
 
 public sealed record GetSocialSettingsStatusQuery() : IQuery<SocialSettingsStatusResponse>;
@@ -40,9 +42,9 @@ public sealed class GetSocialSettingsStatusQueryHandler : IQueryHandler<GetSocia
                 !string.IsNullOrEmpty(settings?.WhatsApp?.PhoneNumberId),
                 !string.IsNullOrEmpty(settings?.WhatsApp?.BusinessAccountId)),
             new SocialChannelStatusResponse(
-                !string.IsNullOrEmpty(settings?.EDevlet?.ClientId) && !string.IsNullOrEmpty(settings?.EDevlet?.ClientSecret),
-                !string.IsNullOrEmpty(settings?.EDevlet?.ClientId),
-                !string.IsNullOrEmpty(settings?.EDevlet?.RedirectUri)),
+                EDevletCitizenRequestDefaults.IsConfigured(settings?.EDevlet),
+                !string.IsNullOrWhiteSpace(settings?.EDevlet?.BelediyeKodu) || !string.IsNullOrWhiteSpace(settings?.EDevlet?.ClientId),
+                !string.IsNullOrWhiteSpace(settings?.EDevlet?.SoapKullaniciAdi) || !string.IsNullOrWhiteSpace(settings?.EDevlet?.RedirectUri)),
             new SocialChannelStatusResponse(
                 !string.IsNullOrEmpty(settings?.Email?.ImapHost) && !string.IsNullOrEmpty(settings?.Email?.ImapUser),
                 !string.IsNullOrEmpty(settings?.Email?.ImapHost),

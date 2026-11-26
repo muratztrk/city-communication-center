@@ -10,6 +10,14 @@ public sealed class EDevletBasvuruController : ApiControllerBase
 
     public EDevletBasvuruController(IMediator sender) => _sender = sender;
 
+    [HttpGet("channel-active")]
+    [ProducesResponseType<EDevletChannelActiveResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<EDevletChannelActiveResponse>> GetChannelActive(CancellationToken cancellationToken)
+    {
+        var active = await _sender.Send(new GetEDevletChannelActiveQuery(), cancellationToken);
+        return Ok(new EDevletChannelActiveResponse(active));
+    }
+
     [HttpGet]
     [ProducesResponseType<IEnumerable<EDevletBasvuruSummaryResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IEnumerable<EDevletBasvuruSummaryResponse>>> GetBasvurular(

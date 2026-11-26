@@ -1414,6 +1414,8 @@ export interface EDevletBasvuruSummary {
   jobDisplayNumber: string | null
   reopenedAtUtc: string | null
   citizenNotes: { at: string; kind: string; text: string }[]
+  source?: 'TalepOneri' | 'Bilgilendirme' | string
+  citizenPhone?: string | null
 }
 
 /** Vatandaşa Gönderilecek Mesaj Onayı grid satırı (card #2039). */

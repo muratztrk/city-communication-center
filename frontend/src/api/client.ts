@@ -2489,6 +2489,12 @@ export const api = {
     await ensureOk(response, i18n.t('errors.edevletDailyPlanDuplicateFailed', 'Faaliyet planı oluşturulamadı.'))
   },
 
+  async getEDevletChannelActive(): Promise<{ active: boolean }> {
+    const response = await fetchWithCredentials(`${API_BASE}/edevlet/basvurular/channel-active`, { headers: await getAuthHeaders() })
+    await ensureOk(response, i18n.t('errors.edevletBasvurularLoadFailed', 'e-Devlet başvuruları yüklenemedi.'))
+    return response.json()
+  },
+
   async getEDevletBasvurular(status?: string): Promise<EDevletBasvuruSummary[]> {
     const query = status ? `?status=${encodeURIComponent(status)}` : ''
     const response = await fetchWithCredentials(`${API_BASE}/edevlet/basvurular${query}`, { headers: await getAuthHeaders() })

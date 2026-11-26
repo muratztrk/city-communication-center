@@ -1,3 +1,12 @@
+## Round 1510 — e-Devlet aktif, menü ve başvuru grid'i
+
+- [x] Yapılandırılmış e-Devlet (SOAP veya OAuth) Ayarlar'da Aktif görünür (#4312).
+- [x] Aktif e-Devlet sol menüde WhatsApp'ın hemen altında (#4313).
+- [x] e-Devlet sayfası Birime Gelen Talepler grid'i; Onay Bekleyen / Onaylanan / Tümü (#4314).
+- [x] Vatandaş talep no `VT-yıl-sıra` olarak takip numarasından gelir (#4315).
+- [x] Detayda Başvuru Türü: seçilen tip veya Bilgilendirilme İsteği (#4316).
+- [x] Talep başlığı her kayıtta `e-Devlet Vatandaş Talebi`; açıklama SOAP detayından gelir (#4321).
+
 ## Round 1509 — son giriş ortala
 
 - [x] Kullanıcılar gridinde Durum altındaki son giriş tarihi ve saati sütunda ortalanır (#4300).

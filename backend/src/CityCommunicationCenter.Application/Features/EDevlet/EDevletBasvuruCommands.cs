@@ -36,7 +36,7 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             .OrderByDescending(entity => entity.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
-        return entities
+        var rows = entities
             .Select(entity => new EDevletBasvuruSummaryResponse(
                 entity.BasvuruId,
                 entity.TakipNo,
@@ -55,8 +55,60 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
                 entity.ReopenedAtUtc,
                 entity.GetCitizenNotes()
                     .Select(note => new EDevletBasvuruNoteResponse(note.At, note.Kind, note.Text))
-                    .ToList()))
+                    .ToList(),
+                EDevletCitizenRequestSources.Request,
+                DeserializePhones(entity.PhoneNumbersJson).FirstOrDefault()))
             .ToList();
+
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            return rows;
+        }
+
+        var notices = await _dbContext.BilgilendirmeIstekleri
+            .AsNoTracking()
+            .Where(entity => entity.TenantId == tenantId)
+            .OrderByDescending(entity => entity.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        rows.AddRange(notices.Select(entity => new EDevletBasvuruSummaryResponse(
+            entity.BilgilendirmeIstegiId,
+            string.Empty,
+            entity.Adi,
+            entity.Soyadi,
+            EDevletCitizenRequestDefaults.InformationRequestType,
+            string.Empty,
+            null,
+            null,
+            entity.IsActive ? "Active" : "Cancelled",
+            entity.CreatedAtUtc,
+            null,
+            null,
+            null,
+            [],
+            EDevletCitizenRequestSources.Information,
+            string.Join(' ', new[] { entity.CepUlkeKodu, entity.CepTelefonNo }.Where(part => !string.IsNullOrWhiteSpace(part))))));
+
+        return rows
+            .OrderByDescending(row => row.CreatedAtUtc)
+            .ToList();
+    }
+
+    private static IReadOnlyList<string> DeserializePhones(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return Array.Empty<string>();
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
+        }
+        catch (JsonException)
+        {
+            return Array.Empty<string>();
+        }
     }
 }
 
@@ -222,10 +274,18 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
             ? DeserializePhones(basvuru.PhoneNumbersJson).FirstOrDefault()
             : request.CitizenPhone.Trim();
 
+        var description = string.IsNullOrWhiteSpace(request.Description)
+            ? (basvuru.Description ?? string.Empty).Trim()
+            : request.Description.Trim();
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            throw ValidationExceptionFactory.Field(nameof(request.Description), "İş açıklaması zorunludur.");
+        }
+
         var jobSummary = await _sender.Send(new CreateJobCommand(
             request.ActorUserId,
-            request.Title,
-            request.Description,
+            EDevletCitizenRequestDefaults.Title,
+            description,
             request.OwnerDepartmentId,
             OwnerUserIds: null,
             request.Priority,
@@ -268,5 +328,28 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
         {
             return Array.Empty<string>();
         }
+    }
+}
+
+public sealed record GetEDevletChannelActiveQuery : IQuery<bool>;
+
+public sealed class GetEDevletChannelActiveQueryHandler : IQueryHandler<GetEDevletChannelActiveQuery, bool>
+{
+    private readonly ISocialMediaSettingsProvider _settingsProvider;
+    private readonly ITenantContextAccessor _tenantContextAccessor;
+
+    public GetEDevletChannelActiveQueryHandler(
+        ISocialMediaSettingsProvider settingsProvider,
+        ITenantContextAccessor tenantContextAccessor)
+    {
+        _settingsProvider = settingsProvider;
+        _tenantContextAccessor = tenantContextAccessor;
+    }
+
+    public ValueTask<bool> Handle(GetEDevletChannelActiveQuery request, CancellationToken cancellationToken)
+    {
+        var tenantId = _tenantContextAccessor.GetCurrent().RequireTenantId();
+        var settings = _settingsProvider.GetSettings(tenantId);
+        return ValueTask.FromResult(EDevletCitizenRequestDefaults.IsConfigured(settings?.EDevlet));
     }
 }

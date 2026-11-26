@@ -397,6 +397,14 @@ export function AppShell() {
     [user, accessVersion],
   )
 
+  const edevletChannelQuery = useQuery({
+    queryKey: queryKeys.edevlet.channelActive(),
+    queryFn: () => api.getEDevletChannelActive(),
+    enabled: Boolean(user?.userId),
+    staleTime: 60_000,
+  })
+  const edevletChannelActive = edevletChannelQuery.data?.active === true
+
   const pendingCitizenMessageApprovalQuery = useQuery({
     queryKey: queryKeys.citizenMessageApprovals.pendingCount(),
     queryFn: async () => {
@@ -520,6 +528,9 @@ export function AppShell() {
     // Vatandaş Talepleri grubu: WhatsApp + Sms Onayı — aynı emphasized hiza/punto (#621 / #6a6b6c8e).
     { pageKey: 'social' as const, path: '/social', label: t('nav.social'), icon: MessageSquareMore, children: [
       { path: '/whatsapp', label: t('whatsapp.navTitle', 'WhatsApp'), iconImageSrc: '/icons/whatsapp.webp', emphasized: true, badgeCount: waitingWhatsAppReplyCount || undefined },
+      ...(edevletChannelActive
+        ? [{ path: '/edevlet/basvurular', label: t('nav.edevletBasvurular', 'e-Devlet'), iconImageSrc: '/icons/e-devlet.png', emphasized: true }]
+        : []),
       { pageKey: 'smsDeliveryApproval' as const, path: '/sms-delivery-approval', label: t('nav.smsDeliveryApproval', 'Sms Onayı'), icon: MessageSquareText, emphasized: true, badgeCount: pendingSmsDeliveryApprovalCount },
     ] },
     { pageKey: 'returnedCitizenRequests' as const, path: '/returned-citizen-requests', label: t('nav.returnedCitizenRequests', 'İade Edilen Talepler').replace('\n', ' '), icon: Undo2, emphasized: true, badgeCount: returnedCitizenRequestsNavCount || undefined, requiredRole: 'Operator' },
@@ -730,6 +741,7 @@ export function AppShell() {
     display: t('nav.display'),
     social: t('nav.social'),
     whatsapp: 'WhatsApp',
+    basvurular: t('nav.edevletBasvurular', 'e-Devlet'),
     'citizen-request-map': t('nav.citizenRequestMap', 'Vatandaş Talep Haritası'),
     'citizen-directory': t('nav.citizenDirectory', 'Vatandaş Bilgi Listesi'),
     'citizen-message-approval': t('nav.citizenMessageApprovalBreadcrumb', 'Vatandaş Mesaj Onayı'),
@@ -755,6 +767,7 @@ export function AppShell() {
     jobs: t('nav.incomingRequests', 'Birime Gelen Talepler'),
     display: t('nav.display'),
     whatsapp: t('nav.social', 'Vatandaş Talepleri'),
+    basvurular: t('nav.social', 'Vatandaş Talepleri'),
     'sms-delivery-approval': t('nav.social', 'Vatandaş Talepleri'),
     departments: t('nav.groupAdmin'),
     users: t('nav.groupAdmin'),
@@ -776,6 +789,7 @@ export function AppShell() {
     jobs: FolderKanban,
     display: MonitorUp,
     whatsapp: MessageSquareMore,
+    basvurular: MessageSquareMore,
     'sms-delivery-approval': MessageSquareMore,
     departments: Building,
     users: Users,
@@ -802,6 +816,7 @@ export function AppShell() {
     jobs: FolderKanban,
     display: MonitorUp,
     social: MessageSquareMore,
+    basvurular: MessageSquareMore,
     'citizen-message-approval': Send,
     'sms-delivery-approval': MessageSquareText,
     departments: Building,
@@ -819,7 +834,11 @@ export function AppShell() {
   const currentBreadcrumbLabel = currentBreadcrumbSegment ? requestKindBreadcrumbLabel || breadcrumbLabels[currentBreadcrumbSegment] || currentBreadcrumbSegment : null
   const CurrentBreadcrumbParentIcon = currentBreadcrumbSegment ? (requestKindBreadcrumbLabel ? ClipboardPlus : breadcrumbParentIcon[currentBreadcrumbSegment]) : null
   const CurrentBreadcrumbIcon = currentBreadcrumbSegment ? (requestKindBreadcrumbLabel ? requestKindIcons[requestKindParam] : breadcrumbIcon[currentBreadcrumbSegment]) : null
-  const currentBreadcrumbIconImageSrc = currentBreadcrumbSegment === 'whatsapp' ? '/icons/whatsapp.webp' : null
+  const currentBreadcrumbIconImageSrc = currentBreadcrumbSegment === 'whatsapp'
+    ? '/icons/whatsapp.webp'
+    : currentBreadcrumbSegment === 'basvurular'
+      ? '/icons/e-devlet.png'
+      : null
 
   return (
     <div className="flex min-h-dvh flex-col bg-[color:var(--color-sidebar)] lg:h-dvh lg:overflow-hidden">

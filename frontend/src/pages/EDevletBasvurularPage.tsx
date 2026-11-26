@@ -1,5 +1,6 @@
-import { Search, X } from 'lucide-react'
+import { FileText, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -25,11 +26,15 @@ type ConvertForm = {
   priority: string
 }
 
-type BasvuruScope = 'pending' | 'processed'
+type BasvuruScope = 'pending' | 'approved' | 'all'
 
 type BasvuruRowView = EDevletBasvuruSummary & {
   citizenName: string
+  citizenRequestNo: string
+  requestTitle: string
 }
+
+const DEFAULT_TITLE = 'e-Devlet Vatandaş Talebi'
 
 const EMPTY_FORM: ConvertForm = {
   title: '',
@@ -40,11 +45,21 @@ const EMPTY_FORM: ConvertForm = {
 }
 
 const SCOPE_FILTERS: Array<{ value: BasvuruScope; labelKey: string; fallback: string; chipClass: string }> = [
-  { value: 'pending', labelKey: 'edevletBasvurular.scope.pending', fallback: 'Onay Bekleyen', chipClass: 'scope-chip--approved' },
-  { value: 'processed', labelKey: 'edevletBasvurular.scope.processed', fallback: 'İşlenen Başvurular', chipClass: 'scope-chip--all' },
+  { value: 'pending', labelKey: 'edevletBasvurular.scope.pending', fallback: 'Onay Bekleyen', chipClass: 'scope-chip--pending' },
+  { value: 'approved', labelKey: 'edevletBasvurular.scope.approved', fallback: 'Onaylanan', chipClass: 'scope-chip--completed' },
+  { value: 'all', labelKey: 'edevletBasvurular.scope.all', fallback: 'Tümü', chipClass: 'scope-chip--all' },
 ]
 
-const SEARCH_COLUMN_KEYS = ['takipNo', 'citizenName', 'basvuruTipi', 'mahalleAdi', 'sokakCaddeAdi', 'description'] as const
+const SEARCH_COLUMN_KEYS = ['citizenRequestNo', 'citizenName', 'requestTitle', 'basvuruTipi', 'description'] as const
+
+function citizenRequestNo(takipNo: string) {
+  const match = /^ED-(\d{4})-(\d+)$/.exec(takipNo.trim())
+  return match ? `VT-${match[1]}-${match[2]}` : ''
+}
+
+function isInformationRequest(row: EDevletBasvuruSummary) {
+  return row.source === 'Bilgilendirme'
+}
 
 function formatDateTime(value: string | null | undefined, locale: string) {
   if (!value) return ''
@@ -57,10 +72,12 @@ function formatDateTime(value: string | null | undefined, locale: string) {
   })
 }
 
-function isPendingScope(scope: BasvuruScope, row: EDevletBasvuruSummary) {
+function isInScope(scope: BasvuruScope, row: EDevletBasvuruSummary) {
+  if (scope === 'all') return true
+  if (isInformationRequest(row)) return false
   return scope === 'pending'
     ? row.status === 'PendingReview'
-    : row.status !== 'PendingReview'
+    : row.status === 'ConvertedToJob'
 }
 
 export function EDevletBasvurularPage() {
@@ -69,7 +86,7 @@ export function EDevletBasvurularPage() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const scopeParam = searchParams.get('view')
-  const scope: BasvuruScope = scopeParam === 'processed' ? 'processed' : 'pending'
+  const scope: BasvuruScope = scopeParam === 'approved' || scopeParam === 'all' ? scopeParam : 'pending'
 
   const [rows, setRows] = useState<EDevletBasvuruSummary[]>([])
   const [departments, setDepartments] = useState<Department[]>([])
@@ -110,16 +127,20 @@ export function EDevletBasvurularPage() {
 
   const getColumnValue = useCallback((key: string, row: BasvuruRowView): string => {
     if (key === 'citizenName') return row.citizenName
+    if (key === 'citizenRequestNo') return row.citizenRequestNo
+    if (key === 'requestTitle') return row.requestTitle
     if (key === 'createdAtUtc') return formatDateTime(row.createdAtUtc, locale)
     return String((row as unknown as Record<string, unknown>)[key] ?? '')
   }, [locale])
 
   const scopedRows = useMemo(
     () => rows
-      .filter(row => isPendingScope(scope, row))
+      .filter(row => isInScope(scope, row))
       .map(row => ({
         ...row,
         citizenName: `${row.citizenFirstName} ${row.citizenLastName}`.trim(),
+        citizenRequestNo: citizenRequestNo(row.takipNo),
+        requestTitle: DEFAULT_TITLE,
       })),
     [rows, scope],
   )
@@ -140,7 +161,11 @@ export function EDevletBasvurularPage() {
         SEARCH_COLUMN_KEYS.some(key => {
           const display = key === 'citizenName'
             ? row.citizenName
-            : String(row[key] ?? '')
+            : key === 'citizenRequestNo'
+              ? row.citizenRequestNo
+              : key === 'requestTitle'
+                ? row.requestTitle
+                : String(row[key] ?? '')
           return display.toLocaleLowerCase('tr').includes(query)
         }),
       )
@@ -194,7 +219,7 @@ export function EDevletBasvurularPage() {
   function openConvert(row: EDevletBasvuruSummary) {
     setSelected(row)
     setForm({
-      title: `${row.basvuruTipi} - ${row.takipNo}`,
+      title: DEFAULT_TITLE,
       description: row.description,
       ownerDepartmentId: departments[0]?.departmentId ?? '',
       targetDepartmentId: '',
@@ -208,7 +233,7 @@ export function EDevletBasvurularPage() {
     setError(null)
     try {
       const job: JobSummary = await api.convertEDevletBasvuruToJob(selected.basvuruId, {
-        title: form.title.trim(),
+        title: DEFAULT_TITLE,
         description: form.description.trim(),
         ownerDepartmentId: form.ownerDepartmentId,
         priority: form.priority,
@@ -289,68 +314,48 @@ export function EDevletBasvurularPage() {
       ) : (
         <section className="section-card desktop-page-fill">
           <div className="table-wrap desktop-panel-scroll">
-            <table className="data-table jobs-table data-table--zebra">
+            <table className="data-table jobs-table data-table--zebra my-requests-table incoming-requests-table incoming-requests-table--details-only">
               <thead>
                 <tr>
                   <th className="w-10 text-center">{t('common.rowNo', 'Sıra')}</th>
-                  <FilterableTh filterKey="takipNo" filterValue={filters.takipNo ?? ''} onFilter={setFilter} sortKey="takipNo" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletBasvurular.trackingNo', 'Takip No')}</FilterableTh>
-                  <FilterableTh filterKey="createdAtUtc" filterValue={filters.createdAtUtc ?? ''} onFilter={setFilter} sortKey="createdAtUtc" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('common.date', 'Tarih')}</FilterableTh>
-                  <FilterableTh filterKey="citizenName" filterValue={filters.citizenName ?? ''} onFilter={setFilter} sortKey="citizenName" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletBasvurular.citizen', 'Başvuran')}</FilterableTh>
-                  <FilterableTh filterKey="basvuruTipi" filterValue={filters.basvuruTipi ?? ''} onFilter={setFilter} sortKey="basvuruTipi" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletBasvurular.type', 'Tip')}</FilterableTh>
-                  <FilterableTh filterKey="mahalleAdi" filterValue={filters.mahalleAdi ?? ''} onFilter={setFilter} sortKey="mahalleAdi" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletActivityPlans.columns.neighborhood', 'Mahalle')}</FilterableTh>
-                  <FilterableTh filterKey="sokakCaddeAdi" filterValue={filters.sokakCaddeAdi ?? ''} onFilter={setFilter} sortKey="sokakCaddeAdi" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletActivityPlans.columns.street', 'Cadde/Sokak')}</FilterableTh>
-                  <FilterableTh filterKey="description" filterValue={filters.description ?? ''} onFilter={setFilter} sortKey="description" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletBasvurular.summary', 'Açıklama')}</FilterableTh>
-                  <th className="text-center">{t('edevletActivityPlans.columns.actions', 'İşlemler')}</th>
+                  <FilterableTh filterKey="citizenRequestNo" filterValue={filters.citizenRequestNo ?? ''} onFilter={setFilter} sortKey="citizenRequestNo" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('incomingRequests.columns.requestNo', 'Talep No')}</FilterableTh>
+                  <FilterableTh filterKey="createdAtUtc" filterValue={filters.createdAtUtc ?? ''} onFilter={setFilter} sortKey="createdAtUtc" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('incomingRequests.columns.requestDate', 'Talep Tarihi')}</FilterableTh>
+                  <FilterableTh filterKey="citizenName" filterValue={filters.citizenName ?? ''} onFilter={setFilter} sortKey="citizenName" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletBasvurular.citizenName', 'Vatandaş Adı')}</FilterableTh>
+                  <FilterableTh filterKey="requestTitle" filterValue={filters.requestTitle ?? ''} onFilter={setFilter} sortKey="requestTitle" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.title', 'Başlık')}</FilterableTh>
+                  <FilterableTh filterKey="dueDate" filterValue={filters.dueDate ?? ''} onFilter={setFilter} sortKey="dueDate" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.dueDate', 'Son Tarih')}</FilterableTh>
+                  <th>{t('jobs.columns.actions', 'İşlemler')}</th>
                 </tr>
               </thead>
               <tbody>
                 {paginatedRows.map((row, index) => (
-                  <tr key={row.basvuruId}>
+                  <tr key={`${row.source ?? 'TalepOneri'}-${row.basvuruId}`}>
                     <td className="text-center text-xs font-bold text-slate-400 tabular-nums">{(currentPage - 1) * pageSize + index + 1}</td>
                     <td className="table-number-cell font-mono text-xs text-slate-500">
-                      <div className="table-number-cell__value">{row.takipNo}</div>
+                      <div className="table-number-cell__value">{row.citizenRequestNo || '—'}</div>
                     </td>
                     <td><DateCell value={row.createdAtUtc} locale={locale} /></td>
-                    <td>{row.citizenName}</td>
-                    <td>{row.basvuruTipi}</td>
-                    <td>{row.mahalleAdi ?? '—'}</td>
-                    <td>{row.sokakCaddeAdi ?? '—'}</td>
-                    <td className="max-w-xs truncate" title={row.description}>{row.description}</td>
+                    <td className="font-semibold">{row.citizenName || '—'}</td>
+                    <td className="font-semibold">{row.requestTitle}</td>
+                    <td className="text-center text-slate-400">—</td>
                     <td className="actions-cell">
-                      <div className="flex flex-wrap items-center justify-center gap-2">
-                        {row.reopenedAtUtc ? (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">
-                            {t('edevletBasvurular.reopened', 'Tekrar Açıldı')}
-                          </span>
-                        ) : null}
-                        {row.citizenNotes.length > 0 ? (
-                          <span
-                            className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700"
-                            title={row.citizenNotes.map(note => note.text).join('\n')}
-                          >
-                            {t('edevletBasvurular.citizenNotes', 'Vatandaş Notu')} ({row.citizenNotes.length})
-                          </span>
-                        ) : null}
-                        {row.status === 'PendingReview' ? (
-                          <Button type="button" size="sm" onClick={() => openConvert(row)}>
-                            {t('edevletBasvurular.convert', 'Talebe Dönüştür')}
-                          </Button>
-                        ) : row.jobDisplayNumber ? (
-                          <span className="text-xs font-medium text-slate-600">{row.jobDisplayNumber}</span>
-                        ) : (
-                          <span className="text-xs text-slate-400">—</span>
-                        )}
+                      <div className="request-actions">
+                        <Button size="sm" variant="secondary" className="inline-flex items-center gap-1.5" onClick={() => openConvert(row)}>
+                          <FileText className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          {t('jobs.actions.details', 'Detaylar')}
+                        </Button>
                       </div>
                     </td>
                   </tr>
                 ))}
                 {sortedRows.length === 0 ? (
                   <TableEmptyStateRows
-                    columnCount={9}
+                    columnCount={7}
                     message={
                       scope === 'pending'
                         ? t('edevletBasvurular.empty', 'Onay bekleyen e-Devlet başvurusu yok.')
-                        : t('edevletBasvurular.emptyProcessed', 'İşlenmiş e-Devlet başvurusu bulunmuyor.')
+                        : scope === 'approved'
+                          ? t('edevletBasvurular.emptyApproved', 'Onaylanan e-Devlet başvurusu yok.')
+                          : t('edevletBasvurular.emptyAll', 'e-Devlet başvurusu bulunmuyor.')
                     }
                   />
                 ) : null}
@@ -367,59 +372,84 @@ export function EDevletBasvurularPage() {
         </section>
       )}
 
-      {selected ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-2xl rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[color:var(--color-background)] p-6 shadow-xl">
-            <h2 className="text-lg font-semibold">{t('edevletBasvurular.convertTitle', 'e-Devlet Başvurusunu Talebe Dönüştür')}</h2>
-            <p className="mt-1 text-sm text-[color:var(--color-muted-foreground)]">{selected.takipNo}</p>
-            <div className="mt-4 grid gap-3">
-              {selected.citizenNotes.length > 0 ? (
-                <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-slate-50 p-3 text-sm">
-                  <div className="mb-1 font-semibold">{t('edevletBasvurular.citizenNotes', 'Vatandaş Notu')}</div>
-                  <ul className="grid max-h-28 gap-1 overflow-y-auto">
-                    {selected.citizenNotes.map(note => (
-                      <li key={`${note.at}-${note.kind}`}>
-                        <span className="text-xs text-slate-400">{formatDateTime(note.at, locale)}</span>{' '}
-                        {note.kind === 'TekrarAcma' ? `${t('edevletBasvurular.reopened', 'Tekrar Açıldı')}: ` : ''}{note.text}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              <label className="grid gap-1 text-sm">
-                <span>{t('jobs.fields.title', 'Başlık')}</span>
-                <input className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-              </label>
-              <label className="grid gap-1 text-sm">
-                <span>{t('jobs.fields.description', 'Açıklama')} <span className="text-xs font-normal text-slate-400">(Max 400 karakter)</span> <span className="text-red-500">*</span></span>
-                <textarea className="min-h-28 max-h-28 resize-none overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} maxLength={400} />
-              </label>
-              <label className="grid gap-1 text-sm">
-                <span>{t('jobs.fields.ownerDepartment', 'Sahip Müdürlük')}</span>
-                <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.ownerDepartmentId} onChange={e => setForm({ ...form, ownerDepartmentId: e.target.value })}>
-                  {departments.map(dept => (
-                    <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm">
-                <span>{t('jobs.fields.targetDepartment', 'Hedef Birim')}</span>
-                <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.targetDepartmentId} onChange={e => setForm({ ...form, targetDepartmentId: e.target.value })}>
-                  <option value="">{t('common.optional', 'Opsiyonel')}</option>
-                  {departments.filter(dept => dept.departmentId !== form.ownerDepartmentId).map(dept => (
-                    <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
-                  ))}
-                </select>
-              </label>
+      {selected ? createPortal(
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[min(85dvh,52rem)] w-full max-w-2xl overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[color:var(--color-background)] p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">{DEFAULT_TITLE}</h2>
+                <p className="mt-1 text-sm text-[color:var(--color-muted-foreground)]">{citizenRequestNo(selected.takipNo) || selected.takipNo || '—'}</p>
+              </div>
+              <button type="button" className="text-slate-400" onClick={() => setSelected(null)} aria-label={t('common.close', 'Kapat')}>
+                <X className="size-5" />
+              </button>
             </div>
+            <div className="mt-4">
+              <h3 className="text-sm font-bold text-slate-700">{t('jobs.detail.requestInfoFields', 'Talep Bilgileri')}</h3>
+              <dl className="mt-2 grid gap-2 text-sm">
+                <div className="grid grid-cols-[9rem_1fr] gap-2">
+                  <dt className="text-slate-500">{t('edevletBasvurular.citizenName', 'Vatandaş Adı')}</dt>
+                  <dd>{`${selected.citizenFirstName} ${selected.citizenLastName}`.trim() || '—'}</dd>
+                </div>
+                <div className="grid grid-cols-[9rem_1fr] gap-2">
+                  <dt className="text-slate-500">{t('jobs.fields.phone', 'Telefon')}</dt>
+                  <dd>{selected.citizenPhone?.trim() || '—'}</dd>
+                </div>
+                <div className="grid grid-cols-[9rem_1fr] gap-2">
+                  <dt className="text-slate-500">{t('edevletBasvurular.applicationType', 'Başvuru Türü')}</dt>
+                  <dd>{selected.basvuruTipi || '—'}</dd>
+                </div>
+                <div className="grid grid-cols-[9rem_1fr] gap-2">
+                  <dt className="text-slate-500">{t('jobs.fields.description', 'Talep Açıklama')}</dt>
+                  <dd className="whitespace-pre-wrap">{selected.description?.trim() || '—'}</dd>
+                </div>
+              </dl>
+            </div>
+            {selected.citizenNotes.length > 0 ? (
+              <div className="mt-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-slate-50 p-3 text-sm">
+                <div className="mb-1 font-semibold">{t('edevletBasvurular.citizenNotes', 'Vatandaş Notu')}</div>
+                <ul className="grid max-h-28 gap-1 overflow-y-auto">
+                  {selected.citizenNotes.map(note => (
+                    <li key={`${note.at}-${note.kind}`}>
+                      <span className="text-xs text-slate-400">{formatDateTime(note.at, locale)}</span>{' '}
+                      {note.kind === 'TekrarAcma' ? `${t('edevletBasvurular.reopened', 'Tekrar Açıldı')}: ` : ''}{note.text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {selected.status === 'PendingReview' && !isInformationRequest(selected) ? (
+              <div className="mt-4 grid gap-3">
+                <label className="grid gap-1 text-sm">
+                  <span>{t('jobs.fields.ownerDepartment', 'Sahip Müdürlük')}</span>
+                  <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.ownerDepartmentId} onChange={e => setForm({ ...form, ownerDepartmentId: e.target.value })}>
+                    {departments.map(dept => (
+                      <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm">
+                  <span>{t('jobs.fields.targetDepartment', 'Hedef Birim')}</span>
+                  <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.targetDepartmentId} onChange={e => setForm({ ...form, targetDepartmentId: e.target.value })}>
+                    <option value="">{t('common.optional', 'Opsiyonel')}</option>
+                    {departments.filter(dept => dept.departmentId !== form.ownerDepartmentId).map(dept => (
+                      <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : null}
             <div className="mt-6 flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setSelected(null)} disabled={submitting}>{t('common.cancel', 'İptal')}</Button>
-              <Button onClick={() => void submitConvert()} disabled={submitting || !form.title.trim() || !form.description.trim() || !form.ownerDepartmentId}>
-                {submitting ? t('common.saving', 'Kaydediliyor...') : t('edevletBasvurular.convertConfirm', 'Talep Oluştur')}
-              </Button>
+              <Button variant="secondary" onClick={() => setSelected(null)} disabled={submitting}>{t('common.close', 'Kapat')}</Button>
+              {selected.status === 'PendingReview' && !isInformationRequest(selected) ? (
+                <Button onClick={() => void submitConvert()} disabled={submitting || !form.description.trim() || !form.ownerDepartmentId}>
+                  {submitting ? t('common.saving', 'Kaydediliyor...') : t('edevletBasvurular.convertConfirm', 'Talep Oluştur')}
+                </Button>
+              ) : null}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   )

@@ -14,7 +14,17 @@ public sealed record EDevletBasvuruSummaryResponse(
     Guid? JobId,
     string? JobDisplayNumber,
     DateTimeOffset? ReopenedAtUtc,
-    IReadOnlyList<EDevletBasvuruNoteResponse> CitizenNotes);
+    IReadOnlyList<EDevletBasvuruNoteResponse> CitizenNotes,
+    string Source = EDevletCitizenRequestSources.Request,
+    string? CitizenPhone = null);
+
+public static class EDevletCitizenRequestSources
+{
+    public const string Request = "TalepOneri";
+    public const string Information = "Bilgilendirme";
+}
+
+public sealed record EDevletChannelActiveResponse(bool Active);
 
 public sealed record EDevletBasvuruDetailResponse(
     Guid BasvuruId,

@@ -1,4 +1,4 @@
-import { Check, FileText, PenLine, Search, X } from 'lucide-react'
+import { CalendarClock, Check, FileText, PenLine, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -440,7 +440,12 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
                             </StatusPill>
                             )
                           })()
-                          : <span className="text-[0.875rem] font-semibold text-sky-500">{t('citizenMessageApproval.pendingApprover', 'Onay Bekleyen')}</span>
+                          : (
+                            <span className="inline-flex items-center gap-1 text-[0.875rem] font-semibold text-[#0ea5e9]">
+                              <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+                              {t('citizenMessageApproval.pendingApprover', 'Onay Bekleyen')}
+                            </span>
+                          )
                       ) : (() => {
                         const statusDate = row.status === 'Completed' ? row.completedAtUtc
                           : row.status === 'Cancelled' ? row.updatedAtUtc

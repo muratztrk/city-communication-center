@@ -200,6 +200,15 @@ public sealed partial class BelediyeSoapOperations : IBelediyeSoapOperations
             .MaxAsync(entity => (int?)entity.BasvuruNumber, cancellationToken) ?? 0;
         nextNumber += 1;
         var takipNo = FormatTakipNo(year, nextNumber);
+        var socialMax = await _dbContext.SocialMessages
+            .IgnoreQueryFilters()
+            .Where(message => message.TenantId == tenantId && message.CitizenRequestNumberYear == year)
+            .MaxAsync(message => (int?)message.CitizenRequestNumber, cancellationToken) ?? 0;
+        var edevletMax = await _dbContext.EDevletBasvurular
+            .IgnoreQueryFilters()
+            .Where(entity => entity.TenantId == tenantId && entity.CitizenRequestNumberYear == year)
+            .MaxAsync(entity => (int?)entity.CitizenRequestNumber, cancellationToken) ?? 0;
+        var citizenRequestNumber = Math.Max(socialMax, edevletMax) + 1;
 
         var basvuru = new EDevletBasvuru
         {
@@ -208,6 +217,8 @@ public sealed partial class BelediyeSoapOperations : IBelediyeSoapOperations
             TakipNo = takipNo,
             BasvuruNumber = nextNumber,
             BasvuruNumberYear = year,
+            CitizenRequestNumber = citizenRequestNumber,
+            CitizenRequestNumberYear = year,
             CitizenTcKimlikNo = request.TcKimlikNo.Trim(),
             CitizenFirstName = request.Adi.Trim(),
             CitizenLastName = request.Soyadi.Trim(),

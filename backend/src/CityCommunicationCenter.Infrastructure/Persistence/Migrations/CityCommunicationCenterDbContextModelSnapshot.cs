@@ -828,6 +828,14 @@ namespace CityCommunicationCenter.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("basvurunumberyear");
 
+                    b.Property<int?>("CitizenRequestNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("citizenrequestnumber");
+
+                    b.Property<int?>("CitizenRequestNumberYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("citizenrequestnumberyear");
+
                     b.Property<string>("BasvuruTipi")
                         .IsRequired()
                         .HasMaxLength(64)

@@ -153,6 +153,7 @@ export const queryKeys = {
   },
   edevlet: {
     channelActive: () => ['ccc', 'edevlet', 'channel-active'] as const,
+    pendingCount: () => ['ccc', 'edevlet', 'pending-count'] as const,
   },
   citizenMessageApprovals: {
     all: ['ccc', 'citizen-message-approvals'] as const,

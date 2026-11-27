@@ -1416,6 +1416,8 @@ export interface EDevletBasvuruSummary {
   citizenNotes: { at: string; kind: string; text: string }[]
   source?: 'TalepOneri' | 'Bilgilendirme' | string
   citizenPhone?: string | null
+  citizenRequestNumber?: number | null
+  citizenRequestNumberYear?: number | null
 }
 
 /** Vatandaşa Gönderilecek Mesaj Onayı grid satırı (card #2039). */

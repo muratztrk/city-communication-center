@@ -1,21 +1,29 @@
-import { FileText, Search, X } from 'lucide-react'
+import { Check, FileText, Info, Search, X, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { queryKeys } from '../api/queryKeys'
 import { invalidateJobs } from '../api/cacheInvalidation'
+import { DetailModalHeaderBrand } from '../components/branding/DetailModalHeaderBrand'
+import { MyRequestSectionHeading } from '../components/jobs/my-request-detail/MyRequestSectionHeading'
 import { Button } from '../components/ui/button'
+import { ChannelIcon } from '../components/ui/channel-icon'
 import { ScopeChipDateRange } from '../components/ui/scope-chip-date-range'
+import { ConfirmDialog, type ConfirmDialogState } from '../components/ui/confirm-dialog'
 import { DateCell } from '../components/ui/date-cell'
+import { DueDatePill } from '../components/ui/due-date-pill'
 import { ClearPieFilterLink } from '../components/ui/ClearPieFilterLink'
 import { FilterableTh } from '../components/ui/FilterableTh'
 import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { TablePagination } from '../components/ui/table-pagination'
+import { useAuth } from '../context/AuthContext'
 import { useColumnFilters } from '../hooks/useColumnFilters'
 import { useSortable } from '../hooks/useSortable'
 import type { Department, EDevletBasvuruSummary, JobSummary } from '../types/platform'
+import { DetailModalTitle } from '../utils/detailModalTitle'
 import { getLocale } from '../utils/localization'
 
 type ConvertForm = {
@@ -52,9 +60,13 @@ const SCOPE_FILTERS: Array<{ value: BasvuruScope; labelKey: string; fallback: st
 
 const SEARCH_COLUMN_KEYS = ['citizenRequestNo', 'citizenName', 'requestTitle', 'basvuruTipi', 'description'] as const
 
-function citizenRequestNo(takipNo: string) {
-  const match = /^ED-(\d{4})-(\d+)$/.exec(takipNo.trim())
-  return match ? `VT-${match[1]}-${match[2]}` : ''
+function citizenRequestNo(row: Pick<EDevletBasvuruSummary, 'citizenRequestNumber' | 'citizenRequestNumberYear'>) {
+  if (!row.citizenRequestNumber || !row.citizenRequestNumberYear) return ''
+  return `VT-${row.citizenRequestNumberYear}-${row.citizenRequestNumber}`
+}
+
+function canDecide(row: EDevletBasvuruSummary) {
+  return row.status === 'PendingReview' && !isInformationRequest(row)
 }
 
 function isInformationRequest(row: EDevletBasvuruSummary) {
@@ -82,6 +94,7 @@ function isInScope(scope: BasvuruScope, row: EDevletBasvuruSummary) {
 
 export function EDevletBasvurularPage() {
   const { t, i18n } = useTranslation()
+  const { user } = useAuth()
   const locale = getLocale(i18n.language)
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -100,6 +113,7 @@ export function EDevletBasvurularPage() {
   const [selected, setSelected] = useState<EDevletBasvuruSummary | null>(null)
   const [form, setForm] = useState<ConvertForm>(EMPTY_FORM)
   const [submitting, setSubmitting] = useState(false)
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null)
 
   const { sortKey, sortDir, toggleSort: _toggleSort, sortItems } = useSortable()
   const { filters, setFilter, clearFilters, matchesFilters, hasActiveFilters: hasActiveColumnFilters } = useColumnFilters()
@@ -139,7 +153,7 @@ export function EDevletBasvurularPage() {
       .map(row => ({
         ...row,
         citizenName: `${row.citizenFirstName} ${row.citizenLastName}`.trim(),
-        citizenRequestNo: citizenRequestNo(row.takipNo),
+        citizenRequestNo: citizenRequestNo(row),
         requestTitle: DEFAULT_TITLE,
       })),
     [rows, scope],
@@ -221,10 +235,67 @@ export function EDevletBasvurularPage() {
     setForm({
       title: DEFAULT_TITLE,
       description: row.description,
-      ownerDepartmentId: departments[0]?.departmentId ?? '',
+      ownerDepartmentId: user?.departmentId || departments[0]?.departmentId || '',
       targetDepartmentId: '',
       priority: 'Normal',
     })
+  }
+
+  async function approveRow(row: EDevletBasvuruSummary) {
+    const ownerDepartmentId = user?.departmentId || departments[0]?.departmentId || ''
+    if (!ownerDepartmentId) {
+      openConvert(row)
+      return
+    }
+    if (!row.description.trim()) {
+      setError(t('edevletBasvurular.descriptionRequired', 'İş açıklaması zorunludur.'))
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    try {
+      await api.convertEDevletBasvuruToJob(row.basvuruId, {
+        title: DEFAULT_TITLE,
+        description: row.description.trim(),
+        ownerDepartmentId,
+        priority: 'Normal',
+        targetDepartmentIds: [],
+      })
+      setRows(current => current.map(item => item.basvuruId === row.basvuruId ? { ...item, status: 'ConvertedToJob' } : item))
+      if (selected?.basvuruId === row.basvuruId) setSelected(null)
+      invalidateJobs(queryClient)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.edevlet.pendingCount() })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('errors.generic', 'Bir hata oluştu.'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function askReject(row: EDevletBasvuruSummary) {
+    setConfirmState({
+      title: t('jobs.actions.cancel', 'İptal Et'),
+      titleTone: 'danger',
+      message: t('edevletBasvurular.rejectConfirm', 'Bu e-Devlet başvurusu iptal edilsin mi?'),
+      confirmLabel: t('jobs.actions.cancel', 'İptal Et'),
+      variant: 'destructive',
+      onConfirm: () => rejectRow(row),
+    })
+  }
+
+  async function rejectRow(row: EDevletBasvuruSummary) {
+    setSubmitting(true)
+    setError(null)
+    try {
+      await api.rejectEDevletBasvuru(row.basvuruId)
+      setRows(current => current.map(item => item.basvuruId === row.basvuruId ? { ...item, status: 'Rejected' } : item))
+      if (selected?.basvuruId === row.basvuruId) setSelected(null)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.edevlet.pendingCount() })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('errors.generic', 'Bir hata oluştu.'))
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   async function submitConvert() {
@@ -243,6 +314,7 @@ export function EDevletBasvurularPage() {
       setSelected(null)
       setForm(EMPTY_FORM)
       invalidateJobs(queryClient)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.edevlet.pendingCount() })
       void job
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.generic', 'Bir hata oluştu.'))
@@ -314,7 +386,7 @@ export function EDevletBasvurularPage() {
       ) : (
         <section className="section-card desktop-page-fill">
           <div className="table-wrap desktop-panel-scroll">
-            <table className="data-table jobs-table data-table--zebra my-requests-table incoming-requests-table incoming-requests-table--details-only">
+            <table className="data-table jobs-table data-table--zebra my-requests-table incoming-requests-table">
               <thead>
                 <tr>
                   <th className="w-10 text-center">{t('common.rowNo', 'Sıra')}</th>
@@ -331,18 +403,37 @@ export function EDevletBasvurularPage() {
                   <tr key={`${row.source ?? 'TalepOneri'}-${row.basvuruId}`}>
                     <td className="text-center text-xs font-bold text-slate-400 tabular-nums">{(currentPage - 1) * pageSize + index + 1}</td>
                     <td className="table-number-cell font-mono text-xs text-slate-500">
-                      <div className="table-number-cell__value">{row.citizenRequestNo || '—'}</div>
+                      <div className="table-number-cell__value inline-flex items-center justify-center gap-1.5">
+                        <ChannelIcon channel="EDevlet" className="size-3.5 shrink-0" />
+                        <span>{row.citizenRequestNo || '—'}</span>
+                      </div>
                     </td>
                     <td><DateCell value={row.createdAtUtc} locale={locale} /></td>
                     <td className="font-semibold">{row.citizenName || '—'}</td>
                     <td className="font-semibold">{row.requestTitle}</td>
-                    <td className="text-center text-slate-400">—</td>
+                    <td className="text-center">
+                      {row.status === 'PendingReview'
+                        ? <DueDatePill value={null} locale={locale} />
+                        : <span className="text-slate-400">—</span>}
+                    </td>
                     <td className="actions-cell">
                       <div className="request-actions">
                         <Button size="sm" variant="secondary" className="inline-flex items-center gap-1.5" onClick={() => openConvert(row)}>
                           <FileText className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                           {t('jobs.actions.details', 'Detaylar')}
                         </Button>
+                        {canDecide(row) ? (
+                          <Button size="sm" variant="success" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => void approveRow(row)}>
+                            <Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            {t('jobs.actions.approveOwner', 'Onayla')}
+                          </Button>
+                        ) : null}
+                        {canDecide(row) ? (
+                          <Button size="sm" variant="destructive" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => askReject(row)}>
+                            <XCircle className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            {t('jobs.actions.cancel', 'İptal Et')}
+                          </Button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -373,84 +464,100 @@ export function EDevletBasvurularPage() {
       )}
 
       {selected ? createPortal(
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[min(85dvh,52rem)] w-full max-w-2xl overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[color:var(--color-background)] p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">{DEFAULT_TITLE}</h2>
-                <p className="mt-1 text-sm text-[color:var(--color-muted-foreground)]">{citizenRequestNo(selected.takipNo) || selected.takipNo || '—'}</p>
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" role="presentation" onClick={() => setSelected(null)}>
+          <section
+            className="detail-modal-shell flex max-h-[min(85dvh,52rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius-2xl)] bg-white shadow-2xl"
+            onClick={event => event.stopPropagation()}
+          >
+            <div className="detail-modal-header-layout detail-modal-header-mobile detail-modal-header-mobile--actions-grid shrink-0 border-b border-slate-100 px-4 py-2">
+              <div className="detail-modal-header-title min-w-0">
+                <div className="text-[0.75rem] font-extrabold uppercase tracking-[0.18em] text-slate-600">
+                  <DetailModalTitle title={DEFAULT_TITLE} />
+                </div>
               </div>
-              <button type="button" className="text-slate-400" onClick={() => setSelected(null)} aria-label={t('common.close', 'Kapat')}>
-                <X className="size-5" />
-              </button>
+              <DetailModalHeaderBrand />
+              <div className="detail-modal-header-actions detail-modal-header-actions--mobile-grid flex shrink-0 flex-nowrap items-center gap-2">
+                {canDecide(selected) ? (
+                  <Button type="button" size="lg" variant="success" className="inline-flex items-center gap-1.5" disabled={submitting || !form.description.trim() || !form.ownerDepartmentId} onClick={() => void submitConvert()}>
+                    <Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    {t('jobs.actions.approveOwner', 'Onayla')}
+                  </Button>
+                ) : null}
+                {canDecide(selected) ? (
+                  <Button type="button" size="lg" variant="destructive" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => askReject(selected)}>
+                    <XCircle className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    {t('jobs.actions.cancel', 'İptal Et')}
+                  </Button>
+                ) : null}
+                <button type="button" onClick={() => setSelected(null)} className="detail-modal-header-close flex size-9 items-center justify-center rounded-full bg-red-500 text-white shadow transition-colors hover:bg-red-600" aria-label={t('common.close', 'Kapat')}>
+                  <X className="size-5" />
+                </button>
+              </div>
             </div>
-            <div className="mt-4">
-              <h3 className="text-sm font-bold text-slate-700">{t('jobs.detail.requestInfoFields', 'Talep Bilgileri')}</h3>
-              <dl className="mt-2 grid gap-2 text-sm">
-                <div className="grid grid-cols-[9rem_1fr] gap-2">
-                  <dt className="text-slate-500">{t('edevletBasvurular.citizenName', 'Vatandaş Adı')}</dt>
-                  <dd>{`${selected.citizenFirstName} ${selected.citizenLastName}`.trim() || '—'}</dd>
-                </div>
-                <div className="grid grid-cols-[9rem_1fr] gap-2">
-                  <dt className="text-slate-500">{t('jobs.fields.phone', 'Telefon')}</dt>
-                  <dd>{selected.citizenPhone?.trim() || '—'}</dd>
-                </div>
-                <div className="grid grid-cols-[9rem_1fr] gap-2">
-                  <dt className="text-slate-500">{t('edevletBasvurular.applicationType', 'Başvuru Türü')}</dt>
-                  <dd>{selected.basvuruTipi || '—'}</dd>
-                </div>
-                <div className="grid grid-cols-[9rem_1fr] gap-2">
-                  <dt className="text-slate-500">{t('jobs.fields.description', 'Talep Açıklama')}</dt>
-                  <dd className="whitespace-pre-wrap">{selected.description?.trim() || '—'}</dd>
-                </div>
-              </dl>
-            </div>
-            {selected.citizenNotes.length > 0 ? (
-              <div className="mt-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-slate-50 p-3 text-sm">
-                <div className="mb-1 font-semibold">{t('edevletBasvurular.citizenNotes', 'Vatandaş Notu')}</div>
-                <ul className="grid max-h-28 gap-1 overflow-y-auto">
-                  {selected.citizenNotes.map(note => (
-                    <li key={`${note.at}-${note.kind}`}>
-                      <span className="text-xs text-slate-400">{formatDateTime(note.at, locale)}</span>{' '}
-                      {note.kind === 'TekrarAcma' ? `${t('edevletBasvurular.reopened', 'Tekrar Açıldı')}: ` : ''}{note.text}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {selected.status === 'PendingReview' && !isInformationRequest(selected) ? (
-              <div className="mt-4 grid gap-3">
-                <label className="grid gap-1 text-sm">
-                  <span>{t('jobs.fields.ownerDepartment', 'Sahip Müdürlük')}</span>
-                  <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.ownerDepartmentId} onChange={e => setForm({ ...form, ownerDepartmentId: e.target.value })}>
-                    {departments.map(dept => (
-                      <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
+            <div className="flex-1 overflow-y-auto p-6">
+              <section className="my-request-detail-main form-card overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="p-4">
+                  <MyRequestSectionHeading icon={Info}>
+                    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                      <span>{t('jobs.detail.requestInfoFields', 'Talep Bilgileri')}</span>
+                      <span className="font-mono text-xs font-semibold text-slate-500">{citizenRequestNo(selected) || '—'}</span>
+                    </span>
+                  </MyRequestSectionHeading>
+                  <div className="my-request-detail-fields divide-y divide-slate-100">
+                    {[
+                      [t('edevletBasvurular.citizenName', 'Vatandaş Adı'), `${selected.citizenFirstName} ${selected.citizenLastName}`.trim() || '—'],
+                      [t('jobs.fields.phone', 'Telefon'), selected.citizenPhone?.trim() || '—'],
+                      [t('edevletBasvurular.applicationType', 'Başvuru Türü'), selected.basvuruTipi || '—'],
+                      [t('jobs.fields.description', 'Talep Açıklama'), selected.description?.trim() || '—'],
+                    ].map(([label, value]) => (
+                      <div key={label} className="job-detail-field-row job-detail-field-row--request-info">
+                        <div className="job-detail-field-row__label">{label}</div>
+                        <div className="job-detail-field-row__value whitespace-pre-wrap">{value}</div>
+                      </div>
                     ))}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-sm">
-                  <span>{t('jobs.fields.targetDepartment', 'Hedef Birim')}</span>
-                  <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.targetDepartmentId} onChange={e => setForm({ ...form, targetDepartmentId: e.target.value })}>
-                    <option value="">{t('common.optional', 'Opsiyonel')}</option>
-                    {departments.filter(dept => dept.departmentId !== form.ownerDepartmentId).map(dept => (
-                      <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
+                  </div>
+                </div>
+              </section>
+              {selected.citizenNotes.length > 0 ? (
+                <div className="mt-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-slate-50 p-3 text-sm">
+                  <div className="mb-1 font-semibold">{t('edevletBasvurular.citizenNotes', 'Vatandaş Notu')}</div>
+                  <ul className="grid max-h-28 gap-1 overflow-y-auto">
+                    {selected.citizenNotes.map(note => (
+                      <li key={`${note.at}-${note.kind}`}>
+                        <span className="text-xs text-slate-400">{formatDateTime(note.at, locale)}</span>{' '}
+                        {note.kind === 'TekrarAcma' ? `${t('edevletBasvurular.reopened', 'Tekrar Açıldı')}: ` : ''}{note.text}
+                      </li>
                     ))}
-                  </select>
-                </label>
-              </div>
-            ) : null}
-            <div className="mt-6 flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setSelected(null)} disabled={submitting}>{t('common.close', 'Kapat')}</Button>
-              {selected.status === 'PendingReview' && !isInformationRequest(selected) ? (
-                <Button onClick={() => void submitConvert()} disabled={submitting || !form.description.trim() || !form.ownerDepartmentId}>
-                  {submitting ? t('common.saving', 'Kaydediliyor...') : t('edevletBasvurular.convertConfirm', 'Talep Oluştur')}
-                </Button>
+                  </ul>
+                </div>
+              ) : null}
+              {canDecide(selected) ? (
+                <div className="mt-4 grid gap-3">
+                  <label className="grid gap-1 text-sm">
+                    <span>{t('jobs.fields.ownerDepartment', 'Sahip Müdürlük')}</span>
+                    <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.ownerDepartmentId} onChange={e => setForm({ ...form, ownerDepartmentId: e.target.value })}>
+                      {departments.map(dept => (
+                        <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    <span>{t('jobs.fields.targetDepartment', 'Hedef Birim')}</span>
+                    <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.targetDepartmentId} onChange={e => setForm({ ...form, targetDepartmentId: e.target.value })}>
+                      <option value="">{t('common.optional', 'Opsiyonel')}</option>
+                      {departments.filter(dept => dept.departmentId !== form.ownerDepartmentId).map(dept => (
+                        <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
               ) : null}
             </div>
-          </div>
+          </section>
         </div>,
         document.body,
       ) : null}
+      <ConfirmDialog state={confirmState} onClose={() => setConfirmState(null)} />
     </div>
   )
 }

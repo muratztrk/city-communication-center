@@ -404,6 +404,13 @@ export function AppShell() {
     staleTime: 60_000,
   })
   const edevletChannelActive = edevletChannelQuery.data?.active === true
+  const edevletPendingCountQuery = useQuery({
+    queryKey: queryKeys.edevlet.pendingCount(),
+    queryFn: async () => (await api.getEDevletBasvurular('PendingReview')).length,
+    enabled: Boolean(user?.userId) && edevletChannelActive,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  })
 
   const pendingCitizenMessageApprovalQuery = useQuery({
     queryKey: queryKeys.citizenMessageApprovals.pendingCount(),
@@ -529,7 +536,7 @@ export function AppShell() {
     { pageKey: 'social' as const, path: '/social', label: t('nav.social'), icon: MessageSquareMore, children: [
       { path: '/whatsapp', label: t('whatsapp.navTitle', 'WhatsApp'), iconImageSrc: '/icons/whatsapp.webp', emphasized: true, badgeCount: waitingWhatsAppReplyCount || undefined },
       ...(edevletChannelActive
-        ? [{ path: '/edevlet/basvurular', label: t('nav.edevletBasvurular', 'e-Devlet'), iconImageSrc: '/icons/e-devlet.png', emphasized: true }]
+        ? [{ path: '/edevlet/basvurular', label: t('nav.edevletBasvurular', 'e-Devlet'), iconImageSrc: '/icons/e-devlet.png', emphasized: true, badgeCount: edevletPendingCountQuery.data || undefined }]
         : []),
       { pageKey: 'smsDeliveryApproval' as const, path: '/sms-delivery-approval', label: t('nav.smsDeliveryApproval', 'Sms Onayı'), icon: MessageSquareText, emphasized: true, badgeCount: pendingSmsDeliveryApprovalCount },
     ] },

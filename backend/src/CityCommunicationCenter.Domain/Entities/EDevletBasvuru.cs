@@ -13,6 +13,11 @@ public sealed class EDevletBasvuru : AuditableTenantEntity, IHasDatabaseIndexDef
 
     public int BasvuruNumberYear { get; set; }
 
+    /// <summary>Vatandaş talep sırası. Sosyal taleplerle aynı VT dizisinden, baştan başlamaz.</summary>
+    public int? CitizenRequestNumber { get; set; }
+
+    public int? CitizenRequestNumberYear { get; set; }
+
     public string CitizenTcKimlikNo { get; set; } = string.Empty;
 
     public string CitizenFirstName { get; set; } = string.Empty;

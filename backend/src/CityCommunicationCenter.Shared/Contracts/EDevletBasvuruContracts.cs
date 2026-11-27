@@ -16,7 +16,9 @@ public sealed record EDevletBasvuruSummaryResponse(
     DateTimeOffset? ReopenedAtUtc,
     IReadOnlyList<EDevletBasvuruNoteResponse> CitizenNotes,
     string Source = EDevletCitizenRequestSources.Request,
-    string? CitizenPhone = null);
+    string? CitizenPhone = null,
+    int? CitizenRequestNumber = null,
+    int? CitizenRequestNumberYear = null);
 
 public static class EDevletCitizenRequestSources
 {

@@ -2502,6 +2502,14 @@ export const api = {
     return response.json()
   },
 
+  async rejectEDevletBasvuru(basvuruId: string): Promise<void> {
+    const response = await fetchWithCredentials(`${API_BASE}/edevlet/basvurular/${basvuruId}/reject`, {
+      method: 'POST',
+      headers: await getAuthHeaders(),
+    })
+    await ensureOk(response, i18n.t('errors.edevletBasvuruRejectFailed', 'e-Devlet başvurusu iptal edilemedi.'))
+  },
+
   async convertEDevletBasvuruToJob(basvuruId: string, payload: {
     title: string
     description: string

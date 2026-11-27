@@ -1,3 +1,13 @@
+## Round 1511 — e-Devlet numara, işlemler ve onay rozeti
+
+- [x] e-Devlet talep no vatandaş VT sırasının devamı; ED sayacından baştan verilmez (#4315).
+- [x] Detaylar popup'ı diğer talep detaylarıyla aynı kabuk (#yeni).
+- [x] İşlemler: Detaylar, Onayla, İptal Et (#yeni).
+- [x] Son Tarih, Onay Bekleyen satırında açık mavi takvim rozeti (#4314).
+- [x] Bekleyen e-Devlet sayısı sol menü rozeti.
+- [x] Mesaj Onayı Tümü gridinde Onay Bekleyen metninin solunda aynı ikon.
+- [x] Talep No solunda e-Devlet ikonu.
+
 ## Round 1510 — e-Devlet aktif, menü ve başvuru grid'i
 
 - [x] Yapılandırılmış e-Devlet (SOAP veya OAuth) Ayarlar'da Aktif görünür (#4312).

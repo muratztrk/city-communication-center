@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CityCommunicationCenter.Application.Features;
 using CityCommunicationCenter.Application.Features.Jobs;
 
 namespace CityCommunicationCenter.Application.Features.EDevlet;
@@ -21,6 +22,7 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
         CancellationToken cancellationToken)
     {
         var tenantId = _tenantContextAccessor.GetCurrent().RequireTenantId();
+        await AssignMissingCitizenRequestNumbersAsync(tenantId, cancellationToken);
         var query = _dbContext.EDevletBasvurular
             .AsNoTracking()
             .Where(entity => entity.TenantId == tenantId);
@@ -57,7 +59,9 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
                     .Select(note => new EDevletBasvuruNoteResponse(note.At, note.Kind, note.Text))
                     .ToList(),
                 EDevletCitizenRequestSources.Request,
-                DeserializePhones(entity.PhoneNumbersJson).FirstOrDefault()))
+                DeserializePhones(entity.PhoneNumbersJson).FirstOrDefault(),
+                entity.CitizenRequestNumber,
+                entity.CitizenRequestNumberYear))
             .ToList();
 
         if (!string.IsNullOrWhiteSpace(request.Status))
@@ -92,6 +96,34 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
         return rows
             .OrderByDescending(row => row.CreatedAtUtc)
             .ToList();
+    }
+
+    private async Task AssignMissingCitizenRequestNumbersAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var missing = await _dbContext.EDevletBasvurular
+            .Where(entity => entity.TenantId == tenantId && entity.CitizenRequestNumber == null)
+            .OrderBy(entity => entity.BasvuruNumberYear)
+            .ThenBy(entity => entity.BasvuruNumber)
+            .ThenBy(entity => entity.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var group in missing.GroupBy(entity => entity.BasvuruNumberYear))
+        {
+            var next = await SequenceNumberHelper.NextCitizenRequestNumberAsync(
+                _dbContext, tenantId, group.Key, cancellationToken);
+            foreach (var entity in group)
+            {
+                entity.CitizenRequestNumber = next;
+                entity.CitizenRequestNumberYear = group.Key;
+                next++;
+            }
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private static IReadOnlyList<string> DeserializePhones(string? json)
@@ -328,6 +360,43 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
         {
             return Array.Empty<string>();
         }
+    }
+}
+
+public sealed record RejectEDevletBasvuruCommand(Guid BasvuruId, Guid? ActorUserId) : ICommand<bool>;
+
+public sealed class RejectEDevletBasvuruCommandHandler : ICommandHandler<RejectEDevletBasvuruCommand, bool>
+{
+    private readonly IApplicationDbContext _dbContext;
+    private readonly ITenantContextAccessor _tenantContextAccessor;
+
+    public RejectEDevletBasvuruCommandHandler(IApplicationDbContext dbContext, ITenantContextAccessor tenantContextAccessor)
+    {
+        _dbContext = dbContext;
+        _tenantContextAccessor = tenantContextAccessor;
+    }
+
+    public async ValueTask<bool> Handle(RejectEDevletBasvuruCommand request, CancellationToken cancellationToken)
+    {
+        var tenantId = _tenantContextAccessor.GetCurrent().RequireTenantId();
+        _ = await ActorAuthorization.RequireActiveActorAsync(_dbContext, request.ActorUserId, tenantId, cancellationToken);
+        var basvuru = await _dbContext.EDevletBasvurular
+            .FirstOrDefaultAsync(entity => entity.BasvuruId == request.BasvuruId && entity.TenantId == tenantId, cancellationToken);
+        if (basvuru is null)
+        {
+            return false;
+        }
+
+        if (basvuru.Status == EDevletBasvuruStatus.ConvertedToJob)
+        {
+            throw ValidationExceptionFactory.Field(nameof(request.BasvuruId), "İşe alınmış e-Devlet başvurusu iptal edilemez.");
+        }
+
+        basvuru.Status = EDevletBasvuruStatus.Rejected;
+        basvuru.UpdatedByUserId = request.ActorUserId;
+        basvuru.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 }
 

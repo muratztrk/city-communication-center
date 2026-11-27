@@ -37,6 +37,15 @@ public sealed class EDevletBasvuruController : ApiControllerBase
         return response is null ? NotFound() : Ok(response);
     }
 
+    [HttpPost("{basvuruId:guid}/reject")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Reject(Guid basvuruId, CancellationToken cancellationToken)
+    {
+        var rejected = await _sender.Send(new RejectEDevletBasvuruCommand(basvuruId, CurrentContext.UserId), cancellationToken);
+        return rejected ? NoContent() : NotFound();
+    }
+
     [HttpPost("{basvuruId:guid}/convert-to-job")]
     [ProducesResponseType<JobSummaryResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

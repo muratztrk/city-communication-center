@@ -32,10 +32,13 @@ internal static class SequenceNumberHelper
         int year,
         CancellationToken cancellationToken)
     {
-        var max = await dbContext.SocialMessages
+        var socialMax = await dbContext.SocialMessages
             .Where(m => m.TenantId == tenantId && m.CitizenRequestNumberYear == year)
             .MaxAsync(m => (int?)m.CitizenRequestNumber, cancellationToken) ?? 0;
-        return max + 1;
+        var edevletMax = await dbContext.EDevletBasvurular
+            .Where(entity => entity.TenantId == tenantId && entity.CitizenRequestNumberYear == year)
+            .MaxAsync(entity => (int?)entity.CitizenRequestNumber, cancellationToken) ?? 0;
+        return Math.Max(socialMax, edevletMax) + 1;
     }
 
     public static async Task<int> NextEDevletPlanNumberAsync(

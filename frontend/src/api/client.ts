@@ -57,6 +57,7 @@ import type {
   TaskListScope,
   JobSummary,
   JobDetail,
+  EDevletBasvuruDetail,
   EDevletBasvuruSummary,
   CitizenMessageApprovalRow,
   JobListScope,
@@ -2491,6 +2492,12 @@ export const api = {
 
   async getEDevletChannelActive(): Promise<{ active: boolean }> {
     const response = await fetchWithCredentials(`${API_BASE}/edevlet/basvurular/channel-active`, { headers: await getAuthHeaders() })
+    await ensureOk(response, i18n.t('errors.edevletBasvurularLoadFailed', 'e-Devlet başvuruları yüklenemedi.'))
+    return response.json()
+  },
+
+  async getEDevletBasvuru(basvuruId: string): Promise<EDevletBasvuruDetail> {
+    const response = await fetchWithCredentials(`${API_BASE}/edevlet/basvurular/${basvuruId}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.edevletBasvurularLoadFailed', 'e-Devlet başvuruları yüklenemedi.'))
     return response.json()
   },

@@ -113,7 +113,10 @@ public sealed record TaskSummaryResponse(
     // "Durum Değiştir" ile yapılan durum değişikliklerinin geçmişi — talep detayı "Görev
     // Bilgileri" kartında Görevlerim ile aynı gösterim için (card #1541).
     IReadOnlyCollection<TaskStatusChangeHistoryResponse>? StatusChangeHistory = null,
-    DateTimeOffset? JobTargetApprovedAtUtc = null);
+    DateTimeOffset? JobTargetApprovedAtUtc = null,
+    string? Neighborhood = null,
+    string? Street = null,
+    string? StreetNo = null);
 
 public sealed record ApprovalStepResponse(
     Guid ApprovalId,

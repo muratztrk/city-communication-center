@@ -5,7 +5,9 @@ import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { EDevletActivityPlanDetailModal } from '../components/EDevletActivityPlanDetailModal'
+import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { ScopeChipDateRange } from '../components/ui/scope-chip-date-range'
+import { matchesAddressSearch } from '../utils/bannerSearch'
 import { DateCell } from '../components/ui/date-cell'
 import { StatusPill } from '../components/ui/status-pill'
 import { ClearPieFilterLink } from '../components/ui/ClearPieFilterLink'
@@ -89,6 +91,7 @@ export function EDevletActivityPlansListPage() {
   const [filterFrom, setFilterFrom] = useState('')
   const [filterTo, setFilterTo] = useState('')
   const [searchText, setSearchText] = useState('')
+  const [addressSearch, setAddressSearch] = useState('')
   const [detailPlan, setDetailPlan] = useState<PlanRowView | null>(null)
 
   useEffect(() => muteNewRecordSoundWhileMounted(), [])
@@ -152,8 +155,11 @@ export function EDevletActivityPlansListPage() {
         }),
       )
     }
+    if (addressSearch.trim()) {
+      result = result.filter(plan => matchesAddressSearch(addressSearch, plan.neighborhood, plan.street, null))
+    }
     return result
-  }, [scopedPlans, filterFrom, filterTo, searchText])
+  }, [addressSearch, scopedPlans, filterFrom, filterTo, searchText])
 
   const columnFilteredPlans = useMemo(
     () => visiblePlans.filter(plan => planMatchesFilters(plan, getColumnValue)),
@@ -215,6 +221,7 @@ export function EDevletActivityPlansListPage() {
           <div className="ml-auto mt-auto shrink-0">
             <div className="scope-chips-filters">
           <ClearPieFilterLink hasColumnFilters={hasActivePlanColumnFilters} onClearColumnFilters={clearPlanFilters} />
+              <ScopeChipAddressSearch value={addressSearch} onChange={setAddressSearch} />
               <div className="scope-chip-search-wrap">
                 <Search className="scope-chip-search-icon size-3 shrink-0 text-slate-400" aria-hidden="true" />
                 <input

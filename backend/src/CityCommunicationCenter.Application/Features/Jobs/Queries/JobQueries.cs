@@ -408,7 +408,10 @@ public sealed class GetJobsQueryHandler : IQueryHandler<GetJobsQuery, IReadOnlyL
                 ?? (lastReturnedAtMap.TryGetValue(r.Job.JobId.ToString(), out var lastReturnedAt)
                     ? lastReturnedAt
                     : null),
-            PlannedAtUtc: r.Job.PlannedAtUtc)).ToArray();
+            PlannedAtUtc: r.Job.PlannedAtUtc,
+            Neighborhood: r.Job.Neighborhood,
+            Street: r.Job.Street,
+            StreetNo: r.Job.StreetNo)).ToArray();
     }
 }
 

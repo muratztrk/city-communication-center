@@ -67,7 +67,8 @@ import { JobProjectConfirmationPrompt, JobProjectDeclaredNotice } from '../compo
 import { JobsPage } from './JobsPage'
 import { canCitizenRequestManagerActOnRow, hasCitizenRequestManagerRole } from '../utils/roleAccess'
 import { isIncomingPendingApprovalOverdue, matchesIncomingStatusFilter } from '../utils/incomingRequestGrid'
-import { matchesBannerSearch } from '../utils/bannerSearch'
+import { matchesAddressSearch, matchesBannerSearch } from '../utils/bannerSearch'
+import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { shouldShowJobOverdueLabel, toDateTimePickerValue, toLocalDateKey } from '../utils/dateTimePicker'
 import { isOpenPlannedJob } from '../utils/plannedJob'
 import { isModuleUsable } from '../lib/licenseModules'
@@ -161,6 +162,9 @@ type IncomingRequestRow = {
   sourceChannel?: string | null
   isCitizenRequest?: boolean
   plannedAtUtc?: string | null
+  neighborhood?: string | null
+  street?: string | null
+  streetNo?: string | null
   taskCount?: number
   /** Hedef birim yöneticisi onay anı — Yapılmakta grid tarihi (#3904). */
   targetApprovedAtUtc?: string | null
@@ -323,6 +327,9 @@ function toInternalRow(task: Task): IncomingRequestRow {
     createdByRoleCode: task.createdByRoleCode ?? null,
     hasPendingExtraTimeRequest: task.hasPendingExtraTimeRequest,
     lastExtraTimeRequestDecision: task.lastExtraTimeRequestDecision,
+    neighborhood: task.neighborhood,
+    street: task.street,
+    streetNo: task.streetNo,
   }
 }
 
@@ -392,6 +399,9 @@ function toExternalRow(
     updatedAtUtc: job.updatedAtUtc ?? null,
     createdByRoleCode: job.createdByRoleCode ?? null,
     isCitizenRequest: isCitizen,
+    neighborhood: job.neighborhood,
+    street: job.street,
+    streetNo: job.streetNo,
     taskCount: job.taskCount,
     targetApprovedAtUtc: job.departments
       ?.filter(department => department.role === 'Target' && department.decidedAtUtc)
@@ -447,6 +457,9 @@ function toPendingInternalJobRow(job: JobSummary): IncomingRequestRow {
     hasPendingExtraTimeRequest: job.hasPendingExtraTimeRequest,
     lastExtraTimeRequestDecision: job.lastExtraTimeRequestDecision,
     plannedAtUtc: job.plannedAtUtc ?? null,
+    neighborhood: job.neighborhood,
+    street: job.street,
+    streetNo: job.streetNo,
   }
 }
 
@@ -479,6 +492,7 @@ export function IncomingRequestsPage() {
   const [filterFrom, setFilterFrom] = useState(() => toDateTimePickerValue(searchParams.get('from') ?? '') || (searchParams.get('from') ?? ''))
   const [filterTo, setFilterTo] = useState(() => toDateTimePickerValue(searchParams.get('to') ?? '') || (searchParams.get('to') ?? ''))
   const [searchText, setSearchText] = useState('')
+  const [addressSearch, setAddressSearch] = useState('')
   const [overdueOnly, setOverdueOnly] = useState(false)
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null)
   const [cancelModal, setCancelModal] = useState<{ row: IncomingRequestRow; reason: string; saving: boolean } | null>(null)
@@ -797,12 +811,15 @@ export function IncomingRequestsPage() {
         SEARCH_COLUMN_KEYS.map(key => getColumnValue(key, row)),
       ))
     }
+    if (addressSearch.trim()) {
+      result = result.filter(row => matchesAddressSearch(addressSearch, row.neighborhood, row.street, row.streetNo))
+    }
     if (overdueOnly) {
       result = result.filter(row => matchesStatusFilter(row, 'overdue'))
     }
     return result
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentKindFilter, currentStatusFilter, isCitizenRequestManager, citizenOnly, channelFilter, overdueOnly, rows, filterFrom, filterTo, searchText, getColumnValue])
+  }, [addressSearch, currentKindFilter, currentStatusFilter, isCitizenRequestManager, citizenOnly, channelFilter, overdueOnly, rows, filterFrom, filterTo, searchText, getColumnValue])
 
   const incomingOverdueCount = useMemo(() => {
     let result = rows
@@ -975,6 +992,7 @@ export function IncomingRequestsPage() {
           </div>
           <div className="ml-auto mt-auto shrink-0">
             <div className="scope-chips-filters">
+              <ScopeChipAddressSearch value={addressSearch} onChange={setAddressSearch} />
               <div className="scope-chip-search-wrap">
                 <Search className="scope-chip-search-icon size-3 shrink-0 text-slate-400" aria-hidden="true" />
                 <input

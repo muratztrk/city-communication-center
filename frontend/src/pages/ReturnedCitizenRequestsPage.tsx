@@ -16,7 +16,8 @@ import { TruncatedText } from '../components/ui/TruncatedText'
 import { useColumnFilters } from '../hooks/useColumnFilters'
 import { useSortable } from '../hooks/useSortable'
 import type { JobListScope, JobSummary, SocialMessage } from '../types/platform'
-import { matchesBannerSearch } from '../utils/bannerSearch'
+import { matchesAddressSearch, matchesBannerSearch } from '../utils/bannerSearch'
+import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { formatCitizenPhoneDisplay, formatCitizenRequestNumber } from '../utils/citizenRequests'
 import { getLocale, getStatusPillClass } from '../utils/localization'
 import { looksLikePhone } from '../utils/phoneDisplay'
@@ -50,6 +51,9 @@ type ReturnedCitizenRequestRow = {
   forwardNote: string
   returnedReason: string
   channel?: string | null
+  neighborhood?: string | null
+  street?: string | null
+  streetNo?: string | null
 }
 
 function getSocialMessageCitizenName(message: SocialMessage): string {
@@ -107,6 +111,9 @@ function toReturnedRow(
     forwardedDepartmentName: forwardedTarget.departmentName,
     forwardNote: forwardedTarget.notes,
     returnedReason: job.returnedToOperatorReason?.trim() || '—',
+    neighborhood: job.neighborhood,
+    street: job.street,
+    streetNo: job.streetNo,
     channel: linkedMessage?.channel ?? null,
   }
 }
@@ -117,6 +124,7 @@ export function ReturnedCitizenRequestsPage() {
   const [pageSize, setPageSize] = useState(25)
   const [currentPage, setCurrentPage] = useState(1)
   const [searchText, setSearchText] = useState('')
+  const [addressSearch, setAddressSearch] = useState('')
   const [filterFrom, setFilterFrom] = useState('')
   const [filterTo, setFilterTo] = useState('')
   const [scope, setScope] = useState<ReturnedScope>('pending')
@@ -186,6 +194,7 @@ export function ReturnedCitizenRequestsPage() {
       if (filterFrom && returnDate && returnDate < filterFrom.slice(0, 10)) return false
       if (filterTo && returnDate && returnDate > filterTo.slice(0, 10)) return false
     }
+    if (!matchesAddressSearch(addressSearch, row.neighborhood, row.street, row.streetNo)) return false
     if (!matchesBannerSearch(searchText, [
       row.displayNumber,
       row.citizenName,
@@ -200,7 +209,7 @@ export function ReturnedCitizenRequestsPage() {
       return false
     }
     return matchesFilters(row, getColumnValue)
-  }), [filterFrom, filterTo, matchesFilters, rows, searchText])
+  }), [addressSearch, filterFrom, filterTo, matchesFilters, rows, searchText])
 
   const sortedRows = useMemo(() => {
     if (!sortKey) {
@@ -242,6 +251,7 @@ export function ReturnedCitizenRequestsPage() {
           </div>
           <div className="ml-auto mt-auto shrink-0">
             <div className="scope-chips-filters">
+              <ScopeChipAddressSearch value={addressSearch} onChange={setAddressSearch} />
               <div className="scope-chip-search-wrap">
                 <Search className="scope-chip-search-icon size-3 shrink-0 text-slate-400" aria-hidden="true" />
                 <input

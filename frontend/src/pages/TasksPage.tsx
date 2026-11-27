@@ -93,7 +93,8 @@ import { formatOpenPlannedStatusLabel, isOpenPlannedJob } from '../utils/planned
 import { hasCitizenRequestManagerRole } from '../utils/roleAccess'
 import { ReporterDepartmentCell } from '../components/ui/ReporterDepartmentCell'
 import { isReporterCreated, reporterGridValueClass, hasConcreteNumberDisplay } from '../utils/reporterHighlight'
-import { matchesBannerSearch } from '../utils/bannerSearch'
+import { matchesAddressSearch, matchesBannerSearch } from '../utils/bannerSearch'
+import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { formatJobDestinationsWithAssignees, getJobTargetApproverDisplayName, shouldShowCitizenMessageApproverField } from '../utils/jobDetails'
 import { jobDestinationFieldLabel } from '../utils/jobProjectLabel'
 import { ModalBackdrop } from '../components/ui/modal-backdrop'
@@ -116,15 +117,18 @@ import { normalizeTitleCaseField } from '../utils/textNormalization'
 
 interface TaskScopeFiltersProps {
   searchText: string
+  addressSearch: string
   filterFrom: string
   filterTo: string
   onSearch: (v: string) => void
+  onAddressSearch: (v: string) => void
   onFromChange: (v: string) => void
   onToChange: (v: string) => void
 }
-function TaskScopeFilters({ searchText, filterFrom, filterTo, onSearch, onFromChange, onToChange }: TaskScopeFiltersProps) {
+function TaskScopeFilters({ searchText, addressSearch, filterFrom, filterTo, onSearch, onAddressSearch, onFromChange, onToChange }: TaskScopeFiltersProps) {
   return (
     <div className="scope-chips-filters">
+      <ScopeChipAddressSearch value={addressSearch} onChange={onAddressSearch} />
       <div className="scope-chip-search-wrap">
         <Search className="scope-chip-search-icon size-3 shrink-0 text-slate-400" aria-hidden="true" />
         <input
@@ -597,6 +601,7 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
   const [filterFrom, setFilterFrom] = useState(() => toDateTimePickerValue(searchParams.get('from') ?? '') || (searchParams.get('from') ?? ''))
   const [filterTo, setFilterTo] = useState(() => toDateTimePickerValue(searchParams.get('to') ?? '') || (searchParams.get('to') ?? ''))
   const [searchText, setSearchText] = useState('')
+  const [addressSearch, setAddressSearch] = useState('')
   const [overdueOnly, setOverdueOnly] = useState(false)
   const dismissedAutoOpenTaskIdRef = useRef<string | null>(null)
   const autoOpenInFlightRef = useRef<string | null>(null)
@@ -873,13 +878,16 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
         )
       })
     }
+    if (addressSearch.trim()) {
+      result = result.filter(task => matchesAddressSearch(addressSearch, task.neighborhood, task.street, task.streetNo))
+    }
 
     if (overdueOnly) {
       result = result.filter(isOpenOverdueTask)
     }
 
     return result
-  }, [currentMyTaskView, currentRequestFlowFilter, currentTaskTypeFilter, currentStaffUserId, filterFrom, filterTo, getTaskColumnValue, isCitizenRequestManager, isDepartmentTasksView, isMyTasksView, isStaffTasksView, managedDepartmentIds, overdueOnly, searchParams, searchText, showRequestFlowFilters, staffUserIds, tasks])
+  }, [addressSearch, currentMyTaskView, currentRequestFlowFilter, currentTaskTypeFilter, currentStaffUserId, filterFrom, filterTo, getTaskColumnValue, isCitizenRequestManager, isDepartmentTasksView, isMyTasksView, isStaffTasksView, managedDepartmentIds, overdueOnly, searchParams, searchText, showRequestFlowFilters, staffUserIds, tasks])
 
   const myTasksOverdueCount = useMemo(() => {
     if (!isMyTasksView) return 0
@@ -2110,6 +2118,8 @@ const pageKicker = isMyTasksView
           <div className="ml-auto mt-auto shrink-0">
             <TaskScopeFilters
               searchText={searchText}
+              addressSearch={addressSearch}
+              onAddressSearch={setAddressSearch}
               filterFrom={filterFrom}
               filterTo={filterTo}
               onSearch={setSearchText}

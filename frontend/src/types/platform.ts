@@ -220,6 +220,9 @@ export interface Task {
   statusChangeHistory?: TaskStatusChangeHistory[] | null;
   /** Bağlı talebin hedef birim yöneticisi onay anı — Yapılmakta tarihi (#3904). */
   jobTargetApprovedAtUtc?: string | null;
+  neighborhood?: string | null;
+  street?: string | null;
+  streetNo?: string | null;
 }
 
 export interface TaskDetail {
@@ -399,6 +402,9 @@ export interface JobSummary {
   hadOverdueDueDate?: boolean;
   lastReturnedToOperatorAtUtc?: string | null;
   plannedAtUtc?: string | null;
+  neighborhood?: string | null;
+  street?: string | null;
+  streetNo?: string | null;
 }
 
 export interface JobDueDateChange {
@@ -849,6 +855,9 @@ export interface WhatsAppMessageApprovalLogItem {
   citizenRequestNumberYear?: number | null;
   jobId?: string | null;
   whatsAppUsername?: string | null;
+  neighborhood?: string | null;
+  street?: string | null;
+  streetNo?: string | null;
 }
 
 export interface SmsOutboundLogsResponse {
@@ -1418,6 +1427,27 @@ export interface EDevletBasvuruSummary {
   citizenPhone?: string | null
   citizenRequestNumber?: number | null
   citizenRequestNumberYear?: number | null
+  disKapiNo?: string | null
+}
+
+export interface EDevletBasvuruDetail {
+  basvuruId: string
+  citizenFirstName: string
+  citizenLastName: string
+  basvuruTipi: string
+  description: string
+  phoneNumbers: string[]
+  mahalleAdi: string | null
+  sokakCaddeAdi: string | null
+  disKapiNo: string | null
+  icKapiNo: string | null
+  openAddress: string | null
+  latitude: number | null
+  longitude: number | null
+  status: string
+  createdAtUtc: string
+  jobId: string | null
+  attachments: { attachmentId: string; originalFileName: string }[]
 }
 
 /** Vatandaşa Gönderilecek Mesaj Onayı grid satırı (card #2039). */
@@ -1445,6 +1475,9 @@ export interface CitizenMessageApprovalRow {
   updatedAtUtc: string | null
   /** Giden/Tümü: Mesajı Onayı Yapan (#3530). */
   messageApproverDisplayName: string | null
+  neighborhood?: string | null
+  street?: string | null
+  streetNo?: string | null
 }
 
 export interface AppNotification {

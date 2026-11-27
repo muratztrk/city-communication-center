@@ -61,7 +61,8 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
                 EDevletCitizenRequestSources.Request,
                 DeserializePhones(entity.PhoneNumbersJson).FirstOrDefault(),
                 entity.CitizenRequestNumber,
-                entity.CitizenRequestNumberYear))
+                entity.CitizenRequestNumberYear,
+                entity.DisKapiNo))
             .ToList();
 
         if (!string.IsNullOrWhiteSpace(request.Status))

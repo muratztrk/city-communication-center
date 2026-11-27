@@ -14,3 +14,13 @@ export function matchesBannerSearch(query: string, values: string[]): boolean {
     return lower.replace(/[\s\-./]/g, '').includes(qCompact)
   })
 }
+
+/** Adres Ara: yalnız mahalle, cadde/sokak veya kapı no. Diğer sütunlar eşleşmez. */
+export function matchesAddressSearch(
+  query: string,
+  neighborhood?: string | null,
+  street?: string | null,
+  streetNo?: string | null,
+): boolean {
+  return matchesBannerSearch(query, [neighborhood ?? '', street ?? '', streetNo ?? ''])
+}

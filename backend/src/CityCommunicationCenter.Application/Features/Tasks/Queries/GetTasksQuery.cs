@@ -232,6 +232,21 @@ public sealed class GetTasksQueryHandler : IQueryHandler<GetTasksQuery, IReadOnl
                         && department.DecidedAtUtc != null)
                     .OrderBy(department => department.DecidedAtUtc)
                     .Select(department => department.DecidedAtUtc)
+                    .FirstOrDefault(),
+                Neighborhood: _dbContext.Jobs
+                    .AsNoTracking()
+                    .Where(job => job.JobId == task.JobId)
+                    .Select(job => job.Neighborhood)
+                    .FirstOrDefault(),
+                Street: _dbContext.Jobs
+                    .AsNoTracking()
+                    .Where(job => job.JobId == task.JobId)
+                    .Select(job => job.Street)
+                    .FirstOrDefault(),
+                StreetNo: _dbContext.Jobs
+                    .AsNoTracking()
+                    .Where(job => job.JobId == task.JobId)
+                    .Select(job => job.StreetNo)
                     .FirstOrDefault()))
             .ToListAsync(cancellationToken);
     }

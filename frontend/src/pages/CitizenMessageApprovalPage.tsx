@@ -10,6 +10,7 @@ import { Button } from '../components/ui/button'
 import { ConfirmDialog, type ConfirmDialogState } from '../components/ui/confirm-dialog'
 import { ChannelIcon } from '../components/ui/channel-icon'
 import { ModalBackdrop } from '../components/ui/modal-backdrop'
+import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { ScopeChipDateRange } from '../components/ui/scope-chip-date-range'
 import { DateCell } from '../components/ui/date-cell'
 import { ClearPieFilterLink } from '../components/ui/ClearPieFilterLink'
@@ -24,6 +25,7 @@ import { useColumnFilters } from '../hooks/useColumnFilters'
 import { useNewRecordIdsSound } from '../hooks/useNewRecordIdsSound'
 import { useSortable } from '../hooks/useSortable'
 import type { CitizenMessageApprovalRow } from '../types/platform'
+import { matchesAddressSearch } from '../utils/bannerSearch'
 import { getCitizenRequestStatusLabel, formatCitizenRequestNumber, formatCitizenPhoneDisplay, isCitizenProcessingReceivedOverdue } from '../utils/citizenRequests'
 import { getJobStatusTone, getStatusPillClass, getLocale } from '../utils/localization'
 import { JobsPage } from './JobsPage'
@@ -92,6 +94,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
   const [filterFrom, setFilterFrom] = useState('')
   const [filterTo, setFilterTo] = useState('')
   const [searchText, setSearchText] = useState('')
+  const [addressSearch, setAddressSearch] = useState('')
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => setToast({ message, type })
 
@@ -174,8 +177,11 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
         searchKeys.some(key => getColumnValue(key, row).toLocaleLowerCase('tr').includes(query)),
       )
     }
+    if (addressSearch.trim()) {
+      result = result.filter(row => matchesAddressSearch(addressSearch, row.neighborhood, row.street, row.streetNo))
+    }
     return result
-  }, [rows, filterFrom, filterTo, searchText, getColumnValue, showMessageApproverColumn])
+  }, [addressSearch, rows, filterFrom, filterTo, searchText, getColumnValue, showMessageApproverColumn])
 
   const columnFilteredRows = useMemo(
     () => visibleRows.filter(row => matchesFilters(row, getColumnValue)),
@@ -313,6 +319,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
           </div>
           <div className="ml-auto mt-auto shrink-0">
             <div className="scope-chips-filters">
+              <ScopeChipAddressSearch value={addressSearch} onChange={setAddressSearch} />
               <div className="scope-chip-search-wrap">
                 <Search className="scope-chip-search-icon size-3 shrink-0 text-slate-400" aria-hidden="true" />
                 <input

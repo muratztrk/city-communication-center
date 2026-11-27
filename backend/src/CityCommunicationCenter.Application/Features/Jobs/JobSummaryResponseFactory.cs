@@ -81,7 +81,10 @@ internal static class JobSummaryResponseFactory
                 [job],
                 cancellationToken)).GetValueOrDefault(job.JobId),
             HadOverdueDueDate: job.HadOverdueDueDate,
-            PlannedAtUtc: job.PlannedAtUtc);
+            PlannedAtUtc: job.PlannedAtUtc,
+            Neighborhood: job.Neighborhood,
+            Street: job.Street,
+            StreetNo: job.StreetNo);
     }
 
     static async Task<DateTimeOffset?> ResolveEffectiveReleasedAtAsync(

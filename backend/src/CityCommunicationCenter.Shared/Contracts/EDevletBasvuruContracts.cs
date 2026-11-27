@@ -18,7 +18,8 @@ public sealed record EDevletBasvuruSummaryResponse(
     string Source = EDevletCitizenRequestSources.Request,
     string? CitizenPhone = null,
     int? CitizenRequestNumber = null,
-    int? CitizenRequestNumberYear = null);
+    int? CitizenRequestNumberYear = null,
+    string? DisKapiNo = null);
 
 public static class EDevletCitizenRequestSources
 {

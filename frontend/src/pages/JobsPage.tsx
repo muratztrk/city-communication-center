@@ -74,7 +74,8 @@ import { resolveGoogleMapsCoordinatePair } from '../utils/googleMapsReverseGeoco
 import { isAssignableDepartmentUser } from '../utils/userDepartments'
 import { isPresidencyLevelDepartment } from '../utils/departments'
 import { hasCitizenRequestManagerRole, canCitizenRequestManagerActOnRow } from '../utils/roleAccess'
-import { matchesBannerSearch } from '../utils/bannerSearch'
+import { matchesAddressSearch, matchesBannerSearch } from '../utils/bannerSearch'
+import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { ChannelIcon } from '../components/ui/channel-icon'
 import { getChannelLabelColor } from '../utils/channelColors'
 import { WhatsAppConversationModal } from '../components/WhatsAppConversationModal'
@@ -101,15 +102,18 @@ import { toDateTimePickerValue, earliestDueDatePickerValue, clampDueDatePickerVa
 
 interface ScopeChipFiltersProps {
   searchText: string
+  addressSearch: string
   filterFrom: string
   filterTo: string
   onSearch: (v: string) => void
+  onAddressSearch: (v: string) => void
   onFromChange: (v: string) => void
   onToChange: (v: string) => void
 }
-function ScopeChipFilters({ searchText, filterFrom, filterTo, onSearch, onFromChange, onToChange }: ScopeChipFiltersProps) {
+function ScopeChipFilters({ searchText, addressSearch, filterFrom, filterTo, onSearch, onAddressSearch, onFromChange, onToChange }: ScopeChipFiltersProps) {
   return (
     <div className="scope-chips-filters">
+      <ScopeChipAddressSearch value={addressSearch} onChange={onAddressSearch} />
       <div className="scope-chip-search-wrap">
       <Search className="scope-chip-search-icon size-3 shrink-0 text-slate-400" aria-hidden="true" />
         <input
@@ -900,6 +904,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
   const [filterFrom, setFilterFrom] = useState(() => toDateTimePickerValue(searchParams.get('from') ?? '') || (searchParams.get('from') ?? ''))
   const [filterTo, setFilterTo] = useState(() => toDateTimePickerValue(searchParams.get('to') ?? '') || (searchParams.get('to') ?? ''))
   const [searchText, setSearchText] = useState('')
+  const [addressSearch, setAddressSearch] = useState('')
 
   const isMyRequestsView = mode === 'myRequests'
   const isDepartmentOutgoingView = mode === 'departmentOutgoing'
@@ -1408,9 +1413,12 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
         JOB_SEARCH_COLUMN_KEYS.map(key => getJobColumnValue(key, enrichJobRow(job))),
       ))
     }
+    if (addressSearch.trim()) {
+      result = result.filter(job => matchesAddressSearch(addressSearch, job.neighborhood, job.street, job.streetNo))
+    }
 
     return result
-  }, [currentDepartmentOutgoingView, currentMyRequestsView, currentRequestFlowFilter, enrichJobRow, filterFrom, filterTo, getJobColumnValue, hideCitizenRequestsFromMyRequests, isDepartmentOutgoingView, isManagerLike, isMyRequestsView, isReporter, jobs, scope, searchParams, searchText, showRequestFlowFilters])
+  }, [addressSearch, currentDepartmentOutgoingView, currentMyRequestsView, currentRequestFlowFilter, enrichJobRow, filterFrom, filterTo, getJobColumnValue, hideCitizenRequestsFromMyRequests, isDepartmentOutgoingView, isManagerLike, isMyRequestsView, isReporter, jobs, scope, searchParams, searchText, showRequestFlowFilters])
 
   const myRequestsOverdueCount = useMemo(() => {
     if (!isMyRequestsView) return 0
@@ -2571,6 +2579,8 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
           <div className="ml-auto mt-auto shrink-0">
             <ScopeChipFilters
               searchText={searchText}
+              addressSearch={addressSearch}
+              onAddressSearch={setAddressSearch}
               filterFrom={filterFrom}
               filterTo={filterTo}
               onSearch={setSearchText}

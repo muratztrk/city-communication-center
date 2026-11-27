@@ -210,7 +210,10 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
                 messageApprovedAtUtc,
                 job.CompletedAtUtc,
                 job.UpdatedAtUtc,
-                messageApproverDisplayName));
+                messageApproverDisplayName,
+                job.Neighborhood,
+                job.Street,
+                job.StreetNo));
         }
 
         // Sms Onayı Giden/Tümü: SMS Onay Tarihi en yeni üstte (#3535).

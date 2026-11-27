@@ -434,7 +434,10 @@ public sealed record WhatsAppMessageApprovalLogItemResponse(
     int? CitizenRequestNumber = null,
     int? CitizenRequestNumberYear = null,
     Guid? JobId = null,
-    string? WhatsAppUsername = null);
+    string? WhatsAppUsername = null,
+    string? Neighborhood = null,
+    string? Street = null,
+    string? StreetNo = null);
 
 public sealed record SocialConversationMediaMaintenanceRequest(
     IReadOnlyList<Guid> EntryIds);

@@ -1,3 +1,10 @@
+## Round 1512 — e-Devlet hiza, detay ve adres ara
+
+- [x] e-Devlet İşlemler butonları yan yana.
+- [x] Banner'da Ara'nın solunda Adres Ara; yalnız mahalle, cadde/sokak veya no. Bildirim popup'ı hariç.
+- [x] e-Devlet Detaylar popup'ı vatandaş talebi detayıyla aynı kabuk.
+- [x] Gridde Vatandaş Adı, Talep Tarihi'nden önce.
+
 ## Round 1511 — e-Devlet numara, işlemler ve onay rozeti
 
 - [x] e-Devlet talep no vatandaş VT sırasının devamı; ED sayacından baştan verilmez (#4315).

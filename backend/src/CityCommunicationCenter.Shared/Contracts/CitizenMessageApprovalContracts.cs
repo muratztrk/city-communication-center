@@ -27,6 +27,9 @@ public sealed record CitizenMessageApprovalResponse(
     /// <summary>İptal taleplerde Durum alt satırı — Giden grid ile aynı (#2067).</summary>
     DateTimeOffset? UpdatedAtUtc,
     /// <summary>Giden/Tümü gridlerinde Durum yerine Mesajı Onayı Yapan (#3530).</summary>
-    string? MessageApproverDisplayName = null);
+    string? MessageApproverDisplayName = null,
+    string? Neighborhood = null,
+    string? Street = null,
+    string? StreetNo = null);
 
 public sealed record EditCitizenMessageApprovalNoteRequest(string Note);

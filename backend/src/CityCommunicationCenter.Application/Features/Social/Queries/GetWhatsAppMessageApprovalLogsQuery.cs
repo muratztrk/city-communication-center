@@ -89,7 +89,7 @@ public sealed class GetWhatsAppMessageApprovalLogsQueryHandler
             .Distinct()
             .ToArray();
         var conversations = conversationIds.Length == 0
-            ? new Dictionary<Guid, (string? Phone, string? Username)>()
+            ? new Dictionary<Guid, (string? Phone, string? Username, string? Neighborhood, string? Street, string? StreetNo)>()
             : await _dbContext.CitizenConversations.AsNoTracking()
                 .Where(conversation => conversation.TenantId == tenantId
                     && conversationIds.Contains(conversation.CitizenConversationId))
@@ -98,10 +98,18 @@ public sealed class GetWhatsAppMessageApprovalLogsQueryHandler
                     conversation.CitizenConversationId,
                     conversation.CitizenPhone,
                     conversation.WhatsAppUsername,
+                    conversation.Neighborhood,
+                    conversation.Street,
+                    conversation.StreetNo,
                 })
                 .ToDictionaryAsync(
                     conversation => conversation.CitizenConversationId,
-                    conversation => (Phone: (string?)conversation.CitizenPhone, Username: conversation.WhatsAppUsername),
+                    conversation => (
+                        Phone: (string?)conversation.CitizenPhone,
+                        Username: conversation.WhatsAppUsername,
+                        Neighborhood: conversation.Neighborhood,
+                        Street: conversation.Street,
+                        StreetNo: conversation.StreetNo),
                     cancellationToken);
 
         return logs.Select(log =>
@@ -122,7 +130,10 @@ public sealed class GetWhatsAppMessageApprovalLogsQueryHandler
                 null,
                 null,
                 null,
-                string.IsNullOrWhiteSpace(phone) ? conversation.Username : null);
+                string.IsNullOrWhiteSpace(phone) ? conversation.Username : null,
+                conversation.Neighborhood,
+                conversation.Street,
+                conversation.StreetNo);
         }).ToList();
     }
 
@@ -239,7 +250,10 @@ public sealed class GetWhatsAppMessageApprovalLogsQueryHandler
                 null,
                 null,
                 null,
-                conversation != null ? conversation.WhatsAppUsername : null))
+                conversation != null ? conversation.WhatsAppUsername : null,
+                conversation != null ? conversation.Neighborhood : null,
+                conversation != null ? conversation.Street : null,
+                conversation != null ? conversation.StreetNo : null))
             .Take(MaxItems)
             .ToListAsync(cancellationToken);
     }
@@ -275,7 +289,10 @@ public sealed class GetWhatsAppMessageApprovalLogsQueryHandler
                 null,
                 null,
                 null,
-                conversation != null ? conversation.WhatsAppUsername : null))
+                conversation != null ? conversation.WhatsAppUsername : null,
+                conversation != null ? conversation.Neighborhood : null,
+                conversation != null ? conversation.Street : null,
+                conversation != null ? conversation.StreetNo : null))
             .Take(MaxItems)
             .ToListAsync(cancellationToken);
     }
@@ -320,6 +337,9 @@ public sealed class GetWhatsAppMessageApprovalLogsQueryHandler
                 message.CitizenRequestNumber,
                 message.CitizenRequestNumberYear,
                 WhatsAppUsername = conversation != null ? conversation.WhatsAppUsername : null,
+                Neighborhood = job.Neighborhood ?? (conversation != null ? conversation.Neighborhood : null),
+                Street = job.Street ?? (conversation != null ? conversation.Street : null),
+                StreetNo = job.StreetNo ?? (conversation != null ? conversation.StreetNo : null),
             })
             .Take(MaxItems)
             .ToListAsync(cancellationToken);
@@ -337,6 +357,9 @@ public sealed class GetWhatsAppMessageApprovalLogsQueryHandler
             row.CitizenRequestNumber,
             row.CitizenRequestNumberYear,
             row.JobId,
-            row.WhatsAppUsername)).ToList();
+            row.WhatsAppUsername,
+            row.Neighborhood,
+            row.Street,
+            row.StreetNo)).ToList();
     }
 }

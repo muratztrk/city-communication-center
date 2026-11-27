@@ -16,10 +16,12 @@ import { Button } from '../components/ui/button'
 import { StatusPill } from '../components/ui/status-pill'
 import { GridStatusLabel } from '../components/ui/GridStatusLabel'
 import { ChannelIcon } from '../components/ui/channel-icon'
+import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { ScopeChipDateRange } from '../components/ui/scope-chip-date-range'
 import { ClearPieFilterLink } from '../components/ui/ClearPieFilterLink'
 import { SingleSelectDropdown } from '../components/ui/single-select-dropdown'
 import type { Department, JobSummary, RequestTag, SocialMessage } from '../types/platform'
+import { matchesAddressSearch } from '../utils/bannerSearch'
 import { getLocale, getSocialChannelLabel, getPriorityColorClass, getPriorityLabel, getStatusPillClass, shouldShowGridPrioritySubline } from '../utils/localization'
 import { TablePagination } from '../components/ui/table-pagination'
 import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
@@ -234,16 +236,19 @@ const ALL_CHANNELS_FILTER = 'all'
 
 interface SocialMessageScopeFiltersProps {
   searchText: string
+  addressSearch: string
   filterFrom: string
   filterTo: string
   onSearch: (value: string) => void
+  onAddressSearch: (value: string) => void
   onFromChange: (value: string) => void
   onToChange: (value: string) => void
 }
 
-function SocialMessageScopeFilters({ searchText, filterFrom, filterTo, onSearch, onFromChange, onToChange }: SocialMessageScopeFiltersProps) {
+function SocialMessageScopeFilters({ searchText, addressSearch, filterFrom, filterTo, onSearch, onAddressSearch, onFromChange, onToChange }: SocialMessageScopeFiltersProps) {
   return (
     <div className="scope-chips-filters">
+      <ScopeChipAddressSearch value={addressSearch} onChange={onAddressSearch} />
       <div className="scope-chip-search-wrap">
         <Search className="scope-chip-search-icon size-3 shrink-0 text-slate-400" aria-hidden="true" />
         <input
@@ -290,6 +295,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
   const [filterFrom, setFilterFrom] = useState('')
   const [filterTo, setFilterTo] = useState('')
   const [searchText, setSearchText] = useState('')
+  const [addressSearch, setAddressSearch] = useState('')
   const [messagesPage, setMessagesPage] = useState(1)
   const [messagesPageSize, setMessagesPageSize] = useState(10)
   const [requestStatusFilter, setRequestStatusFilter] = useState<SocialRequestStatusFilter>(initialRequestStatus)
@@ -480,6 +486,12 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
         message.labelSortText,
       ].filter(Boolean).join(' ').toLocaleLowerCase('tr').includes(query))
     }
+    if (addressSearch.trim()) {
+      result = result.filter(message => {
+        const linkedJob = message.jobId ? jobsById.get(message.jobId) : undefined
+        return matchesAddressSearch(addressSearch, linkedJob?.neighborhood, linkedJob?.street, linkedJob?.streetNo)
+      })
+    }
 
     if (requestStatusFilter !== 'all') {
       result = result.filter(message => {
@@ -503,7 +515,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     }
 
     return sortSocial(result)
-  }, [channelFilter, displayMessages, filterFrom, filterTo, jobsById, locale, managerApprovalPendingFilter, requestStatusFilter, searchText, sortSocial, wasOverdueFilter])
+  }, [addressSearch, channelFilter, displayMessages, filterFrom, filterTo, jobsById, locale, managerApprovalPendingFilter, requestStatusFilter, searchText, sortSocial, wasOverdueFilter])
 
   useEffect(() => {
     const phoneParam = searchParams.get('phone')?.trim()
@@ -633,6 +645,8 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
           <div className="ml-auto mt-auto shrink-0">
             <SocialMessageScopeFilters
               searchText={searchText}
+              addressSearch={addressSearch}
+              onAddressSearch={setAddressSearch}
               filterFrom={filterFrom}
               filterTo={filterTo}
               onSearch={setSearchText}

@@ -1930,6 +1930,16 @@
       min-width: 17.25rem;
     }
 
+    .app-content-shell .edevlet-basvurular-table thead th:last-child,
+    .app-content-shell .edevlet-basvurular-table tbody td.actions-cell {
+      width: 22rem;
+      min-width: 22rem;
+    }
+
+    .app-content-shell .edevlet-basvurular-table .request-actions {
+      flex-wrap: nowrap;
+    }
+
     .app-content-shell .my-requests-table td.table-number-cell,
     .app-content-shell .incoming-requests-table td.table-number-cell {
       width: auto;
@@ -5413,6 +5423,10 @@
 
   .scope-chip-search-wrap:focus-within {
     border-color: color-mix(in srgb, var(--color-primary) 50%, var(--color-border));
+  }
+
+  .scope-chip-search-input--address {
+    width: 8.25rem;
   }
 
   .scope-chip-search-input {

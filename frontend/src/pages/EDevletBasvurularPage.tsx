@@ -1,4 +1,4 @@
-import { Check, FileText, Info, Search, X, XCircle } from 'lucide-react'
+import { Check, ClipboardList, FileText, Info, MapPin, Paperclip, Search, X, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +11,12 @@ import { DetailModalHeaderBrand } from '../components/branding/DetailModalHeader
 import { MyRequestSectionHeading } from '../components/jobs/my-request-detail/MyRequestSectionHeading'
 import { Button } from '../components/ui/button'
 import { ChannelIcon } from '../components/ui/channel-icon'
+import { AddressDetailFields } from '../components/ui/AddressDetailFields'
+import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { ScopeChipDateRange } from '../components/ui/scope-chip-date-range'
+import { CitizenAddressPeekButton } from '../components/jobs/my-request-detail/CitizenAddressPeekButton'
+import { StackedFieldLabel, StackedFieldValue } from '../components/jobs/my-request-detail/StackedFieldValue'
+import { JobsPage } from './JobsPage'
 import { ConfirmDialog, type ConfirmDialogState } from '../components/ui/confirm-dialog'
 import { DateCell } from '../components/ui/date-cell'
 import { DueDatePill } from '../components/ui/due-date-pill'
@@ -22,9 +27,12 @@ import { TablePagination } from '../components/ui/table-pagination'
 import { useAuth } from '../context/AuthContext'
 import { useColumnFilters } from '../hooks/useColumnFilters'
 import { useSortable } from '../hooks/useSortable'
-import type { Department, EDevletBasvuruSummary, JobSummary } from '../types/platform'
+import type { Department, EDevletBasvuruDetail, EDevletBasvuruSummary, JobSummary } from '../types/platform'
+import { matchesAddressSearch } from '../utils/bannerSearch'
+import { formatCitizenPhoneDisplay } from '../utils/citizenRequests'
 import { DetailModalTitle } from '../utils/detailModalTitle'
-import { getLocale } from '../utils/localization'
+import { getChannelLabelColor } from '../utils/channelColors'
+import { getLocale, getPriorityColorClass, getPriorityLabel, getSocialChannelLabel } from '../utils/localization'
 
 type ConvertForm = {
   title: string
@@ -106,6 +114,7 @@ export function EDevletBasvurularPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchText, setSearchText] = useState('')
+  const [addressSearch, setAddressSearch] = useState('')
   const [filterFrom, setFilterFrom] = useState('')
   const [filterTo, setFilterTo] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
@@ -114,6 +123,8 @@ export function EDevletBasvurularPage() {
   const [form, setForm] = useState<ConvertForm>(EMPTY_FORM)
   const [submitting, setSubmitting] = useState(false)
   const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null)
+  const [detailJobId, setDetailJobId] = useState<string | null>(null)
+  const [detail, setDetail] = useState<EDevletBasvuruDetail | null>(null)
 
   const { sortKey, sortDir, toggleSort: _toggleSort, sortItems } = useSortable()
   const { filters, setFilter, clearFilters, matchesFilters, hasActiveFilters: hasActiveColumnFilters } = useColumnFilters()
@@ -184,8 +195,11 @@ export function EDevletBasvurularPage() {
         }),
       )
     }
+    if (addressSearch.trim()) {
+      result = result.filter(row => matchesAddressSearch(addressSearch, row.mahalleAdi, row.sokakCaddeAdi, row.disKapiNo))
+    }
     return result
-  }, [scopedRows, filterFrom, filterTo, searchText])
+  }, [addressSearch, scopedRows, filterFrom, filterTo, searchText])
 
   const columnFilteredRows = useMemo(
     () => visibleRows.filter(row => matchesFilters(row, getColumnValue)),
@@ -204,7 +218,19 @@ export function EDevletBasvurularPage() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [scope, pageSize, filterFrom, filterTo, searchText, filters, sortedRows.length])
+  }, [scope, pageSize, filterFrom, filterTo, searchText, addressSearch, filters, sortedRows.length])
+
+  useEffect(() => {
+    if (!selected || selected.jobId) {
+      setDetail(null)
+      return
+    }
+    let cancelled = false
+    void api.getEDevletBasvuru(selected.basvuruId)
+      .then(next => { if (!cancelled) setDetail(next) })
+      .catch(() => { if (!cancelled) setDetail(null) })
+    return () => { cancelled = true }
+  }, [selected])
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -228,6 +254,14 @@ export function EDevletBasvurularPage() {
       }
       return next
     }, { replace: true })
+  }
+
+  function openDetails(row: EDevletBasvuruSummary) {
+    if (row.jobId) {
+      setDetailJobId(row.jobId)
+      return
+    }
+    openConvert(row)
   }
 
   function openConvert(row: EDevletBasvuruSummary) {
@@ -336,6 +370,7 @@ export function EDevletBasvurularPage() {
           </div>
           <div className="ml-auto mt-auto shrink-0">
             <div className="scope-chips-filters">
+              <ScopeChipAddressSearch value={addressSearch} onChange={setAddressSearch} />
               <div className="scope-chip-search-wrap">
                 <Search className="scope-chip-search-icon size-3 shrink-0 text-slate-400" aria-hidden="true" />
                 <input
@@ -386,13 +421,13 @@ export function EDevletBasvurularPage() {
       ) : (
         <section className="section-card desktop-page-fill">
           <div className="table-wrap desktop-panel-scroll">
-            <table className="data-table jobs-table data-table--zebra my-requests-table incoming-requests-table">
+            <table className="data-table jobs-table data-table--zebra my-requests-table incoming-requests-table edevlet-basvurular-table">
               <thead>
                 <tr>
                   <th className="w-10 text-center">{t('common.rowNo', 'Sıra')}</th>
                   <FilterableTh filterKey="citizenRequestNo" filterValue={filters.citizenRequestNo ?? ''} onFilter={setFilter} sortKey="citizenRequestNo" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('incomingRequests.columns.requestNo', 'Talep No')}</FilterableTh>
-                  <FilterableTh filterKey="createdAtUtc" filterValue={filters.createdAtUtc ?? ''} onFilter={setFilter} sortKey="createdAtUtc" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('incomingRequests.columns.requestDate', 'Talep Tarihi')}</FilterableTh>
                   <FilterableTh filterKey="citizenName" filterValue={filters.citizenName ?? ''} onFilter={setFilter} sortKey="citizenName" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletBasvurular.citizenName', 'Vatandaş Adı')}</FilterableTh>
+                  <FilterableTh filterKey="createdAtUtc" filterValue={filters.createdAtUtc ?? ''} onFilter={setFilter} sortKey="createdAtUtc" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('incomingRequests.columns.requestDate', 'Talep Tarihi')}</FilterableTh>
                   <FilterableTh filterKey="requestTitle" filterValue={filters.requestTitle ?? ''} onFilter={setFilter} sortKey="requestTitle" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.title', 'Başlık')}</FilterableTh>
                   <FilterableTh filterKey="dueDate" filterValue={filters.dueDate ?? ''} onFilter={setFilter} sortKey="dueDate" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.dueDate', 'Son Tarih')}</FilterableTh>
                   <th>{t('jobs.columns.actions', 'İşlemler')}</th>
@@ -408,8 +443,8 @@ export function EDevletBasvurularPage() {
                         <span>{row.citizenRequestNo || '—'}</span>
                       </div>
                     </td>
-                    <td><DateCell value={row.createdAtUtc} locale={locale} /></td>
                     <td className="font-semibold">{row.citizenName || '—'}</td>
+                    <td><DateCell value={row.createdAtUtc} locale={locale} /></td>
                     <td className="font-semibold">{row.requestTitle}</td>
                     <td className="text-center">
                       {row.status === 'PendingReview'
@@ -418,7 +453,7 @@ export function EDevletBasvurularPage() {
                     </td>
                     <td className="actions-cell">
                       <div className="request-actions">
-                        <Button size="sm" variant="secondary" className="inline-flex items-center gap-1.5" onClick={() => openConvert(row)}>
+                        <Button size="sm" variant="secondary" className="inline-flex items-center gap-1.5" onClick={() => openDetails(row)}>
                           <FileText className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                           {t('jobs.actions.details', 'Detaylar')}
                         </Button>
@@ -466,13 +501,13 @@ export function EDevletBasvurularPage() {
       {selected ? createPortal(
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" role="presentation" onClick={() => setSelected(null)}>
           <section
-            className="detail-modal-shell flex max-h-[min(85dvh,52rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius-2xl)] bg-white shadow-2xl"
+            className="detail-modal-shell flex max-h-[min(90dvh,56rem)] w-full max-w-6xl flex-col overflow-hidden rounded-[var(--radius-2xl)] bg-white shadow-2xl"
             onClick={event => event.stopPropagation()}
           >
             <div className="detail-modal-header-layout detail-modal-header-mobile detail-modal-header-mobile--actions-grid shrink-0 border-b border-slate-100 px-4 py-2">
               <div className="detail-modal-header-title min-w-0">
                 <div className="text-[0.75rem] font-extrabold uppercase tracking-[0.18em] text-slate-600">
-                  <DetailModalTitle title={DEFAULT_TITLE} />
+                  <DetailModalTitle title={t('jobs.detail.citizenRequest', 'Vatandaş Talebi')} />
                 </div>
               </div>
               <DetailModalHeaderBrand />
@@ -495,69 +530,145 @@ export function EDevletBasvurularPage() {
               </div>
             </div>
             <div className="flex-1 overflow-y-auto p-6">
-              <section className="my-request-detail-main form-card overflow-hidden rounded-xl border border-slate-200 bg-white">
-                <div className="p-4">
-                  <MyRequestSectionHeading icon={Info}>
-                    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                      <span>{t('jobs.detail.requestInfoFields', 'Talep Bilgileri')}</span>
-                      <span className="font-mono text-xs font-semibold text-slate-500">{citizenRequestNo(selected) || '—'}</span>
-                    </span>
-                  </MyRequestSectionHeading>
-                  <div className="my-request-detail-fields divide-y divide-slate-100">
-                    {[
-                      [t('edevletBasvurular.citizenName', 'Vatandaş Adı'), `${selected.citizenFirstName} ${selected.citizenLastName}`.trim() || '—'],
-                      [t('jobs.fields.phone', 'Telefon'), selected.citizenPhone?.trim() || '—'],
-                      [t('edevletBasvurular.applicationType', 'Başvuru Türü'), selected.basvuruTipi || '—'],
-                      [t('jobs.fields.description', 'Talep Açıklama'), selected.description?.trim() || '—'],
-                    ].map(([label, value]) => (
-                      <div key={label} className="job-detail-field-row job-detail-field-row--request-info">
-                        <div className="job-detail-field-row__label">{label}</div>
-                        <div className="job-detail-field-row__value whitespace-pre-wrap">{value}</div>
+              <section className="my-request-detail-main form-card page-stack mb-5">
+                <MyRequestSectionHeading icon={ClipboardList} tone="primary">
+                  <span>{t('jobs.detail.requestInfo', 'Talep Detayları')}</span>
+                </MyRequestSectionHeading>
+                <div className="my-request-detail-main__grid overflow-hidden rounded-xl border border-slate-200 bg-white lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,1fr)]">
+                  <div className="min-w-0 border-b border-slate-200 p-4 lg:border-b-0 lg:border-r">
+                    <MyRequestSectionHeading icon={FileText} className="my-request-title-heading">
+                      <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
+                        <span className="min-w-0 font-semibold text-slate-900">{DEFAULT_TITLE}</span>
+                        <span className="ml-auto flex max-w-full flex-col items-end justify-center gap-1 text-right">
+                          <span className="inline-flex max-w-full items-center justify-end gap-1">
+                            <span style={{ color: getChannelLabelColor('EDevlet') }}>
+                              <ChannelIcon channel="EDevlet" className="size-3.5 shrink-0" />
+                            </span>
+                            <span className="max-w-full break-words text-xs font-semibold leading-tight text-slate-500">{citizenRequestNo(selected) || '—'}</span>
+                          </span>
+                          <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-bold leading-tight text-orange-600">{t('jobs.detail.citizenRequest', 'Vatandaş Talebi')}</span>
+                        </span>
+                      </span>
+                    </MyRequestSectionHeading>
+                    <p className="mt-1.5 whitespace-pre-wrap text-sm leading-5 text-slate-900">{selected.description?.trim() || t('common.none', '—')}</p>
+                  </div>
+                  <div className="min-w-0 border-b border-slate-200 p-4 lg:border-b-0 lg:border-r">
+                    <MyRequestSectionHeading icon={Info} className="job-detail-card-title--spread">
+                      <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                        <span>{t('jobs.detail.requestInfoFields', 'Talep Bilgileri')}</span>
+                        <span className="ml-auto flex shrink-0 items-center gap-3">
+                          <span className="inline-flex items-center gap-0.5 text-[0.74rem] font-semibold" style={{ color: getChannelLabelColor('EDevlet') }}>
+                            <ChannelIcon channel="EDevlet" className="size-3.5 shrink-0" />
+                            {getSocialChannelLabel(t, 'EDevlet')}
+                          </span>
+                          <span className="flex flex-col items-end text-right leading-tight">
+                            <span className="text-xs font-bold text-slate-500">{t('jobs.columns.priority', 'Öncelik')}</span>
+                            <span className={`text-[11px] font-semibold ${getPriorityColorClass(form.priority)}`}>{getPriorityLabel(t, form.priority)}</span>
+                          </span>
+                        </span>
+                      </span>
+                    </MyRequestSectionHeading>
+                    <div className="my-request-detail-fields divide-y divide-slate-100">
+                      <div className="job-detail-field-row job-detail-field-row--request-info">
+                        <div className="job-detail-field-row__label">
+                          <span className="hidden md:inline">{t('jobs.detail.citizenNamePhone', 'Vatandaş Adı / Telefon No')}</span>
+                          <StackedFieldLabel className="md:hidden" top={t('social.citizenName', 'Vatandaş Adı')} bottom={t('jobs.detail.citizenPhone', 'Telefon No')} />
+                        </div>
+                        <div className="job-detail-field-row__value">
+                          <StackedFieldValue top={`${selected.citizenFirstName} ${selected.citizenLastName}`.trim() || '—'} bottom={formatCitizenPhoneDisplay(detail?.phoneNumbers?.[0] || selected.citizenPhone)} secondaryClassName="citizen-contact-phone-value" />
+                        </div>
                       </div>
-                    ))}
+                      <div className="job-detail-field-row job-detail-field-row--request-info">
+                        <div className="job-detail-field-row__label">{t('jobs.detail.citizenAddress', 'Vatandaş Adres Bilgisi')}</div>
+                        <div className="job-detail-field-row__value">
+                          <CitizenAddressPeekButton neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi} street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi} streetNo={[detail?.disKapiNo ?? selected.disKapiNo, detail?.icKapiNo].filter(Boolean).join(' / ')} openAddress={detail?.openAddress} coordinates={detail?.latitude != null && detail.longitude != null ? `${detail.latitude}, ${detail.longitude}` : null} />
+                        </div>
+                      </div>
+                      <div className="job-detail-field-row job-detail-field-row--request-info">
+                        <div className="job-detail-field-row__label">{t('edevletBasvurular.applicationType', 'Başvuru Türü')}</div>
+                        <div className="job-detail-field-row__value">{selected.basvuruTipi || '—'}</div>
+                      </div>
+                      {canDecide(selected) ? (
+                        <>
+                          <div className="job-detail-field-row job-detail-field-row--request-info">
+                            <div className="job-detail-field-row__label">{t('jobs.fields.ownerDepartment', 'Sahip Müdürlük')}</div>
+                            <div className="job-detail-field-row__value">
+                              <select className="w-full rounded-[var(--radius-lg)] border border-[var(--color-border)] px-2 py-1" value={form.ownerDepartmentId} onChange={e => setForm({ ...form, ownerDepartmentId: e.target.value })}>
+                                {departments.map(dept => <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>)}
+                              </select>
+                            </div>
+                          </div>
+                          <div className="job-detail-field-row job-detail-field-row--request-info">
+                            <div className="job-detail-field-row__label">{t('jobs.fields.targetDepartment', 'Hedef Birim')}</div>
+                            <div className="job-detail-field-row__value">
+                              <select className="w-full rounded-[var(--radius-lg)] border border-[var(--color-border)] px-2 py-1" value={form.targetDepartmentId} onChange={e => setForm({ ...form, targetDepartmentId: e.target.value })}>
+                                <option value="">{t('common.optional', 'Opsiyonel')}</option>
+                                {departments.filter(dept => dept.departmentId !== form.ownerDepartmentId).map(dept => <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>)}
+                              </select>
+                            </div>
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="min-w-0 p-4">
+                    <MyRequestSectionHeading icon={Info}>
+                      <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                        <span>{t('jobs.detail.duration', 'Süre')}</span>
+                        <span className="text-xs font-semibold text-slate-500">{t('jobs.detail.overdueQuestion', 'Gecikti mi?')} —</span>
+                      </span>
+                    </MyRequestSectionHeading>
+                    <div className="my-request-detail-fields divide-y divide-slate-100">
+                      <div className="job-detail-field-row job-detail-field-row--request-info">
+                        <div className="job-detail-field-row__label">{t('incomingRequests.columns.requestDate', 'Talep Tarihi')}</div>
+                        <div className="job-detail-field-row__value">{formatDateTime(selected.createdAtUtc, locale) || '—'}</div>
+                      </div>
+                      <div className="job-detail-field-row job-detail-field-row--request-info">
+                        <div className="job-detail-field-row__label">{t('jobs.columns.status', 'Durum')}</div>
+                        <div className="job-detail-field-row__value">{selected.status === 'PendingReview' ? t('jobs.statusLabel.pendingApproval', 'Onay Bekleyen') : selected.status}</div>
+                      </div>
+                      <div className="job-detail-field-row job-detail-field-row--request-info">
+                        <div className="job-detail-field-row__label">{t('jobs.columns.dueDate', 'Son Tarih')}</div>
+                        <div className="job-detail-field-row__value">{selected.status === 'PendingReview' ? <DueDatePill value={null} locale={locale} /> : '—'}</div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </section>
-              {selected.citizenNotes.length > 0 ? (
-                <div className="mt-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-slate-50 p-3 text-sm">
-                  <div className="mb-1 font-semibold">{t('edevletBasvurular.citizenNotes', 'Vatandaş Notu')}</div>
-                  <ul className="grid max-h-28 gap-1 overflow-y-auto">
-                    {selected.citizenNotes.map(note => (
-                      <li key={`${note.at}-${note.kind}`}>
-                        <span className="text-xs text-slate-400">{formatDateTime(note.at, locale)}</span>{' '}
-                        {note.kind === 'TekrarAcma' ? `${t('edevletBasvurular.reopened', 'Tekrar Açıldı')}: ` : ''}{note.text}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {canDecide(selected) ? (
-                <div className="mt-4 grid gap-3">
-                  <label className="grid gap-1 text-sm">
-                    <span>{t('jobs.fields.ownerDepartment', 'Sahip Müdürlük')}</span>
-                    <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.ownerDepartmentId} onChange={e => setForm({ ...form, ownerDepartmentId: e.target.value })}>
-                      {departments.map(dept => (
-                        <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-sm">
-                    <span>{t('jobs.fields.targetDepartment', 'Hedef Birim')}</span>
-                    <select className="rounded-[var(--radius-lg)] border border-[var(--color-border)] px-3 py-2" value={form.targetDepartmentId} onChange={e => setForm({ ...form, targetDepartmentId: e.target.value })}>
-                      <option value="">{t('common.optional', 'Opsiyonel')}</option>
-                      {departments.filter(dept => dept.departmentId !== form.ownerDepartmentId).map(dept => (
-                        <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              ) : null}
+              <div className="grid gap-4 lg:grid-cols-2">
+                <section className="form-card overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
+                  <MyRequestSectionHeading icon={MapPin}>
+                    <span>{t('jobs.detail.addressInfo', 'Adres Bilgileri')}</span>
+                  </MyRequestSectionHeading>
+                  <AddressDetailFields neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi} street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi} streetNo={[detail?.disKapiNo ?? selected.disKapiNo, detail?.icKapiNo].filter(Boolean).join(' / ')} openAddress={detail?.openAddress} coordinates={detail?.latitude != null && detail.longitude != null ? `${detail.latitude}, ${detail.longitude}` : null} />
+                </section>
+                <section className="form-card overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
+                  <MyRequestSectionHeading icon={Paperclip}>
+                    <span>{t('jobs.detail.attachments', 'Talep Ekleri')}</span>
+                  </MyRequestSectionHeading>
+                  {detail?.attachments?.length ? (
+                    <ul className="mt-2 grid gap-1 text-sm text-slate-700">
+                      {detail.attachments.map(file => <li key={file.attachmentId}>{file.originalFileName}</li>)}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-sm text-slate-500">{t('jobs.detail.noAttachments', 'Talep için ek bulunmamaktadır.')}</p>
+                  )}
+                </section>
+              </div>
             </div>
           </section>
         </div>,
         document.body,
       ) : null}
       <ConfirmDialog state={confirmState} onClose={() => setConfirmState(null)} />
+      {detailJobId ? (
+        <JobsPage
+          detailOnly
+          notificationJobId={detailJobId}
+          detailContextOverride="incoming"
+          onNotificationDetailClose={() => setDetailJobId(null)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -14,7 +14,8 @@ import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { TablePagination } from '../components/ui/table-pagination'
 import { useColumnFilters } from '../hooks/useColumnFilters'
 import { useSortable } from '../hooks/useSortable'
-import { matchesBannerSearch } from '../utils/bannerSearch'
+import { matchesAddressSearch, matchesBannerSearch } from '../utils/bannerSearch'
+import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { formatCitizenPhoneDisplay, formatCitizenRequestNumber } from '../utils/citizenRequests'
 import { toLocalDateKey } from '../utils/dateTimePicker'
 import { getLocale } from '../utils/localization'
@@ -64,6 +65,7 @@ export function WhatsAppMessageApprovalLogsPage() {
   const { t, i18n } = useTranslation()
   const [kind, setKind] = useState<ApprovalLogKind>('all')
   const [searchText, setSearchText] = useState('')
+  const [addressSearch, setAddressSearch] = useState('')
   const [filterFrom, setFilterFrom] = useState('')
   const [filterTo, setFilterTo] = useState('')
   const [relayConversation, setRelayConversation] = useState<{
@@ -119,6 +121,7 @@ export function WhatsAppMessageApprovalLogsPage() {
         if (filterFrom && eventDate && eventDate < filterFrom.slice(0, 10)) return false
         if (filterTo && eventDate && eventDate > filterTo.slice(0, 10)) return false
       }
+      if (!matchesAddressSearch(addressSearch, row.neighborhood, row.street, row.streetNo)) return false
       if (!matchesBannerSearch(searchText, [
         row.requestNoText,
         row.citizenNameText,
@@ -147,7 +150,7 @@ export function WhatsAppMessageApprovalLogsPage() {
     })
     if (!sortKey) return filtered
     return sortItems(filtered)
-  }, [filterFrom, filterTo, locale, logsQuery.data, matchesFilters, searchText, sortItems, sortKey, t])
+  }, [addressSearch, filterFrom, filterTo, locale, logsQuery.data, matchesFilters, searchText, sortItems, sortKey, t])
 
   const totalCount = rows.length
   const safePage = Math.min(currentPage, Math.max(1, Math.ceil(totalCount / pageSize) || 1))
@@ -182,6 +185,7 @@ export function WhatsAppMessageApprovalLogsPage() {
             </div>
             <div className="ml-auto mt-auto shrink-0">
               <div className="scope-chips-filters">
+                <ScopeChipAddressSearch value={addressSearch} onChange={setAddressSearch} />
                 <div className="scope-chip-search-wrap">
                   <Search className="scope-chip-search-icon size-3 shrink-0 text-slate-400" aria-hidden="true" />
                   <input

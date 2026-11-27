@@ -121,7 +121,10 @@ public sealed record JobSummaryResponse(
     /// <summary>Son CitizenRequestReturnedToOperator audit zamanı — yönlendirme sonrası ReturnedToOperatorAtUtc temizlense de korunur.</summary>
     DateTimeOffset? LastReturnedToOperatorAtUtc = null,
     /// <summary>Plana Alındı damgası. Onay veya personel atamasından sonra ekranda kalkar (#4218).</summary>
-    DateTimeOffset? PlannedAtUtc = null);
+    DateTimeOffset? PlannedAtUtc = null,
+    string? Neighborhood = null,
+    string? Street = null,
+    string? StreetNo = null);
 
 public sealed record JobManagerNoteResponse(
     Guid NoteId,

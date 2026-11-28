@@ -14,8 +14,8 @@ export function ScopeChipAddressSearch({ value, onChange }: ScopeChipAddressSear
       <input
         type="text"
         className="scope-chip-search-input scope-chip-search-input--address"
-        placeholder={t('filters.addressSearch', 'Adres Ara...')}
-        aria-label={t('filters.addressSearch', 'Adres Ara...')}
+        placeholder={t('filters.addressSearch', 'Adres Bul...')}
+        aria-label={t('filters.addressSearch', 'Adres Bul...')}
         value={value}
         onChange={event => onChange(event.target.value)}
       />

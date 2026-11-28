@@ -223,4 +223,5 @@ public sealed record JobDetailResponse(
     string? ForwardedFromDepartmentName = null,
     DateTimeOffset? PlannedAtUtc = null,
     DateTimeOffset? PlanRecordedAtUtc = null,
-    string? PlannedByDisplayName = null);
+    string? PlannedByDisplayName = null,
+    string? CitizenEmail = null);

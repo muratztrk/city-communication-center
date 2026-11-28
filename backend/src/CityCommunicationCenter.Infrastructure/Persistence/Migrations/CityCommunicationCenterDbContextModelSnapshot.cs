@@ -398,6 +398,14 @@ namespace CityCommunicationCenter.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("cepulkekodu");
 
+                    b.Property<int?>("CitizenRequestNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("citizenrequestnumber");
+
+                    b.Property<int?>("CitizenRequestNumberYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("citizenrequestnumberyear");
+
                     b.Property<string>("CitizenTcKimlikNo")
                         .IsRequired()
                         .HasMaxLength(11)
@@ -425,6 +433,10 @@ namespace CityCommunicationCenter.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("isactive");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("jobid");
 
                     b.Property<string>("MahalleListesiJson")
                         .HasColumnType("text")

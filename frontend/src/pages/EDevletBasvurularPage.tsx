@@ -16,6 +16,8 @@ import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-sear
 import { ScopeChipDateRange } from '../components/ui/scope-chip-date-range'
 import { CitizenAddressPeekButton } from '../components/jobs/my-request-detail/CitizenAddressPeekButton'
 import { StackedFieldLabel, StackedFieldValue } from '../components/jobs/my-request-detail/StackedFieldValue'
+import { JobProcessTimeline } from '../components/jobs/my-request-detail/JobProcessTimeline'
+import type { JobProcessStep } from '../components/jobs/my-request-detail/buildJobProcessSteps'
 import { JobsPage } from './JobsPage'
 import { ConfirmDialog, type ConfirmDialogState } from '../components/ui/confirm-dialog'
 import { DateCell } from '../components/ui/date-cell'
@@ -27,7 +29,7 @@ import { TablePagination } from '../components/ui/table-pagination'
 import { useAuth } from '../context/AuthContext'
 import { useColumnFilters } from '../hooks/useColumnFilters'
 import { useSortable } from '../hooks/useSortable'
-import type { Department, EDevletBasvuruDetail, EDevletBasvuruSummary, JobSummary } from '../types/platform'
+import type { Department, EDevletBasvuruDetail, EDevletBasvuruSummary } from '../types/platform'
 import { matchesAddressSearch } from '../utils/bannerSearch'
 import { formatCitizenPhoneDisplay } from '../utils/citizenRequests'
 import { DetailModalTitle } from '../utils/detailModalTitle'
@@ -51,6 +53,7 @@ type BasvuruRowView = EDevletBasvuruSummary & {
 }
 
 const DEFAULT_TITLE = 'e-Devlet Vatandaş Talebi'
+const INFORMATION_TITLE = 'e-Devlet Vatandaş Bilgilendirilme İsteği'
 
 const EMPTY_FORM: ConvertForm = {
   title: '',
@@ -73,8 +76,54 @@ function citizenRequestNo(row: Pick<EDevletBasvuruSummary, 'citizenRequestNumber
   return `VT-${row.citizenRequestNumberYear}-${row.citizenRequestNumber}`
 }
 
-function canDecide(row: EDevletBasvuruSummary) {
+function canApprove(row: EDevletBasvuruSummary) {
+  return row.status === 'PendingReview'
+}
+
+function canReject(row: EDevletBasvuruSummary) {
   return row.status === 'PendingReview' && !isInformationRequest(row)
+}
+
+function isRecommendedDepartment(name: string) {
+  const folded = name.toLocaleLowerCase('tr')
+  return folded.includes('halk') || folded.includes('basın')
+}
+
+function requestTitleOf(row: EDevletBasvuruSummary) {
+  return isInformationRequest(row) ? INFORMATION_TITLE : DEFAULT_TITLE
+}
+
+function informationProcessSteps(
+  row: EDevletBasvuruSummary,
+  t: (key: string, fallback: string) => string,
+): JobProcessStep[] {
+  const cancelled = row.status === 'Cancelled' || row.status === 'Rejected'
+  const statusText = row.status === 'PendingReview'
+    ? t('jobs.statusLabel.pendingApproval', 'Onay Bekleyen')
+    : cancelled
+      ? t('jobs.statusLabel.cancelled', 'İptal')
+      : t('jobs.statusLabel.processingReceived', 'İşleme Alındı')
+  return [
+    {
+      id: 'requestDate',
+      label: t('incomingRequests.columns.requestDate', 'Talep Tarihi'),
+      displayValue: '',
+      dateTimeUtc: row.createdAtUtc,
+      state: 'completed',
+    },
+    {
+      id: 'status',
+      label: t('jobs.columns.status', 'Durum'),
+      displayValue: statusText,
+      state: cancelled ? 'terminal-danger' : 'current',
+    },
+    {
+      id: 'dueDate',
+      label: t('jobs.columns.dueDate', 'Son Tarih'),
+      displayValue: '—',
+      state: 'upcoming',
+    },
+  ]
 }
 
 function isInformationRequest(row: EDevletBasvuruSummary) {
@@ -94,7 +143,6 @@ function formatDateTime(value: string | null | undefined, locale: string) {
 
 function isInScope(scope: BasvuruScope, row: EDevletBasvuruSummary) {
   if (scope === 'all') return true
-  if (isInformationRequest(row)) return false
   return scope === 'pending'
     ? row.status === 'PendingReview'
     : row.status === 'ConvertedToJob'
@@ -125,6 +173,8 @@ export function EDevletBasvurularPage() {
   const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null)
   const [detailJobId, setDetailJobId] = useState<string | null>(null)
   const [detail, setDetail] = useState<EDevletBasvuruDetail | null>(null)
+  const [assignRow, setAssignRow] = useState<EDevletBasvuruSummary | null>(null)
+  const [assignDepartmentId, setAssignDepartmentId] = useState('')
 
   const { sortKey, sortDir, toggleSort: _toggleSort, sortItems } = useSortable()
   const { filters, setFilter, clearFilters, matchesFilters, hasActiveFilters: hasActiveColumnFilters } = useColumnFilters()
@@ -154,6 +204,7 @@ export function EDevletBasvurularPage() {
     if (key === 'citizenName') return row.citizenName
     if (key === 'citizenRequestNo') return row.citizenRequestNo
     if (key === 'requestTitle') return row.requestTitle
+    if (key === 'destination') return row.targetDepartmentName ?? ''
     if (key === 'createdAtUtc') return formatDateTime(row.createdAtUtc, locale)
     return String((row as unknown as Record<string, unknown>)[key] ?? '')
   }, [locale])
@@ -165,7 +216,7 @@ export function EDevletBasvurularPage() {
         ...row,
         citizenName: `${row.citizenFirstName} ${row.citizenLastName}`.trim(),
         citizenRequestNo: citizenRequestNo(row),
-        requestTitle: DEFAULT_TITLE,
+        requestTitle: requestTitleOf(row),
       })),
     [rows, scope],
   )
@@ -275,28 +326,34 @@ export function EDevletBasvurularPage() {
     })
   }
 
-  async function approveRow(row: EDevletBasvuruSummary) {
-    const ownerDepartmentId = user?.departmentId || departments[0]?.departmentId || ''
-    if (!ownerDepartmentId) {
-      openConvert(row)
-      return
-    }
-    if (!row.description.trim()) {
+  function openAssign(row: EDevletBasvuruSummary) {
+    if (!isInformationRequest(row) && !row.description.trim()) {
       setError(t('edevletBasvurular.descriptionRequired', 'İş açıklaması zorunludur.'))
       return
     }
+    setAssignDepartmentId('')
+    setAssignRow(row)
+  }
+
+  async function submitAssign() {
+    if (!assignRow || !assignDepartmentId) return
+    const row = assignRow
     setSubmitting(true)
     setError(null)
     try {
       await api.convertEDevletBasvuruToJob(row.basvuruId, {
-        title: DEFAULT_TITLE,
-        description: row.description.trim(),
-        ownerDepartmentId,
+        title: requestTitleOf(row),
+        description: row.description.trim() || (isInformationRequest(row) ? 'Bilgilendirilme isteği' : row.description),
+        ownerDepartmentId: assignDepartmentId,
         priority: 'Normal',
-        targetDepartmentIds: [],
+        targetDepartmentIds: [assignDepartmentId],
       })
-      setRows(current => current.map(item => item.basvuruId === row.basvuruId ? { ...item, status: 'ConvertedToJob' } : item))
+      const departmentName = departments.find(department => department.departmentId === assignDepartmentId)?.name ?? null
+      setRows(current => current.map(item => item.basvuruId === row.basvuruId
+        ? { ...item, status: 'ConvertedToJob', targetDepartmentName: departmentName }
+        : item))
       if (selected?.basvuruId === row.basvuruId) setSelected(null)
+      setAssignRow(null)
       invalidateJobs(queryClient)
       void queryClient.invalidateQueries({ queryKey: queryKeys.edevlet.pendingCount() })
     } catch (err) {
@@ -325,31 +382,6 @@ export function EDevletBasvurularPage() {
       setRows(current => current.map(item => item.basvuruId === row.basvuruId ? { ...item, status: 'Rejected' } : item))
       if (selected?.basvuruId === row.basvuruId) setSelected(null)
       void queryClient.invalidateQueries({ queryKey: queryKeys.edevlet.pendingCount() })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic', 'Bir hata oluştu.'))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  async function submitConvert() {
-    if (!selected) return
-    setSubmitting(true)
-    setError(null)
-    try {
-      const job: JobSummary = await api.convertEDevletBasvuruToJob(selected.basvuruId, {
-        title: DEFAULT_TITLE,
-        description: form.description.trim(),
-        ownerDepartmentId: form.ownerDepartmentId,
-        priority: form.priority,
-        targetDepartmentIds: form.targetDepartmentId ? [form.targetDepartmentId] : [],
-      })
-      setRows(current => current.filter(row => row.basvuruId !== selected.basvuruId))
-      setSelected(null)
-      setForm(EMPTY_FORM)
-      invalidateJobs(queryClient)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.edevlet.pendingCount() })
-      void job
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.generic', 'Bir hata oluştu.'))
     } finally {
@@ -424,11 +456,14 @@ export function EDevletBasvurularPage() {
             <table className="data-table jobs-table data-table--zebra my-requests-table incoming-requests-table edevlet-basvurular-table">
               <thead>
                 <tr>
-                  <th className="w-10 text-center">{t('common.rowNo', 'Sıra')}</th>
+                  <th className="text-center">{t('common.rowNo', 'Sıra')}</th>
                   <FilterableTh filterKey="citizenRequestNo" filterValue={filters.citizenRequestNo ?? ''} onFilter={setFilter} sortKey="citizenRequestNo" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('incomingRequests.columns.requestNo', 'Talep No')}</FilterableTh>
                   <FilterableTh filterKey="citizenName" filterValue={filters.citizenName ?? ''} onFilter={setFilter} sortKey="citizenName" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletBasvurular.citizenName', 'Vatandaş Adı')}</FilterableTh>
                   <FilterableTh filterKey="createdAtUtc" filterValue={filters.createdAtUtc ?? ''} onFilter={setFilter} sortKey="createdAtUtc" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('incomingRequests.columns.requestDate', 'Talep Tarihi')}</FilterableTh>
                   <FilterableTh filterKey="requestTitle" filterValue={filters.requestTitle ?? ''} onFilter={setFilter} sortKey="requestTitle" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.title', 'Başlık')}</FilterableTh>
+                  {scope === 'approved' ? (
+                    <FilterableTh filterKey="destination" filterValue={filters.destination ?? ''} onFilter={setFilter} sortKey="destination" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.destination', 'Gittiği Yer')}</FilterableTh>
+                  ) : null}
                   <FilterableTh filterKey="dueDate" filterValue={filters.dueDate ?? ''} onFilter={setFilter} sortKey="dueDate" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.dueDate', 'Son Tarih')}</FilterableTh>
                   <th>{t('jobs.columns.actions', 'İşlemler')}</th>
                 </tr>
@@ -446,6 +481,7 @@ export function EDevletBasvurularPage() {
                     <td className="font-semibold">{row.citizenName || '—'}</td>
                     <td><DateCell value={row.createdAtUtc} locale={locale} /></td>
                     <td className="font-semibold">{row.requestTitle}</td>
+                    {scope === 'approved' ? <td>{row.targetDepartmentName || '—'}</td> : null}
                     <td className="text-center">
                       {row.status === 'PendingReview'
                         ? <DueDatePill value={null} locale={locale} />
@@ -457,13 +493,13 @@ export function EDevletBasvurularPage() {
                           <FileText className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                           {t('jobs.actions.details', 'Detaylar')}
                         </Button>
-                        {canDecide(row) ? (
-                          <Button size="sm" variant="success" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => void approveRow(row)}>
+                        {canApprove(row) ? (
+                          <Button size="sm" variant="success" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => openAssign(row)}>
                             <Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                             {t('jobs.actions.approveOwner', 'Onayla')}
                           </Button>
                         ) : null}
-                        {canDecide(row) ? (
+                        {canReject(row) ? (
                           <Button size="sm" variant="destructive" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => askReject(row)}>
                             <XCircle className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                             {t('jobs.actions.cancel', 'İptal Et')}
@@ -475,7 +511,7 @@ export function EDevletBasvurularPage() {
                 ))}
                 {sortedRows.length === 0 ? (
                   <TableEmptyStateRows
-                    columnCount={7}
+                    columnCount={scope === 'approved' ? 8 : 7}
                     message={
                       scope === 'pending'
                         ? t('edevletBasvurular.empty', 'Onay bekleyen e-Devlet başvurusu yok.')
@@ -512,13 +548,13 @@ export function EDevletBasvurularPage() {
               </div>
               <DetailModalHeaderBrand />
               <div className="detail-modal-header-actions detail-modal-header-actions--mobile-grid flex shrink-0 flex-nowrap items-center gap-2">
-                {canDecide(selected) ? (
-                  <Button type="button" size="lg" variant="success" className="inline-flex items-center gap-1.5" disabled={submitting || !form.description.trim() || !form.ownerDepartmentId} onClick={() => void submitConvert()}>
+                {canApprove(selected) ? (
+                  <Button type="button" size="lg" variant="success" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => openAssign(selected)}>
                     <Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                     {t('jobs.actions.approveOwner', 'Onayla')}
                   </Button>
                 ) : null}
-                {canDecide(selected) ? (
+                {canReject(selected) ? (
                   <Button type="button" size="lg" variant="destructive" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => askReject(selected)}>
                     <XCircle className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                     {t('jobs.actions.cancel', 'İptal Et')}
@@ -538,7 +574,7 @@ export function EDevletBasvurularPage() {
                   <div className="min-w-0 border-b border-slate-200 p-4 lg:border-b-0 lg:border-r">
                     <MyRequestSectionHeading icon={FileText} className="my-request-title-heading">
                       <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
-                        <span className="min-w-0 font-semibold text-slate-900">{DEFAULT_TITLE}</span>
+                        <span className="min-w-0 font-semibold text-slate-900">{requestTitleOf(selected)}</span>
                         <span className="ml-auto flex max-w-full flex-col items-end justify-center gap-1 text-right">
                           <span className="inline-flex max-w-full items-center justify-end gap-1">
                             <span style={{ color: getChannelLabelColor('EDevlet') }}>
@@ -578,40 +614,36 @@ export function EDevletBasvurularPage() {
                           <StackedFieldValue top={`${selected.citizenFirstName} ${selected.citizenLastName}`.trim() || '—'} bottom={formatCitizenPhoneDisplay(detail?.phoneNumbers?.[0] || selected.citizenPhone)} secondaryClassName="citizen-contact-phone-value" />
                         </div>
                       </div>
+                      {(detail?.email || selected.email)?.trim() ? (
+                        <div className="job-detail-field-row job-detail-field-row--request-info">
+                          <div className="job-detail-field-row__label">{t('jobs.detail.citizenNameEmail', 'Vatandaş Adı / e-Posta')}</div>
+                          <div className="job-detail-field-row__value">
+                            <StackedFieldValue top={`${selected.citizenFirstName} ${selected.citizenLastName}`.trim() || '—'} bottom={(detail?.email || selected.email || '').trim()} />
+                          </div>
+                        </div>
+                      ) : null}
                       <div className="job-detail-field-row job-detail-field-row--request-info">
                         <div className="job-detail-field-row__label">{t('jobs.detail.citizenAddress', 'Vatandaş Adres Bilgisi')}</div>
                         <div className="job-detail-field-row__value">
-                          <CitizenAddressPeekButton neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi} street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi} streetNo={[detail?.disKapiNo ?? selected.disKapiNo, detail?.icKapiNo].filter(Boolean).join(' / ')} openAddress={detail?.openAddress} coordinates={detail?.latitude != null && detail.longitude != null ? `${detail.latitude}, ${detail.longitude}` : null} />
+                          <CitizenAddressPeekButton neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi} street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi} streetNo={detail?.disKapiNo ?? selected.disKapiNo} openAddress={detail?.icKapiNo?.trim() || detail?.openAddress} />
                         </div>
                       </div>
                       <div className="job-detail-field-row job-detail-field-row--request-info">
                         <div className="job-detail-field-row__label">{t('edevletBasvurular.applicationType', 'Başvuru Türü')}</div>
                         <div className="job-detail-field-row__value">{selected.basvuruTipi || '—'}</div>
                       </div>
-                      {canDecide(selected) ? (
-                        <>
-                          <div className="job-detail-field-row job-detail-field-row--request-info">
-                            <div className="job-detail-field-row__label">{t('jobs.fields.ownerDepartment', 'Sahip Müdürlük')}</div>
-                            <div className="job-detail-field-row__value">
-                              <select className="w-full rounded-[var(--radius-lg)] border border-[var(--color-border)] px-2 py-1" value={form.ownerDepartmentId} onChange={e => setForm({ ...form, ownerDepartmentId: e.target.value })}>
-                                {departments.map(dept => <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>)}
-                              </select>
-                            </div>
-                          </div>
-                          <div className="job-detail-field-row job-detail-field-row--request-info">
-                            <div className="job-detail-field-row__label">{t('jobs.fields.targetDepartment', 'Hedef Birim')}</div>
-                            <div className="job-detail-field-row__value">
-                              <select className="w-full rounded-[var(--radius-lg)] border border-[var(--color-border)] px-2 py-1" value={form.targetDepartmentId} onChange={e => setForm({ ...form, targetDepartmentId: e.target.value })}>
-                                <option value="">{t('common.optional', 'Opsiyonel')}</option>
-                                {departments.filter(dept => dept.departmentId !== form.ownerDepartmentId).map(dept => <option key={dept.departmentId} value={dept.departmentId}>{dept.name}</option>)}
-                              </select>
-                            </div>
-                          </div>
-                        </>
-                      ) : null}
                     </div>
                   </div>
                   <div className="min-w-0 p-4">
+                    {isInformationRequest(selected) ? (
+                      <JobProcessTimeline
+                        steps={informationProcessSteps(selected, t)}
+                        locale={locale}
+                        showOverdueYesNo
+                        overdueJobStatus={selected.status === 'Cancelled' ? 'Cancelled' : 'Active'}
+                      />
+                    ) : (
+                    <>
                     <MyRequestSectionHeading icon={Info}>
                       <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                         <span>{t('jobs.detail.duration', 'Süre')}</span>
@@ -632,6 +664,8 @@ export function EDevletBasvurularPage() {
                         <div className="job-detail-field-row__value">{selected.status === 'PendingReview' ? <DueDatePill value={null} locale={locale} /> : '—'}</div>
                       </div>
                     </div>
+                    </>
+                    )}
                   </div>
                 </div>
               </section>
@@ -640,7 +674,7 @@ export function EDevletBasvurularPage() {
                   <MyRequestSectionHeading icon={MapPin}>
                     <span>{t('jobs.detail.addressInfo', 'Adres Bilgileri')}</span>
                   </MyRequestSectionHeading>
-                  <AddressDetailFields neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi} street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi} streetNo={[detail?.disKapiNo ?? selected.disKapiNo, detail?.icKapiNo].filter(Boolean).join(' / ')} openAddress={detail?.openAddress} coordinates={detail?.latitude != null && detail.longitude != null ? `${detail.latitude}, ${detail.longitude}` : null} />
+                  <AddressDetailFields hideCoordinates neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi} street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi} streetNo={detail?.disKapiNo ?? selected.disKapiNo} openAddress={detail?.icKapiNo?.trim() || detail?.openAddress} />
                 </section>
                 <section className="form-card overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
                   <MyRequestSectionHeading icon={Paperclip}>
@@ -660,12 +694,53 @@ export function EDevletBasvurularPage() {
         </div>,
         document.body,
       ) : null}
+      {assignRow ? createPortal(
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4" role="presentation">
+          <div className="relative w-full max-w-sm rounded-[var(--radius-2xl)] bg-white p-6 shadow-2xl" onClick={event => event.stopPropagation()} role="dialog" aria-modal="true">
+            <button type="button" onClick={() => !submitting && setAssignRow(null)} aria-label={t('common.close', 'Kapat')} className="absolute right-3 top-3 flex size-7 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600">
+              <X className="size-4" />
+            </button>
+            <h3 className="mb-3 border-b border-slate-200 pb-3 text-base font-bold text-slate-950">
+              {t('edevletBasvurular.approveAndAssignDepartment', 'Onayla ve Birime Ata')}
+            </h3>
+            <p className="mb-4 text-sm text-slate-600">
+              {t('edevletBasvurular.approveAndAssignDepartmentHelp', 'Görevi atamak istediğiniz birimi seçin.')}
+            </p>
+            <div className="mb-4 flex max-h-48 flex-col gap-1 overflow-y-auto">
+              {departments.map(department => (
+                <label key={department.departmentId} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50">
+                  <input
+                    type="radio"
+                    name="edevlet-department-assign"
+                    className="size-4"
+                    checked={assignDepartmentId === department.departmentId}
+                    onChange={() => setAssignDepartmentId(department.departmentId)}
+                  />
+                  <span className="text-sm text-slate-800">{department.name}</span>
+                  {isInformationRequest(assignRow) && isRecommendedDepartment(department.name) ? (
+                    <span className="ml-auto text-sm font-semibold text-emerald-600">{t('edevletBasvurular.recommendedDepartment', '(Önerilen)')}</span>
+                  ) : null}
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2">
+              <Button type="button" variant="success" disabled={submitting || !assignDepartmentId} onClick={() => void submitAssign()}>
+                {submitting ? t('common.loading') : t('common.approve', 'Onayla')}
+              </Button>
+              <Button type="button" variant="secondary" disabled={submitting} onClick={() => setAssignRow(null)}>
+                {t('common.cancel', 'Vazgeç')}
+              </Button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      ) : null}
       <ConfirmDialog state={confirmState} onClose={() => setConfirmState(null)} />
       {detailJobId ? (
         <JobsPage
           detailOnly
           notificationJobId={detailJobId}
-          detailContextOverride="incoming"
+          detailContextOverride="edevlet"
           onNotificationDetailClose={() => setDetailJobId(null)}
         />
       ) : null}

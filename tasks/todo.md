@@ -1,3 +1,12 @@
+## Round 1513 — e-Devlet birim atama, adres ve detay
+
+- [x] Adres Bul; mahalle/cadde 3 karakter, kapı no kısıtsız.
+- [x] e-Devlet detayında konum linki ve yönetici notu yok; başlık e-Devlet; VT numarası; e-posta satırı.
+- [x] Onayla ve Birime Ata; bilgilendirmede (Önerilen).
+- [x] Onaylanan gridde Gittiği Yer; Sıra sütunu genişledi.
+- [x] Bilgilendirme VT numarası, başlığı ve Süreç kolonu.
+- [x] Mahalle, cadde, bina no ve hane no iş adresine; dosya talep ekine.
+
 ## Round 1512 — e-Devlet hiza, detay ve adres ara
 
 - [x] e-Devlet İşlemler butonları yan yana.

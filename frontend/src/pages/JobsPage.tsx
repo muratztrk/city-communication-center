@@ -789,7 +789,7 @@ interface JobsPageProps {
   mode?: 'external' | 'myRequests' | 'departmentOutgoing'
   notificationJobId?: string | null
   detailOnly?: boolean
-  detailContextOverride?: 'incoming' | 'social' | 'returned'
+  detailContextOverride?: 'incoming' | 'social' | 'returned' | 'edevlet'
   onNotificationDetailClose?: () => void
   /** Detay aksiyonu listeyi yenilesin (Birime Gelen Plana Al, #6ad1f48b). */
   onDetailMutated?: () => void
@@ -916,9 +916,12 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
     targetPathPrefix: '/outgoing-requests',
   })
   const detailContext = detailContextOverride ?? searchParams.get('context')
+  const isEdevletDetail = detailContext === 'edevlet'
   const operatorSocialEdit = detailContext === 'social'
   const incomingReturnStatus = searchParams.get('returnStatus')
-  const detailHeaderTitle = detailContext === 'social'
+  const detailHeaderTitle = isEdevletDetail
+    ? t('edevletBasvurular.detailHeader', 'e-Devlet Vatandaş Talebi')
+    : detailContext === 'social'
     ? t('jobs.detail.citizenRequest', 'Vatandaş Talebi')
     : detailContext === 'returned'
       ? t('returnedCitizenRequests.detailTitle', 'İade Edilen Talep')
@@ -958,7 +961,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
         || task.currentStatus === 'InProgress'
         || task.currentStatus === 'PendingCloseApproval') ?? false)
     )
-  const isRequestDetailContext = isMyRequestsView || isDepartmentOutgoingView || isIncomingRequestDetail || isReturnedRequestDetail
+  const isRequestDetailContext = isMyRequestsView || isDepartmentOutgoingView || isIncomingRequestDetail || isReturnedRequestDetail || isEdevletDetail
   const canManageCoordination = isManagerLike || isReporter
   const hideIncomingCancelAfterMessageReopen = isIncomingRequestDetail
     && detail != null
@@ -1996,7 +1999,8 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
       street={job.street}
       streetNo={job.streetNo}
       openAddress={job.openAddress}
-      coordinates={displayMapsLink(job.locationMapsUrl, job.latitude, job.longitude)}
+      coordinates={isEdevletDetail ? null : displayMapsLink(job.locationMapsUrl, job.latitude, job.longitude)}
+      hideCoordinates={isEdevletDetail}
     />
   )
 
@@ -2209,7 +2213,11 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
       saving: false,
       error: null,
       displayNumber: isCitizenRequestDetail
-        ? formatCitizenRequestNumber(citizenSourceMessage ?? { createdAtUtc: detail.createdAtUtc }, locale)
+        ? formatCitizenRequestNumber(citizenSourceMessage ?? {
+            citizenRequestNumber: detail.citizenRequestNumber,
+            citizenRequestNumberYear: detail.citizenRequestNumberYear,
+            createdAtUtc: detail.createdAtUtc,
+          }, locale)
         : formatJobDisplayNumber(detail),
     })
   }
@@ -3044,7 +3052,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
             {/* Fixed header */}
             <div className={`detail-modal-header-layout detail-modal-header-mobile detail-modal-header-mobile--actions-grid shrink-0 ${isRequestDetailContext ? 'my-request-detail-header px-6 py-3' : 'border-b border-slate-100 px-4 py-2'}`}>
               <div className="detail-modal-header-title min-w-0">
-                <div className={isRequestDetailContext ? 'my-request-detail-header__title' : 'text-[0.75rem] font-extrabold uppercase tracking-[0.18em] text-slate-600'}>
+                <div className={isRequestDetailContext ? `my-request-detail-header__title${isEdevletDetail ? ' my-request-detail-header__title--preserve-case' : ''}` : 'text-[0.75rem] font-extrabold uppercase tracking-[0.18em] text-slate-600'}>
                   {isRequestDetailContext ? <DetailModalTitle title={detailHeaderTitle} /> : detailHeaderTitle}
                 </div>
               </div>
@@ -3253,21 +3261,25 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                     <MyRequestSectionHeading icon={FileText} className="my-request-title-heading">
                       <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
                         <span className="min-w-0 font-semibold text-slate-900">
-                          {normalizeTitleCaseField(detail.title)}
+                          {detail.sourceType === 'EDevlet' ? detail.title : normalizeTitleCaseField(detail.title)}
                         </span>
                         <span className="ml-auto flex max-w-full flex-col items-end justify-center gap-1 text-right">
                           <span className="inline-flex max-w-full items-center justify-end gap-1">
-                            {isIncomingRequestDetail && isCitizenRequestDetail ? (
-                              <span style={{ color: getChannelLabelColor(citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp') }}>
+                            {(isIncomingRequestDetail || isEdevletDetail) && isCitizenRequestDetail ? (
+                              <span style={{ color: getChannelLabelColor(detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp')) }}>
                                 <ChannelIcon
-                                  channel={citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp'}
+                                  channel={detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp')}
                                   className="size-3.5 shrink-0"
                                 />
                               </span>
                             ) : null}
                             <span className="max-w-full break-words text-xs font-semibold leading-tight text-slate-500">
                               {isCitizenRequestDetail
-                                ? formatCitizenRequestNumber(citizenSourceMessage ?? { createdAtUtc: detail.createdAtUtc }, locale)
+                                ? formatCitizenRequestNumber(citizenSourceMessage ?? {
+            citizenRequestNumber: detail.citizenRequestNumber,
+            citizenRequestNumberYear: detail.citizenRequestNumberYear,
+            createdAtUtc: detail.createdAtUtc,
+          }, locale)
                                 : formatJobDisplayNumberText(detail, locale)}
                             </span>
                           </span>
@@ -3300,10 +3312,10 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                           {isCitizenRequestDetail ? (
                             <span
                               className="inline-flex items-center gap-0.5 text-[0.74rem] font-semibold"
-                              style={{ color: getChannelLabelColor(citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp') }}
+                              style={{ color: getChannelLabelColor(detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp')) }}
                             >
-                              <ChannelIcon channel={citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp'} className="size-3.5 shrink-0" />
-                              {getSocialChannelLabel(t, citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp')}
+                              <ChannelIcon channel={detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp')} className="size-3.5 shrink-0" />
+                              {getSocialChannelLabel(t, detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? detail.sourceChannel ?? 'WhatsApp'))}
                             </span>
                           ) : null}
                           <span className="flex flex-col items-end text-right leading-tight">
@@ -3339,6 +3351,16 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         ),
                         rowClass: 'job-detail-field-row--citizen-contact',
                       },
+                      ...(isEdevletDetail && detail.citizenEmail?.trim() ? [{
+                        label: t('jobs.detail.citizenNameEmail', 'Vatandaş Adı / e-Posta'),
+                        value: (
+                          <StackedFieldValue
+                            top={detail.citizenName}
+                            bottom={detail.citizenEmail.trim()}
+                          />
+                        ),
+                        rowClass: 'job-detail-field-row--citizen-contact',
+                      }] : []),
                       ...(hasCitizenAddress(detail) ? [{
                         label: t('jobs.detail.citizenAddressInfo', 'Vatandaş Adres Bilgisi'),
                         value: (

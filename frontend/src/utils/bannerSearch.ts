@@ -15,12 +15,16 @@ export function matchesBannerSearch(query: string, values: string[]): boolean {
   })
 }
 
-/** Adres Ara: yalnız mahalle, cadde/sokak veya kapı no. Diğer sütunlar eşleşmez. */
+/** Adres Bul: mahalle ve cadde/sokak 3 karakterden sonra; kapı no kısıtsız. */
 export function matchesAddressSearch(
   query: string,
   neighborhood?: string | null,
   street?: string | null,
   streetNo?: string | null,
 ): boolean {
-  return matchesBannerSearch(query, [neighborhood ?? '', street ?? '', streetNo ?? ''])
+  const trimmed = query.trim()
+  if (!trimmed) return true
+  const door = streetNo ?? ''
+  if (trimmed.length < 3) return matchesBannerSearch(trimmed, [door])
+  return matchesBannerSearch(trimmed, [neighborhood ?? '', street ?? '', door])
 }

@@ -7,6 +7,7 @@ type AddressDetailFieldsProps = {
   streetNo?: string | null
   openAddress?: string | null
   coordinates?: string | null
+  hideCoordinates?: boolean
   variant?: 'default' | 'detail-card' | 'my-request' | 'stacked' | 'peek'
 }
 
@@ -16,7 +17,7 @@ function displayAddressValue(value: string | null | undefined, emptyValue = '—
   return <span className="address-empty-dash">{emptyValue}</span>
 }
 
-export function AddressDetailFields({ neighborhood, street, streetNo, openAddress, coordinates, variant = 'default' }: AddressDetailFieldsProps) {
+export function AddressDetailFields({ neighborhood, street, streetNo, openAddress, coordinates, hideCoordinates = false, variant = 'default' }: AddressDetailFieldsProps) {
   const { t } = useTranslation()
   const addressDirectionsLabel = t('address.directionsLabel', 'Adres Tarifi')
   const coordinatesLabel = t('address.coordinatesLabel', 'Konum Linki')
@@ -71,7 +72,7 @@ export function AddressDetailFields({ neighborhood, street, streetNo, openAddres
             <dt className="address-detail-my-request__label">{addressDirectionsLabel}</dt>
             <dd className="address-detail-my-request__value">{displayAddressValue(openAddress, '-')}</dd>
           </div>
-          {variant === 'my-request' ? (
+          {variant === 'my-request' && !hideCoordinates ? (
           <div className="address-detail-my-request__item address-detail-my-request__item--coordinates">
             <dt className="address-detail-my-request__label">{coordinatesLabel}</dt>
             <dd className="address-detail-my-request__value">
@@ -92,7 +93,7 @@ export function AddressDetailFields({ neighborhood, street, streetNo, openAddres
       { label: t('address.streetLabel', 'Cadde / Sokak'), value: street },
     { label: t('address.streetNoLabel', 'No'), value: streetNo },
     { label: addressDirectionsLabel, value: openAddress, fullWidth: true },
-    { label: coordinatesLabel, value: coordinates },
+    ...(hideCoordinates ? [] : [{ label: coordinatesLabel, value: coordinates }]),
     ]
     return (
       <dl className="divide-y divide-slate-100">
@@ -118,7 +119,7 @@ export function AddressDetailFields({ neighborhood, street, streetNo, openAddres
     { label: t('address.streetLabel', 'Cadde / Sokak'), value: street },
     { label: t('address.streetNoLabel', 'No'), value: streetNo },
     { label: addressDirectionsLabel, value: openAddress },
-    { label: coordinatesLabel, value: coordinates },
+    ...(hideCoordinates ? [] : [{ label: coordinatesLabel, value: coordinates }]),
   ]
 
   return (

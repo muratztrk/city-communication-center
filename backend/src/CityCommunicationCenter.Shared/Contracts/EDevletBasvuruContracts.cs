@@ -19,7 +19,9 @@ public sealed record EDevletBasvuruSummaryResponse(
     string? CitizenPhone = null,
     int? CitizenRequestNumber = null,
     int? CitizenRequestNumberYear = null,
-    string? DisKapiNo = null);
+    string? DisKapiNo = null,
+    string? Email = null,
+    string? TargetDepartmentName = null);
 
 public static class EDevletCitizenRequestSources
 {

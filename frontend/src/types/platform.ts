@@ -368,6 +368,7 @@ export interface JobSummary {
   isProjectOwnerConfirmed?: boolean;
   citizenName: string | null;
   citizenPhone: string | null;
+  citizenEmail?: string | null;
   ownerDepartmentId: string;
   ownerDepartmentName: string | null;
   startDateUtc: string | null;
@@ -461,6 +462,7 @@ export interface JobDetail {
   isProjectOwnerConfirmed?: boolean;
   citizenName: string | null;
   citizenPhone: string | null;
+  citizenEmail?: string | null;
   ownerDepartmentId: string;
   ownerDepartmentName: string | null;
   startDateUtc: string | null;
@@ -1428,6 +1430,8 @@ export interface EDevletBasvuruSummary {
   citizenRequestNumber?: number | null
   citizenRequestNumberYear?: number | null
   disKapiNo?: string | null
+  email?: string | null
+  targetDepartmentName?: string | null
 }
 
 export interface EDevletBasvuruDetail {
@@ -1437,6 +1441,7 @@ export interface EDevletBasvuruDetail {
   basvuruTipi: string
   description: string
   phoneNumbers: string[]
+  email?: string | null
   mahalleAdi: string | null
   sokakCaddeAdi: string | null
   disKapiNo: string | null

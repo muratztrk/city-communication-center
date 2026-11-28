@@ -23,20 +23,47 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
     {
         var tenantId = _tenantContextAccessor.GetCurrent().RequireTenantId();
         await AssignMissingCitizenRequestNumbersAsync(tenantId, cancellationToken);
+        await AssignMissingNoticeNumbersAsync(tenantId, cancellationToken);
+        var parsedStatus = !string.IsNullOrWhiteSpace(request.Status)
+            && Enum.TryParse<EDevletBasvuruStatus>(request.Status, true, out var status)
+            ? status
+            : (EDevletBasvuruStatus?)null;
         var query = _dbContext.EDevletBasvurular
             .AsNoTracking()
             .Where(entity => entity.TenantId == tenantId);
-
-        if (!string.IsNullOrWhiteSpace(request.Status)
-            && Enum.TryParse<EDevletBasvuruStatus>(request.Status, true, out var status))
+        if (parsedStatus.HasValue)
         {
-            query = query.Where(entity => entity.Status == status);
+            query = query.Where(entity => entity.Status == parsedStatus.Value);
         }
 
         var entities = await query
             .Include(entity => entity.Job)
             .OrderByDescending(entity => entity.CreatedAtUtc)
             .ToListAsync(cancellationToken);
+
+        var noticesQuery = _dbContext.BilgilendirmeIstekleri
+            .AsNoTracking()
+            .Where(entity => entity.TenantId == tenantId);
+        if (parsedStatus == EDevletBasvuruStatus.PendingReview)
+        {
+            noticesQuery = noticesQuery.Where(entity => entity.JobId == null && entity.IsActive);
+        }
+        else if (parsedStatus == EDevletBasvuruStatus.ConvertedToJob)
+        {
+            noticesQuery = noticesQuery.Where(entity => entity.JobId != null);
+        }
+        else if (parsedStatus.HasValue)
+        {
+            noticesQuery = noticesQuery.Where(entity => false);
+        }
+
+        var notices = await noticesQuery
+            .OrderByDescending(entity => entity.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+        var destinations = await LoadDestinationNamesAsync(
+            tenantId,
+            entities.Select(entity => entity.JobId).Concat(notices.Select(entity => entity.JobId)),
+            cancellationToken);
 
         var rows = entities
             .Select(entity => new EDevletBasvuruSummaryResponse(
@@ -62,19 +89,10 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
                 DeserializePhones(entity.PhoneNumbersJson).FirstOrDefault(),
                 entity.CitizenRequestNumber,
                 entity.CitizenRequestNumberYear,
-                entity.DisKapiNo))
+                entity.DisKapiNo,
+                entity.Email,
+                entity.JobId.HasValue ? destinations.GetValueOrDefault(entity.JobId.Value) : null))
             .ToList();
-
-        if (!string.IsNullOrWhiteSpace(request.Status))
-        {
-            return rows;
-        }
-
-        var notices = await _dbContext.BilgilendirmeIstekleri
-            .AsNoTracking()
-            .Where(entity => entity.TenantId == tenantId)
-            .OrderByDescending(entity => entity.CreatedAtUtc)
-            .ToListAsync(cancellationToken);
 
         rows.AddRange(notices.Select(entity => new EDevletBasvuruSummaryResponse(
             entity.BilgilendirmeIstegiId,
@@ -82,21 +100,60 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             entity.Adi,
             entity.Soyadi,
             EDevletCitizenRequestDefaults.InformationRequestType,
-            string.Empty,
+            EDevletCitizenRequestDefaults.InformationDescription,
             null,
             null,
-            entity.IsActive ? "Active" : "Cancelled",
+            entity.JobId.HasValue
+                ? nameof(EDevletBasvuruStatus.ConvertedToJob)
+                : entity.IsActive
+                    ? nameof(EDevletBasvuruStatus.PendingReview)
+                    : "Cancelled",
             entity.CreatedAtUtc,
-            null,
+            entity.JobId,
             null,
             null,
             [],
             EDevletCitizenRequestSources.Information,
-            string.Join(' ', new[] { entity.CepUlkeKodu, entity.CepTelefonNo }.Where(part => !string.IsNullOrWhiteSpace(part))))));
+            string.Join(' ', new[] { entity.CepUlkeKodu, entity.CepTelefonNo }.Where(part => !string.IsNullOrWhiteSpace(part))),
+            entity.CitizenRequestNumber,
+            entity.CitizenRequestNumberYear,
+            null,
+            entity.Eposta,
+            entity.JobId.HasValue ? destinations.GetValueOrDefault(entity.JobId.Value) : null)));
 
         return rows
             .OrderByDescending(row => row.CreatedAtUtc)
             .ToList();
+    }
+
+    private async Task<Dictionary<Guid, string>> LoadDestinationNamesAsync(
+        Guid tenantId,
+        IEnumerable<Guid?> jobIds,
+        CancellationToken cancellationToken)
+    {
+        var ids = jobIds.Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var links = await _dbContext.JobDepartments
+            .AsNoTracking()
+            .Where(link => link.TenantId == tenantId && ids.Contains(link.JobId))
+            .Join(
+                _dbContext.Departments.AsNoTracking(),
+                link => link.DepartmentId,
+                department => department.DepartmentId,
+                (link, department) => new { link.JobId, link.Role, department.Name })
+            .ToListAsync(cancellationToken);
+
+        return links
+            .GroupBy(link => link.JobId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.FirstOrDefault(item => item.Role == JobDepartmentRole.Target)?.Name
+                    ?? group.FirstOrDefault(item => item.Role == JobDepartmentRole.Owner)?.Name
+                    ?? string.Empty);
     }
 
     private async Task AssignMissingCitizenRequestNumbersAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -113,6 +170,32 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
         }
 
         foreach (var group in missing.GroupBy(entity => entity.BasvuruNumberYear))
+        {
+            var next = await SequenceNumberHelper.NextCitizenRequestNumberAsync(
+                _dbContext, tenantId, group.Key, cancellationToken);
+            foreach (var entity in group)
+            {
+                entity.CitizenRequestNumber = next;
+                entity.CitizenRequestNumberYear = group.Key;
+                next++;
+            }
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task AssignMissingNoticeNumbersAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var missing = await _dbContext.BilgilendirmeIstekleri
+            .Where(entity => entity.TenantId == tenantId && entity.CitizenRequestNumber == null)
+            .OrderBy(entity => entity.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var group in missing.GroupBy(entity => entity.CreatedAtUtc.Year))
         {
             var next = await SequenceNumberHelper.NextCitizenRequestNumberAsync(
                 _dbContext, tenantId, group.Key, cancellationToken);
@@ -278,10 +361,11 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
         _ = await ActorAuthorization.RequireActiveActorAsync(_dbContext, request.ActorUserId, tenantId, cancellationToken);
 
         var basvuru = await _dbContext.EDevletBasvurular
+            .Include(entity => entity.Attachments)
             .FirstOrDefaultAsync(entity => entity.BasvuruId == request.BasvuruId && entity.TenantId == tenantId, cancellationToken);
         if (basvuru is null)
         {
-            return null;
+            return await ConvertNoticeAsync(request, tenantId, cancellationToken);
         }
 
         if (basvuru.Status == EDevletBasvuruStatus.ConvertedToJob && basvuru.JobId.HasValue)
@@ -315,6 +399,15 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
             throw ValidationExceptionFactory.Field(nameof(request.Description), "İş açıklaması zorunludur.");
         }
 
+        var neighborhood = FirstText(request.Neighborhood, basvuru.MahalleAdi);
+        var street = FirstText(request.Street, basvuru.SokakCaddeAdi);
+        var streetNo = FirstText(basvuru.DisKapiNo);
+        var haneNo = FirstText(basvuru.IcKapiNo);
+        var openAddress = haneNo
+            ?? (neighborhood is null && street is null && streetNo is null
+                ? FirstText(request.OpenAddress, basvuru.OpenAddress)
+                : FirstText(request.OpenAddress));
+
         var jobSummary = await _sender.Send(new CreateJobCommand(
             request.ActorUserId,
             EDevletCitizenRequestDefaults.Title,
@@ -333,18 +426,104 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
             SourceRefId: basvuru.BasvuruId,
             Latitude: basvuru.Latitude,
             Longitude: basvuru.Longitude,
-            Neighborhood: request.Neighborhood ?? basvuru.MahalleAdi,
-            Street: request.Street ?? basvuru.SokakCaddeAdi,
-            OpenAddress: request.OpenAddress ?? basvuru.OpenAddress), cancellationToken);
+            Neighborhood: neighborhood,
+            Street: street,
+            StreetNo: streetNo,
+            OpenAddress: openAddress), cancellationToken);
 
         basvuru.JobId = jobSummary.JobId;
         basvuru.Status = EDevletBasvuruStatus.ConvertedToJob;
         basvuru.UpdatedByUserId = request.ActorUserId;
         basvuru.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        CopyBasvuruAttachments(tenantId, jobSummary.JobId, basvuru);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return jobSummary;
     }
+
+    private async ValueTask<JobSummaryResponse?> ConvertNoticeAsync(
+        ConvertEDevletBasvuruToJobCommand request,
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        var notice = await _dbContext.BilgilendirmeIstekleri
+            .FirstOrDefaultAsync(
+                entity => entity.BilgilendirmeIstegiId == request.BasvuruId && entity.TenantId == tenantId,
+                cancellationToken);
+        if (notice is null)
+        {
+            return null;
+        }
+
+        if (notice.JobId.HasValue)
+        {
+            var existingJob = await _dbContext.Jobs.FirstOrDefaultAsync(
+                job => job.JobId == notice.JobId.Value && job.TenantId == tenantId,
+                cancellationToken);
+            if (existingJob is not null)
+            {
+                return await JobSummaryResponseFactory.CreateAsync(_dbContext, existingJob, cancellationToken);
+            }
+        }
+
+        if (!notice.IsActive)
+        {
+            throw ValidationExceptionFactory.Field(nameof(request.BasvuruId), "Yalnızca onay bekleyen e-Devlet başvuruları iş akışına alınabilir.");
+        }
+
+        var description = FirstText(request.Description) ?? EDevletCitizenRequestDefaults.InformationDescription;
+        var phone = string.Join(' ', new[] { notice.CepUlkeKodu, notice.CepTelefonNo }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        var jobSummary = await _sender.Send(new CreateJobCommand(
+            request.ActorUserId,
+            EDevletCitizenRequestDefaults.InformationTitle,
+            description,
+            request.OwnerDepartmentId,
+            OwnerUserIds: null,
+            request.Priority,
+            RequestType: JobRequestType.Citizen.ToString(),
+            IsProject: false,
+            CitizenName: $"{notice.Adi} {notice.Soyadi}".Trim(),
+            CitizenPhone: string.IsNullOrWhiteSpace(phone) ? null : phone,
+            StartDateUtc: null,
+            request.DueDateUtc,
+            TargetDepartmentIds: request.TargetDepartmentIds,
+            SourceType: JobSourceType.EDevlet.ToString(),
+            SourceRefId: notice.BilgilendirmeIstegiId), cancellationToken);
+
+        notice.JobId = jobSummary.JobId;
+        notice.UpdatedByUserId = request.ActorUserId;
+        notice.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return jobSummary;
+    }
+
+    private void CopyBasvuruAttachments(Guid tenantId, Guid jobId, EDevletBasvuru basvuru)
+    {
+        foreach (var file in basvuru.Attachments)
+        {
+            if (string.IsNullOrWhiteSpace(file.StoredFileName))
+            {
+                continue;
+            }
+
+            _dbContext.Attachments.Add(new Attachment
+            {
+                AttachmentId = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityType = "Job",
+                EntityId = jobId,
+                FileName = string.IsNullOrWhiteSpace(file.OriginalFileName) ? file.StoredFileName : file.OriginalFileName,
+                ContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType,
+                FileSizeBytes = file.SizeBytes,
+                StoredFileName = file.StoredFileName,
+                RelativeUrl = $"/uploads/{tenantId}/edevlet-basvuru/{basvuru.BasvuruId}/{file.StoredFileName}",
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+            });
+        }
+    }
+
+    private static string? FirstText(params string?[] values) =>
+        values.Select(value => value?.Trim()).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
     private static IReadOnlyList<string> DeserializePhones(string? json)
     {

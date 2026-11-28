@@ -284,6 +284,11 @@
     color: rgb(71 85 105);
   }
 
+  .detail-modal-shell--my-request .my-request-detail-header__title--preserve-case {
+    text-transform: none;
+    letter-spacing: 0.02em;
+  }
+
   /* Harita liste popup başlığı: yalnızca ilk harfler büyük, ALL CAPS yok (#2740). */
   .detail-modal-shell--all-requests .map-list-modal-title {
     font-size: 0.80rem;
@@ -1928,6 +1933,12 @@
     .app-content-shell .incoming-requests-table tbody td.actions-cell {
       width: 17.25rem;
       min-width: 17.25rem;
+    }
+
+    .app-content-shell .edevlet-basvurular-table thead th:first-child,
+    .app-content-shell .edevlet-basvurular-table tbody td:first-child {
+      width: 4.25rem;
+      min-width: 4.25rem;
     }
 
     .app-content-shell .edevlet-basvurular-table thead th:last-child,

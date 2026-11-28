@@ -44,6 +44,11 @@ internal sealed class AttachmentContentProvider : IAttachmentContentProvider
         var localPath = ResolveLocalPath(attachment);
         if (localPath is null || !File.Exists(localPath))
         {
+            localPath = ResolveRelativeUrlPath(attachment);
+        }
+
+        if (localPath is null || !File.Exists(localPath))
+        {
             return null;
         }
 
@@ -63,5 +68,27 @@ internal sealed class AttachmentContentProvider : IAttachmentContentProvider
             attachment.EntityType,
             attachment.EntityId.ToString(),
             attachment.StoredFileName);
+    }
+
+    /// <summary>
+    /// e-Devlet başvuru eki işe kopyalanmadan aynı dosyayı gösterir.
+    /// RelativeUrl `/uploads/...` yük köküne göre çözülür.
+    /// </summary>
+    private string? ResolveRelativeUrlPath(Attachment attachment)
+    {
+        const string prefix = "/uploads/";
+        if (string.IsNullOrWhiteSpace(attachment.RelativeUrl)
+            || !attachment.RelativeUrl.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var relative = attachment.RelativeUrl[prefix.Length..].Replace('/', Path.DirectorySeparatorChar);
+        if (relative.Contains("..", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return Path.Combine(_uploadRootPath, relative);
     }
 }

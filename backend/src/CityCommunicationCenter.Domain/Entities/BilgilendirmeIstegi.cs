@@ -14,6 +14,12 @@ public sealed class BilgilendirmeIstegi : AuditableTenantEntity, IHasDatabaseInd
 
     public string CitizenTcKimlikNo { get; set; } = string.Empty;
 
+    public int? CitizenRequestNumber { get; set; }
+
+    public int? CitizenRequestNumberYear { get; set; }
+
+    public Guid? JobId { get; set; }
+
     public string Adi { get; set; } = string.Empty;
 
     public string Soyadi { get; set; } = string.Empty;

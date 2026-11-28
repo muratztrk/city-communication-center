@@ -4,6 +4,10 @@ public static class EDevletCitizenRequestDefaults
 {
     public const string Title = "e-Devlet Vatandaş Talebi";
 
+    public const string InformationTitle = "e-Devlet Vatandaş Bilgilendirilme İsteği";
+
+    public const string InformationDescription = "Bilgilendirilme isteği";
+
     public const string InformationRequestType = "Bilgilendirilme İsteği";
 
     public const string SourceRequest = "TalepOneri";

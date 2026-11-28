@@ -767,6 +767,42 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
             sourceSocialMessageId ??= citizenRequest.SocialMessageId;
         }
 
+        var citizenRequestNumber = citizenRequest?.CitizenRequestNumber;
+        var citizenRequestYear = citizenRequest?.CitizenRequestNumberYear;
+        string? citizenEmail = null;
+        if (job.SourceType == JobSourceType.EDevlet)
+        {
+            sourceChannel = "EDevlet";
+            sourceSocialMessageId = null;
+            var edevletRequest = await _dbContext.EDevletBasvurular.AsNoTracking()
+                .Where(entity => entity.TenantId == tenantId
+                    && (entity.JobId == job.JobId
+                        || (job.SourceRefId.HasValue && entity.BasvuruId == job.SourceRefId.Value)))
+                .Select(entity => new { entity.CitizenRequestNumber, entity.CitizenRequestNumberYear, entity.Email })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (edevletRequest is not null)
+            {
+                citizenRequestNumber ??= edevletRequest.CitizenRequestNumber;
+                citizenRequestYear ??= edevletRequest.CitizenRequestNumberYear;
+                citizenEmail = string.IsNullOrWhiteSpace(edevletRequest.Email) ? null : edevletRequest.Email.Trim();
+            }
+            else
+            {
+                var notice = await _dbContext.BilgilendirmeIstekleri.AsNoTracking()
+                    .Where(entity => entity.TenantId == tenantId
+                        && (entity.JobId == job.JobId
+                            || (job.SourceRefId.HasValue && entity.BilgilendirmeIstegiId == job.SourceRefId.Value)))
+                    .Select(entity => new { entity.CitizenRequestNumber, entity.CitizenRequestNumberYear, entity.Eposta })
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (notice is not null)
+                {
+                    citizenRequestNumber ??= notice.CitizenRequestNumber;
+                    citizenRequestYear ??= notice.CitizenRequestNumberYear;
+                    citizenEmail = string.IsNullOrWhiteSpace(notice.Eposta) ? null : notice.Eposta.Trim();
+                }
+            }
+        }
+
         string? citizenOutboundMessage = null;
         string? citizenApprovalReleasedNote = null;
         string? citizenMessageApproverDisplayName = null;
@@ -951,7 +987,7 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
             job.ManagerNote,
             depts, tasks, approvals, attachments,
             jobStatusActorDisplayName, jobCompletionNote, job.UpdatedAtUtc, createdByRoleCode,
-            citizenRequest?.CitizenRequestNumber, citizenRequest?.CitizenRequestNumberYear,
+            citizenRequestNumber, citizenRequestYear,
             citizenOutboundMessage, citizenApprovalReleasedNote,
             job.LocationMapsUrl,
             sourceChannel, sourceSocialMessageId,
@@ -975,7 +1011,8 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
             forwardedFromDepartmentName,
             job.PlannedAtUtc,
             job.PlanRecordedAtUtc,
-            job.PlannedByDisplayName);
+            job.PlannedByDisplayName,
+            citizenEmail);
     }
 
     /// <summary>"From=&lt;guid&gt; To=&lt;guid&gt;" biçimindeki yönlendirme denetim detayından kaynak birim kimliği.</summary>

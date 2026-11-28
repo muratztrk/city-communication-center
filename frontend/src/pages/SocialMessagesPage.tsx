@@ -75,6 +75,30 @@ function markChannelBadgeSeen(channel: string) {
   }
 }
 
+function withEdevletJobs(messages: SocialMessage[], jobs: JobSummary[]): SocialMessage[] {
+  const linkedJobIds = new Set(messages.map(message => message.jobId).filter((id): id is string => Boolean(id)))
+  const extras = jobs
+    .filter(job => job.sourceType === 'EDevlet' && !linkedJobIds.has(job.jobId))
+    .map((job): SocialMessage => ({
+      socialMessageId: `edevlet-job-${job.jobId}`,
+      channel: 'EDevlet',
+      citizenHandle: job.citizenPhone ?? '',
+      citizenName: job.citizenName,
+      citizenPhone: job.citizenPhone,
+      content: job.title,
+      category: null,
+      status: 'Converted',
+      assignedDepartmentId: job.ownerDepartmentId,
+      assignedDepartmentName: job.ownerDepartmentName,
+      jobId: job.jobId,
+      citizenRequestNumber: job.citizenRequestNumber ?? null,
+      citizenRequestNumberYear: job.citizenRequestNumberYear ?? null,
+      receivedAtUtc: job.createdAtUtc,
+      updatedAtUtc: job.updatedAtUtc ?? null,
+    }))
+  return extras.length === 0 ? messages : [...messages, ...extras]
+}
+
 function isChannelBadgeCandidate(message: SocialMessage): boolean {
   return message.status === 'New' || !message.jobId
 }
@@ -336,7 +360,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
           return
         }
 
-        setMessages(messageList)
+        setMessages(withEdevletJobs(messageList, jobList))
         setJobsById(new Map(jobList.map(job => [job.jobId, job])))
         setRequestTags(tagList)
         setDepartments(departmentList)
@@ -366,7 +390,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     try {
       const { messageList, jobList, tagList, departmentList } = await loadCitizenInbox(embedded)
 
-      setMessages(messageList)
+      setMessages(withEdevletJobs(messageList, jobList))
       setJobsById(new Map(jobList.map(job => [job.jobId, job])))
       setRequestTags(tagList)
       setDepartments(departmentList)
@@ -900,11 +924,11 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
                           selectedName={message.category}
                           emptyLabel={t('whatsapp.requestTagsGridEmpty', 'Etiketler')}
                           matchTriggerWidth
-                          disabled={linkedJob != null && !isCitizenProcessingReceivedState({
+                          disabled={message.socialMessageId.startsWith('edevlet-job-') || (linkedJob != null && !isCitizenProcessingReceivedState({
                             status: linkedJob.status,
                             dueDateUtc: message.dueDateUtc ?? linkedJob.dueDateUtc ?? null,
                             taskCount: linkedJob.taskCount ?? 0,
-                          })}
+                          }))}
                           onSelect={name => { void handleCategorySelect(message, name) }}
                           onClear={() => { void handleCategoryClear(message) }}
                         />

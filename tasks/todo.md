@@ -1,3 +1,8 @@
+## Round 1517 — bilgilendirme aksiyonu ve e-Devlet kanal listesi
+
+- [x] Bilgilendirilme detayında adres satırı yerine yeşil Alınacak Aksiyon metni var; Başvuru Türü yok.
+- [x] Vatandaş Talepleri e-Devlet süzgeci işe dönüşmüş e-Devlet taleplerini listeler.
+
 ## Round 1516 — e-Devlet son tarih ve öneri yazımı
 
 - [x] Onaylanan gridde Son Tarih, işin son tarihidir.

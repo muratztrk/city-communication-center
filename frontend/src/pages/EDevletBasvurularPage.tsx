@@ -624,24 +624,33 @@ export function EDevletBasvurularPage() {
                           <div className="job-detail-field-row__value">{(detail?.email || selected.email || '').trim()}</div>
                         </div>
                       ) : null}
-                      <div className="job-detail-field-row job-detail-field-row--request-info">
-                        <div className="job-detail-field-row__label">{t('jobs.detail.citizenAddress', 'Vatandaş Adres Bilgisi')}</div>
-                        <div className="job-detail-field-row__value">
-                          <CitizenAddressPeekButton
-                            neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi}
-                            street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi}
-                            streetNo={detail?.disKapiNo ?? selected.disKapiNo}
-                            openAddress={detail?.icKapiNo?.trim() || detail?.openAddress}
-                            plainText={!isInformationRequest(selected) && detail?.openAddress?.trim()
-                              ? toTitleCaseTr(detail.openAddress.trim())
-                              : undefined}
-                          />
+                      {isInformationRequest(selected) ? (
+                        <div className="job-detail-field-row job-detail-field-row--request-info">
+                          <div className="job-detail-field-row__label">{t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon')}</div>
+                          <div className="job-detail-field-row__value font-semibold text-emerald-600">{t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}</div>
                         </div>
-                      </div>
-                      <div className="job-detail-field-row job-detail-field-row--request-info">
-                        <div className="job-detail-field-row__label">{t('edevletBasvurular.applicationType', 'Başvuru Türü')}</div>
-                        <div className="job-detail-field-row__value">{formatBasvuruTipi(selected.basvuruTipi)}</div>
-                      </div>
+                      ) : (
+                        <>
+                          <div className="job-detail-field-row job-detail-field-row--request-info">
+                            <div className="job-detail-field-row__label">{t('jobs.detail.citizenAddress', 'Vatandaş Adres Bilgisi')}</div>
+                            <div className="job-detail-field-row__value">
+                              <CitizenAddressPeekButton
+                                neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi}
+                                street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi}
+                                streetNo={detail?.disKapiNo ?? selected.disKapiNo}
+                                openAddress={detail?.icKapiNo?.trim() || detail?.openAddress}
+                                plainText={detail?.openAddress?.trim()
+                                  ? toTitleCaseTr(detail.openAddress.trim())
+                                  : undefined}
+                              />
+                            </div>
+                          </div>
+                          <div className="job-detail-field-row job-detail-field-row--request-info">
+                            <div className="job-detail-field-row__label">{t('edevletBasvurular.applicationType', 'Başvuru Türü')}</div>
+                            <div className="job-detail-field-row__value">{formatBasvuruTipi(selected.basvuruTipi)}</div>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                   <div className="min-w-0 p-4">

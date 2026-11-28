@@ -3357,7 +3357,14 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         value: detail.citizenEmail.trim(),
                         rowClass: 'job-detail-field-row--citizen-contact',
                       }] : []),
-                      ...(hasCitizenAddress(detail) ? [{
+                      ...(isEdevletDetail && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') ? [{
+                        label: t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon'),
+                        value: (
+                          <span className="font-semibold text-emerald-600">
+                            {t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}
+                          </span>
+                        ),
+                      }] : hasCitizenAddress(detail) ? [{
                         label: t('jobs.detail.citizenAddressInfo', 'Vatandaş Adres Bilgisi'),
                         value: (
                           <CitizenAddressPeekButton
@@ -3366,7 +3373,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                             streetNo={detail.streetNo}
                             openAddress={detail.openAddress}
                             coordinates={displayMapsLink(detail.locationMapsUrl, detail.latitude, detail.longitude)}
-                            plainText={isEdevletDetail && !detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') && detail.openAddress?.trim()
+                            plainText={isEdevletDetail && detail.openAddress?.trim()
                               ? toTitleCaseTr(detail.openAddress)
                               : undefined}
                           />

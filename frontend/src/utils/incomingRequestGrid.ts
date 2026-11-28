@@ -213,8 +213,17 @@ function toExternalRow(
     || job.status === 'Rejected'
     || job.status === 'RevisionRequested'
   const displayStatus = targetPending && !isTerminalJobStatus ? 'PendingExternalApproval' : job.status
+  const linkedSocial = socialByJobId.get(job.jobId)
   const displayNumber = isCitizenRequestJob(job)
-    ? formatCitizenRequestNumber(socialByJobId.get(job.jobId) ?? { createdAtUtc: job.createdAtUtc }, locale)
+    ? formatCitizenRequestNumber(
+      linkedSocial?.citizenRequestNumber != null
+        ? linkedSocial
+        : {
+          citizenRequestNumber: job.citizenRequestNumber,
+          citizenRequestNumberYear: job.citizenRequestNumberYear,
+          createdAtUtc: job.createdAtUtc,
+        },
+      locale)
     : formatJobDisplayNumber(job)
   return {
     id: job.jobId,

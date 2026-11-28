@@ -116,7 +116,7 @@ function pendingProcessSteps(
       id: 'status',
       label: t('jobs.columns.status', 'Durum'),
       displayValue: statusText,
-      state: cancelled ? 'terminal-danger' : 'current',
+      state: cancelled ? 'terminal-danger' : row.status === 'PendingReview' ? 'pending' : 'current',
     },
     {
       id: 'dueDate',
@@ -500,12 +500,6 @@ export function EDevletBasvurularPage() {
                             {t('jobs.actions.approveOwner', 'Onayla')}
                           </Button>
                         ) : null}
-                        {canReject(row) ? (
-                          <Button size="sm" variant="destructive" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => askReject(row)}>
-                            <XCircle className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            {t('jobs.actions.cancel', 'İptal Et')}
-                          </Button>
-                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -543,8 +537,8 @@ export function EDevletBasvurularPage() {
           >
             <div className="detail-modal-header-layout detail-modal-header-mobile detail-modal-header-mobile--actions-grid my-request-detail-header shrink-0 px-6 py-3">
               <div className="detail-modal-header-title min-w-0">
-                <div className="my-request-detail-header__title">
-                  <DetailModalTitle title={t('jobs.detail.citizenRequest', 'Vatandaş Talebi')} />
+                <div className="my-request-detail-header__title my-request-detail-header__title--preserve-case">
+                  <DetailModalTitle title={DEFAULT_TITLE} />
                 </div>
               </div>
               <DetailModalHeaderBrand />
@@ -705,10 +699,12 @@ export function EDevletBasvurularPage() {
                     checked={assignDepartmentId === department.departmentId}
                     onChange={() => setAssignDepartmentId(department.departmentId)}
                   />
-                  <span className="text-sm text-slate-800">{department.name}</span>
-                  {isInformationRequest(assignRow) && isRecommendedDepartment(department.name) ? (
-                    <span className="ml-auto text-sm font-semibold text-emerald-600">{t('edevletBasvurular.recommendedDepartment', '(Önerilen)')}</span>
-                  ) : null}
+                  <span className="text-sm text-slate-800">
+                    {department.name}
+                    {isInformationRequest(assignRow) && isRecommendedDepartment(department.name) ? (
+                      <span className="font-semibold text-emerald-600"> {t('edevletBasvurular.recommendedDepartment', '(Önerilen)')}</span>
+                    ) : null}
+                  </span>
                 </label>
               ))}
             </div>

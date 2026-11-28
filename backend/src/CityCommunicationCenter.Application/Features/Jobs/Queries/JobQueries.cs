@@ -281,7 +281,26 @@ public sealed class GetJobsQueryHandler : IQueryHandler<GetJobsQuery, IReadOnlyL
             .ToListAsync(cancellationToken);
         var citizenNumberMap = citizenNumbers
             .GroupBy(x => x.JobId)
-            .ToDictionary(g => g.Key, g => g.First());
+            .ToDictionary(
+                g => g.Key,
+                g => (Number: g.First().CitizenRequestNumber, Year: g.First().CitizenRequestNumberYear));
+        var edevletNumbers = await _dbContext.EDevletBasvurular
+            .AsNoTracking()
+            .Where(entity => entity.JobId.HasValue && jobIds.Contains(entity.JobId.Value) && entity.CitizenRequestNumber != null)
+            .Select(entity => new { JobId = entity.JobId!.Value, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .ToListAsync(cancellationToken);
+        var noticeNumbers = await _dbContext.BilgilendirmeIstekleri
+            .AsNoTracking()
+            .Where(entity => entity.JobId.HasValue && jobIds.Contains(entity.JobId.Value) && entity.CitizenRequestNumber != null)
+            .Select(entity => new { JobId = entity.JobId!.Value, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .ToListAsync(cancellationToken);
+        foreach (var extra in edevletNumbers.Concat(noticeNumbers))
+        {
+            if (!citizenNumberMap.ContainsKey(extra.JobId))
+            {
+                citizenNumberMap[extra.JobId] = (extra.CitizenRequestNumber, extra.CitizenRequestNumberYear);
+            }
+        }
 
         // Talebin görevlerine bağlı ek süre (TaskRevision) onayları — talep gridlerindeki
         // "(Ek süre talebi)" işaretleri görev gridindeki ile aynı kurala göre üretilir (cards #1385/#1388).
@@ -387,8 +406,8 @@ public sealed class GetJobsQueryHandler : IQueryHandler<GetJobsQuery, IReadOnlyL
             r.Job.UpdatedAtUtc,
             assignedUsersMap.GetValueOrDefault(r.Job.JobId),
             r.CreatedByRoleCode,
-            citizenNumberMap.GetValueOrDefault(r.Job.JobId)?.CitizenRequestNumber,
-            citizenNumberMap.GetValueOrDefault(r.Job.JobId)?.CitizenRequestNumberYear,
+            citizenNumberMap.GetValueOrDefault(r.Job.JobId).Number,
+            citizenNumberMap.GetValueOrDefault(r.Job.JobId).Year,
             pendingExtraTimeJobIds.Contains(r.Job.JobId),
             lastExtraTimeDecisionMap.GetValueOrDefault(r.Job.JobId),
             r.Job.ReturnedToOperatorAtUtc,

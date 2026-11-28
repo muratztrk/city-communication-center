@@ -1,3 +1,12 @@
+## Round 1515 — e-Devlet numara, detay ve süreç rengi
+
+- [x] Hedef birimin gelen listesinde e-Devlet VT numarası görünür.
+- [x] Onaylanan detayda Müdürlükler, Görevler, Denetim İzi ve Yazışmaya Git yok.
+- [x] (Önerilen) birim adının bir boşluk sağında.
+- [x] Süreçte Onay Bekleyen açık mavi.
+- [x] Grid İşlemler sütununda İptal Et yok.
+- [x] Bekleyen detay başlığı `e-Devlet Vatandaş Talebi`.
+
 ## Round 1514 — e-Devlet onay, adres ve detay düzeltmeleri
 
 - [x] Adres Bul mahalle ve cadde/sokakta da karakter sınırı olmadan arar.

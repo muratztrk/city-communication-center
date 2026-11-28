@@ -1086,6 +1086,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
       && !hideIncomingCancelAfterMessageReopen
   const showWorkflowSections = !isMyRequestsView
     && !isDepartmentOutgoingView
+    && !isEdevletDetail
     && detailContext !== 'incoming'
     && detailContext !== 'returned'
     && detailContext !== 'social'
@@ -3065,7 +3066,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                 }
               />
               <div className={`detail-modal-header-actions detail-modal-header-actions--mobile-grid flex shrink-0 flex-nowrap items-center gap-2${isIncomingRequestDetail && detail != null && !isOpenPlannedJob({ ...detail, taskCount: detail.tasks?.length ?? 0 }) && (canApproveDetail || canAssignIncomingDetail || canApproveTargetDetail) && !hideIncomingApproveCancelByView ? ' detail-modal-header-actions--compact' : ''}`}>
-                {isCitizenRequestDetail && canShowCitizenWhatsAppConversation(detail, citizenSourceMessage, user) && (
+                {isCitizenRequestDetail && detail.sourceType !== 'EDevlet' && !isEdevletDetail && canShowCitizenWhatsAppConversation(detail, citizenSourceMessage, user) && (
                   <Button
                     type="button"
                     size="lg"

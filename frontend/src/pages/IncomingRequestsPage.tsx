@@ -1397,7 +1397,7 @@ export function IncomingRequestsPage() {
               <JobProjectDeclaredNotice t={t} />
             ) : null}
             <p className="mb-4 text-sm text-slate-600">
-              {t('jobs.actions.approveAndAssignHelp', 'Görevi atamak istediğiniz personeli seçin.')}
+              {t('jobs.actions.approveAndAssignHelp', 'Görevi atamak istediğiniz personeli seçiniz.')}
             </p>
             {departmentUsers.length === 0 ? (
               <p className="mb-4 text-sm text-slate-400">{t('jobs.actions.noStaffFound', 'Birimde personel bulunamadı.')}</p>

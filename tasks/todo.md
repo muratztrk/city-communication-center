@@ -1,3 +1,14 @@
+## Round 1514 — e-Devlet onay, adres ve detay düzeltmeleri
+
+- [x] Adres Bul mahalle ve cadde/sokakta da karakter sınırı olmadan arar.
+- [x] Operatör e-Devlet kaydını kendi birimi dışındaki birime onaylayabilir.
+- [x] e-posta satırı `Vatandaş / e-Posta` ve yalnız adres değeridir.
+- [x] Talep/öneri Adresi Gör iletişim adresini düz metin ve kelime başı büyük gösterir.
+- [x] Bekleyen detayda logo altı çizgi, talep ekleri zemini ve tam genişlik adres başlıkları.
+- [x] Adres Tarifi kelime başı büyük; talep/öneride de Süreç zaman çizelgesi.
+- [x] Birim atama metni `seçiniz`; personel atama metni `seçiniz`.
+- [x] Testte VT-2026-196 ve VT-2026-197 Onay Bekleyen.
+
 ## Round 1513 — e-Devlet birim atama, adres ve detay
 
 - [x] Adres Bul; mahalle/cadde 3 karakter, kapı no kısıtsız.

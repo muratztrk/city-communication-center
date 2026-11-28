@@ -77,10 +77,14 @@ public sealed class CreateJobCommandHandler : ICommandHandler<CreateJobCommand, 
         var isSystemAdmin = JobWorkflowAuthorization.IsSystemAdmin(actor);
         var isDepartmentScopedRequester = actor.RoleCode is RoleCode.Staff or RoleCode.Operator or RoleCode.CitizenRequestManager;
 
-        // Auth: Staff can only create for own dept, Manager for managed dept, Admin for any
+        // Auth: Staff can only create for own dept, Manager for managed dept, Admin for any.
+        // e-Devlet onayında operatör ve vatandaş talep yöneticisi seçilen birime (kendi birimi dışında da) yönlendirir.
+        var routesEdevletToAnyDepartment = string.Equals(request.SourceType, nameof(JobSourceType.EDevlet), StringComparison.OrdinalIgnoreCase)
+            && actor.RoleCode is RoleCode.Operator or RoleCode.CitizenRequestManager;
         if (!isSystemAdmin)
         {
             if (isDepartmentScopedRequester &&
+                !routesEdevletToAnyDepartment &&
                 !await UserDepartmentAccess.CanWorkInDepartmentAsync(_dbContext, tenantId, actor, request.OwnerDepartmentId, cancellationToken, includeManagedDepartments: false))
             {
                 var roleLabel = actor.RoleCode switch
@@ -189,7 +193,7 @@ public sealed class CreateJobCommandHandler : ICommandHandler<CreateJobCommand, 
         var requiresOwnerApproval = actor.RoleCode is RoleCode.Staff or RoleCode.CitizenRequestManager
             || (actor.RoleCode == RoleCode.Operator && !isCitizenRequest);
 
-        if (actor.RoleCode == RoleCode.Operator && isCitizenRequest && targets.Length > 0)
+        if (actor.RoleCode == RoleCode.Operator && isCitizenRequest && targets.Length > 0 && !routesEdevletToAnyDepartment)
         {
             var targetDepartments = await _dbContext.Departments
                 .AsNoTracking()

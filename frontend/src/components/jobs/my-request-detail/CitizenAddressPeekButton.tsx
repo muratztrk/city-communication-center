@@ -11,6 +11,8 @@ type CitizenAddressPeekButtonProps = {
   streetNo?: string | null
   openAddress?: string | null
   coordinates?: string | null
+  /** Talep/Öneri e-Devlet: alan ızgarası yerine düz iletişim adresi. */
+  plainText?: string | null
 }
 
 export function CitizenAddressPeekButton({
@@ -19,6 +21,7 @@ export function CitizenAddressPeekButton({
   streetNo,
   openAddress,
   coordinates,
+  plainText,
 }: CitizenAddressPeekButtonProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -62,14 +65,18 @@ export function CitizenAddressPeekButton({
               >
                 {t('jobs.detail.citizenAddressInfo', 'Vatandaş Adres Bilgisi')}
               </h2>
-              <AddressDetailFields
-                variant="peek"
-                neighborhood={neighborhood}
-                street={street}
-                streetNo={streetNo}
-                openAddress={openAddress}
-                coordinates={coordinates}
-              />
+              {plainText != null ? (
+                <p className="text-sm leading-6 text-slate-800">{plainText.trim() || '—'}</p>
+              ) : (
+                <AddressDetailFields
+                  variant="peek"
+                  neighborhood={neighborhood}
+                  street={street}
+                  streetNo={streetNo}
+                  openAddress={openAddress}
+                  coordinates={coordinates}
+                />
+              )}
             </div>
           </div>,
           document.body,

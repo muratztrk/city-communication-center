@@ -97,7 +97,7 @@ import { printHtmlDocument } from '../utils/printDocument'
 import { isReporterCreated, reporterGridValueClass, hasConcreteNumberDisplay } from '../utils/reporterHighlight'
 import { CITIZEN_OUTBOUND_PENDING_VALUE_CLASS, buildCitizenOutboundEditorField, citizenOutboundOrPending, resolveCitizenCancelOutboundDisplay } from '../utils/citizenOutboundDisplay'
 import { richTextToPlainText } from '../utils/richText'
-import { normalizeTitleCaseField } from '../utils/textNormalization'
+import { normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
 import { toDateTimePickerValue, earliestDueDatePickerValue, clampDueDatePickerValue, isJobDueDateOverdue, shouldShowJobOverdueLabel, toLocalDateKey } from '../utils/dateTimePicker'
 
 interface ScopeChipFiltersProps {
@@ -1998,7 +1998,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
       neighborhood={job.neighborhood}
       street={job.street}
       streetNo={job.streetNo}
-      openAddress={job.openAddress}
+      openAddress={isEdevletDetail ? normalizeTitleCaseField(job.openAddress) : job.openAddress}
       coordinates={isEdevletDetail ? null : displayMapsLink(job.locationMapsUrl, job.latitude, job.longitude)}
       hideCoordinates={isEdevletDetail}
     />
@@ -3352,13 +3352,8 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         rowClass: 'job-detail-field-row--citizen-contact',
                       },
                       ...(isEdevletDetail && detail.citizenEmail?.trim() ? [{
-                        label: t('jobs.detail.citizenNameEmail', 'Vatandaş Adı / e-Posta'),
-                        value: (
-                          <StackedFieldValue
-                            top={detail.citizenName}
-                            bottom={detail.citizenEmail.trim()}
-                          />
-                        ),
+                        label: t('jobs.detail.citizenEmail', 'Vatandaş / e-Posta'),
+                        value: detail.citizenEmail.trim(),
                         rowClass: 'job-detail-field-row--citizen-contact',
                       }] : []),
                       ...(hasCitizenAddress(detail) ? [{
@@ -3370,6 +3365,9 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                             streetNo={detail.streetNo}
                             openAddress={detail.openAddress}
                             coordinates={displayMapsLink(detail.locationMapsUrl, detail.latitude, detail.longitude)}
+                            plainText={isEdevletDetail && !detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') && detail.openAddress?.trim()
+                              ? toTitleCaseTr(detail.openAddress)
+                              : undefined}
                           />
                         ),
                       }] : []),
@@ -4111,7 +4109,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
             ) : (
               <>
             <p className="mb-4 text-sm text-slate-600">
-              {t('jobs.actions.approveAndAssignHelp', 'Görevi atamak istediğiniz personeli seçin.')}
+              {t('jobs.actions.approveAndAssignHelp', 'Görevi atamak istediğiniz personeli seçiniz.')}
             </p>
             {staffAssignModal.users.length === 0 ? (
               <p className="mb-4 text-sm text-slate-400">{t('jobs.actions.noStaffFound', 'Birimde personel bulunamadı.')}</p>

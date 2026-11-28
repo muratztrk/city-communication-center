@@ -24,7 +24,5 @@ export function matchesAddressSearch(
 ): boolean {
   const trimmed = query.trim()
   if (!trimmed) return true
-  const door = streetNo ?? ''
-  if (trimmed.length < 3) return matchesBannerSearch(trimmed, [door])
-  return matchesBannerSearch(trimmed, [neighborhood ?? '', street ?? '', door])
+  return matchesBannerSearch(trimmed, [neighborhood ?? '', street ?? '', streetNo ?? ''])
 }

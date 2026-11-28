@@ -35,6 +35,7 @@ import { formatCitizenPhoneDisplay } from '../utils/citizenRequests'
 import { DetailModalTitle } from '../utils/detailModalTitle'
 import { getChannelLabelColor } from '../utils/channelColors'
 import { getLocale, getPriorityColorClass, getPriorityLabel, getSocialChannelLabel } from '../utils/localization'
+import { toTitleCaseTr } from '../utils/textNormalization'
 
 type ConvertForm = {
   title: string
@@ -93,7 +94,7 @@ function requestTitleOf(row: EDevletBasvuruSummary) {
   return isInformationRequest(row) ? INFORMATION_TITLE : DEFAULT_TITLE
 }
 
-function informationProcessSteps(
+function pendingProcessSteps(
   row: EDevletBasvuruSummary,
   t: (key: string, fallback: string) => string,
 ): JobProcessStep[] {
@@ -537,12 +538,12 @@ export function EDevletBasvurularPage() {
       {selected ? createPortal(
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" role="presentation" onClick={() => setSelected(null)}>
           <section
-            className="detail-modal-shell flex max-h-[min(90dvh,56rem)] w-full max-w-6xl flex-col overflow-hidden rounded-[var(--radius-2xl)] bg-white shadow-2xl"
+            className="detail-modal-shell detail-modal-shell--my-request flex max-h-[min(90dvh,56rem)] w-full max-w-6xl flex-col overflow-hidden rounded-[var(--radius-2xl)] bg-white shadow-2xl"
             onClick={event => event.stopPropagation()}
           >
-            <div className="detail-modal-header-layout detail-modal-header-mobile detail-modal-header-mobile--actions-grid shrink-0 border-b border-slate-100 px-4 py-2">
+            <div className="detail-modal-header-layout detail-modal-header-mobile detail-modal-header-mobile--actions-grid my-request-detail-header shrink-0 px-6 py-3">
               <div className="detail-modal-header-title min-w-0">
-                <div className="text-[0.75rem] font-extrabold uppercase tracking-[0.18em] text-slate-600">
+                <div className="my-request-detail-header__title">
                   <DetailModalTitle title={t('jobs.detail.citizenRequest', 'Vatandaş Talebi')} />
                 </div>
               </div>
@@ -616,16 +617,22 @@ export function EDevletBasvurularPage() {
                       </div>
                       {(detail?.email || selected.email)?.trim() ? (
                         <div className="job-detail-field-row job-detail-field-row--request-info">
-                          <div className="job-detail-field-row__label">{t('jobs.detail.citizenNameEmail', 'Vatandaş Adı / e-Posta')}</div>
-                          <div className="job-detail-field-row__value">
-                            <StackedFieldValue top={`${selected.citizenFirstName} ${selected.citizenLastName}`.trim() || '—'} bottom={(detail?.email || selected.email || '').trim()} />
-                          </div>
+                          <div className="job-detail-field-row__label">{t('jobs.detail.citizenEmail', 'Vatandaş / e-Posta')}</div>
+                          <div className="job-detail-field-row__value">{(detail?.email || selected.email || '').trim()}</div>
                         </div>
                       ) : null}
                       <div className="job-detail-field-row job-detail-field-row--request-info">
                         <div className="job-detail-field-row__label">{t('jobs.detail.citizenAddress', 'Vatandaş Adres Bilgisi')}</div>
                         <div className="job-detail-field-row__value">
-                          <CitizenAddressPeekButton neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi} street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi} streetNo={detail?.disKapiNo ?? selected.disKapiNo} openAddress={detail?.icKapiNo?.trim() || detail?.openAddress} />
+                          <CitizenAddressPeekButton
+                            neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi}
+                            street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi}
+                            streetNo={detail?.disKapiNo ?? selected.disKapiNo}
+                            openAddress={detail?.icKapiNo?.trim() || detail?.openAddress}
+                            plainText={!isInformationRequest(selected) && detail?.openAddress?.trim()
+                              ? toTitleCaseTr(detail.openAddress.trim())
+                              : undefined}
+                          />
                         </div>
                       </div>
                       <div className="job-detail-field-row job-detail-field-row--request-info">
@@ -635,48 +642,30 @@ export function EDevletBasvurularPage() {
                     </div>
                   </div>
                   <div className="min-w-0 p-4">
-                    {isInformationRequest(selected) ? (
-                      <JobProcessTimeline
-                        steps={informationProcessSteps(selected, t)}
-                        locale={locale}
-                        showOverdueYesNo
-                        overdueJobStatus={selected.status === 'Cancelled' ? 'Cancelled' : 'Active'}
-                      />
-                    ) : (
-                    <>
-                    <MyRequestSectionHeading icon={Info}>
-                      <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                        <span>{t('jobs.detail.duration', 'Süre')}</span>
-                        <span className="text-xs font-semibold text-slate-500">{t('jobs.detail.overdueQuestion', 'Gecikti mi?')} —</span>
-                      </span>
-                    </MyRequestSectionHeading>
-                    <div className="my-request-detail-fields divide-y divide-slate-100">
-                      <div className="job-detail-field-row job-detail-field-row--request-info">
-                        <div className="job-detail-field-row__label">{t('incomingRequests.columns.requestDate', 'Talep Tarihi')}</div>
-                        <div className="job-detail-field-row__value">{formatDateTime(selected.createdAtUtc, locale) || '—'}</div>
-                      </div>
-                      <div className="job-detail-field-row job-detail-field-row--request-info">
-                        <div className="job-detail-field-row__label">{t('jobs.columns.status', 'Durum')}</div>
-                        <div className="job-detail-field-row__value">{selected.status === 'PendingReview' ? t('jobs.statusLabel.pendingApproval', 'Onay Bekleyen') : selected.status}</div>
-                      </div>
-                      <div className="job-detail-field-row job-detail-field-row--request-info">
-                        <div className="job-detail-field-row__label">{t('jobs.columns.dueDate', 'Son Tarih')}</div>
-                        <div className="job-detail-field-row__value">{selected.status === 'PendingReview' ? <DueDatePill value={null} locale={locale} /> : '—'}</div>
-                      </div>
-                    </div>
-                    </>
-                    )}
+                    <JobProcessTimeline
+                      steps={pendingProcessSteps(selected, t)}
+                      locale={locale}
+                      showOverdueYesNo
+                      overdueJobStatus={selected.status === 'Cancelled' ? 'Cancelled' : 'Active'}
+                    />
                   </div>
                 </div>
               </section>
-              <div className="grid gap-4 lg:grid-cols-2">
-                <section className="form-card overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
+              <div className="my-request-detail-bottom my-request-detail-bottom--attachments-only grid gap-4 lg:grid-cols-2">
+                <section className="my-request-detail-card overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
                   <MyRequestSectionHeading icon={MapPin}>
                     <span>{t('jobs.detail.addressInfo', 'Adres Bilgileri')}</span>
                   </MyRequestSectionHeading>
-                  <AddressDetailFields hideCoordinates neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi} street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi} streetNo={detail?.disKapiNo ?? selected.disKapiNo} openAddress={detail?.icKapiNo?.trim() || detail?.openAddress} />
+                  <AddressDetailFields
+                    variant="my-request"
+                    hideCoordinates
+                    neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi}
+                    street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi}
+                    streetNo={detail?.disKapiNo ?? selected.disKapiNo}
+                    openAddress={toTitleCaseTr((detail?.icKapiNo?.trim() || detail?.openAddress || '').trim()) || null}
+                  />
                 </section>
-                <section className="form-card overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
+                <section className="my-request-detail-card my-request-detail-card--attachments overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
                   <MyRequestSectionHeading icon={Paperclip}>
                     <span>{t('jobs.detail.attachments', 'Talep Ekleri')}</span>
                   </MyRequestSectionHeading>
@@ -704,7 +693,7 @@ export function EDevletBasvurularPage() {
               {t('edevletBasvurular.approveAndAssignDepartment', 'Onayla ve Birime Ata')}
             </h3>
             <p className="mb-4 text-sm text-slate-600">
-              {t('edevletBasvurular.approveAndAssignDepartmentHelp', 'Görevi atamak istediğiniz birimi seçin.')}
+              {t('edevletBasvurular.approveAndAssignDepartmentHelp', 'Talebi göndermek istediğiniz birimi seçiniz.')}
             </p>
             <div className="mb-4 flex max-h-48 flex-col gap-1 overflow-y-auto">
               {departments.map(department => (

@@ -1,3 +1,8 @@
+## Round 1516 — e-Devlet son tarih ve öneri yazımı
+
+- [x] Onaylanan gridde Son Tarih, işin son tarihidir.
+- [x] Başvuru türü `Oneri` detayda `Öneri` yazılır.
+
 ## Round 1515 — e-Devlet numara, detay ve süreç rengi
 
 - [x] Hedef birimin gelen listesinde e-Devlet VT numarası görünür.

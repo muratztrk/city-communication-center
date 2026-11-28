@@ -21,7 +21,8 @@ public sealed record EDevletBasvuruSummaryResponse(
     int? CitizenRequestNumberYear = null,
     string? DisKapiNo = null,
     string? Email = null,
-    string? TargetDepartmentName = null);
+    string? TargetDepartmentName = null,
+    DateTimeOffset? DueDateUtc = null);
 
 public static class EDevletCitizenRequestSources
 {

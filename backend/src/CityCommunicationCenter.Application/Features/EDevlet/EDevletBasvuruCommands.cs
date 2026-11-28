@@ -60,10 +60,9 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
         var notices = await noticesQuery
             .OrderByDescending(entity => entity.CreatedAtUtc)
             .ToListAsync(cancellationToken);
-        var destinations = await LoadDestinationNamesAsync(
-            tenantId,
-            entities.Select(entity => entity.JobId).Concat(notices.Select(entity => entity.JobId)),
-            cancellationToken);
+        var jobIds = entities.Select(entity => entity.JobId).Concat(notices.Select(entity => entity.JobId));
+        var destinations = await LoadDestinationNamesAsync(tenantId, jobIds, cancellationToken);
+        var dueDates = await LoadDueDatesAsync(tenantId, jobIds, cancellationToken);
 
         var rows = entities
             .Select(entity => new EDevletBasvuruSummaryResponse(
@@ -91,7 +90,8 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
                 entity.CitizenRequestNumberYear,
                 entity.DisKapiNo,
                 entity.Email,
-                entity.JobId.HasValue ? destinations.GetValueOrDefault(entity.JobId.Value) : null))
+                entity.JobId.HasValue ? destinations.GetValueOrDefault(entity.JobId.Value) : null,
+                entity.JobId.HasValue ? dueDates.GetValueOrDefault(entity.JobId.Value) : entity.Job?.DueDateUtc))
             .ToList();
 
         rows.AddRange(notices.Select(entity => new EDevletBasvuruSummaryResponse(
@@ -119,11 +119,29 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             entity.CitizenRequestNumberYear,
             null,
             entity.Eposta,
-            entity.JobId.HasValue ? destinations.GetValueOrDefault(entity.JobId.Value) : null)));
+            entity.JobId.HasValue ? destinations.GetValueOrDefault(entity.JobId.Value) : null,
+            entity.JobId.HasValue ? dueDates.GetValueOrDefault(entity.JobId.Value) : null)));
 
         return rows
             .OrderByDescending(row => row.CreatedAtUtc)
             .ToList();
+    }
+
+    private async Task<Dictionary<Guid, DateTimeOffset?>> LoadDueDatesAsync(
+        Guid tenantId,
+        IEnumerable<Guid?> jobIds,
+        CancellationToken cancellationToken)
+    {
+        var ids = jobIds.Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        return await _dbContext.Jobs
+            .AsNoTracking()
+            .Where(job => job.TenantId == tenantId && ids.Contains(job.JobId))
+            .ToDictionaryAsync(job => job.JobId, job => job.DueDateUtc, cancellationToken);
     }
 
     private async Task<Dictionary<Guid, string>> LoadDestinationNamesAsync(

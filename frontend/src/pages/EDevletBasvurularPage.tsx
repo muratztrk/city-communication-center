@@ -72,6 +72,13 @@ const SCOPE_FILTERS: Array<{ value: BasvuruScope; labelKey: string; fallback: st
 
 const SEARCH_COLUMN_KEYS = ['citizenRequestNo', 'citizenName', 'requestTitle', 'basvuruTipi', 'description'] as const
 
+function formatBasvuruTipi(value: string | null | undefined) {
+  const folded = (value ?? '').trim().toLocaleLowerCase('tr')
+  if (folded === 'oneri') return 'Öneri'
+  if (folded === 'talep') return 'Talep'
+  return value?.trim() || '—'
+}
+
 function citizenRequestNo(row: Pick<EDevletBasvuruSummary, 'citizenRequestNumber' | 'citizenRequestNumberYear'>) {
   if (!row.citizenRequestNumber || !row.citizenRequestNumberYear) return ''
   return `VT-${row.citizenRequestNumberYear}-${row.citizenRequestNumber}`
@@ -207,6 +214,8 @@ export function EDevletBasvurularPage() {
     if (key === 'requestTitle') return row.requestTitle
     if (key === 'destination') return row.targetDepartmentName ?? ''
     if (key === 'createdAtUtc') return formatDateTime(row.createdAtUtc, locale)
+    if (key === 'dueDate') return formatDateTime(row.dueDateUtc, locale)
+    if (key === 'basvuruTipi') return formatBasvuruTipi(row.basvuruTipi)
     return String((row as unknown as Record<string, unknown>)[key] ?? '')
   }, [locale])
 
@@ -486,7 +495,7 @@ export function EDevletBasvurularPage() {
                     <td className="text-center">
                       {row.status === 'PendingReview'
                         ? <DueDatePill value={null} locale={locale} />
-                        : <span className="text-slate-400">—</span>}
+                        : <DateCell value={row.dueDateUtc} locale={locale} />}
                     </td>
                     <td className="actions-cell">
                       <div className="request-actions">
@@ -631,7 +640,7 @@ export function EDevletBasvurularPage() {
                       </div>
                       <div className="job-detail-field-row job-detail-field-row--request-info">
                         <div className="job-detail-field-row__label">{t('edevletBasvurular.applicationType', 'Başvuru Türü')}</div>
-                        <div className="job-detail-field-row__value">{selected.basvuruTipi || '—'}</div>
+                        <div className="job-detail-field-row__value">{formatBasvuruTipi(selected.basvuruTipi)}</div>
                       </div>
                     </div>
                   </div>

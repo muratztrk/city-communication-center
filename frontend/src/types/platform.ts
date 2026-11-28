@@ -1432,6 +1432,7 @@ export interface EDevletBasvuruSummary {
   disKapiNo?: string | null
   email?: string | null
   targetDepartmentName?: string | null
+  dueDateUtc?: string | null
 }
 
 export interface EDevletBasvuruDetail {

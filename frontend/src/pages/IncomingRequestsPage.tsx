@@ -394,7 +394,14 @@ function toExternalRow(
     departmentName: job.sourceType === 'EDevlet'
       ? (job.createdByDepartmentName?.trim() || forwardSourceDepartmentName || job.ownerDepartmentName)
       : job.ownerDepartmentName,
-    departmentId: job.ownerDepartmentId ?? null,
+    // e-Devlet Talep Yeri operatörün birimidir. Sahip birim hedef olduğu için id eşleşmesi
+    // yeşil çerçeveyi kapatmasın; kendi birim adı yine çerçevesiz kalır (#r520).
+    departmentId: job.sourceType === 'EDevlet'
+      && (job.createdByDepartmentName?.trim() || forwardSourceDepartmentName)
+      && (job.createdByDepartmentName?.trim() || forwardSourceDepartmentName || '').toLocaleLowerCase('tr')
+        !== (job.ownerDepartmentName ?? '').trim().toLocaleLowerCase('tr')
+      ? null
+      : job.ownerDepartmentId ?? null,
     createdBy: job.createdByDisplayName,
     taskOwnerDisplayName: job.assignedUserDisplayName ?? null,
     dueDateUtc: job.dueDateUtc,

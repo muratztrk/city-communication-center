@@ -97,7 +97,7 @@ import { printHtmlDocument } from '../utils/printDocument'
 import { isReporterCreated, reporterGridValueClass, hasConcreteNumberDisplay } from '../utils/reporterHighlight'
 import { CITIZEN_OUTBOUND_PENDING_VALUE_CLASS, buildCitizenOutboundEditorField, citizenOutboundOrPending, resolveCitizenCancelOutboundDisplay } from '../utils/citizenOutboundDisplay'
 import { richTextToPlainText } from '../utils/richText'
-import { normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
+import { formatEdevletStoredAddressNote, normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
 import { toDateTimePickerValue, earliestDueDatePickerValue, clampDueDatePickerValue, isJobDueDateOverdue, shouldShowJobOverdueLabel, toLocalDateKey } from '../utils/dateTimePicker'
 
 interface ScopeChipFiltersProps {
@@ -1998,10 +1998,10 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
   const renderJobAddressInfo = (job: JobDetail) => (
     <AddressDetailFields
       variant={isRequestDetailContext ? 'my-request' : 'default'}
-      neighborhood={job.neighborhood}
-      street={job.street}
+      neighborhood={isEdevletDetail ? normalizeTitleCaseField(job.neighborhood) : job.neighborhood}
+      street={isEdevletDetail ? normalizeTitleCaseField(job.street) : job.street}
       streetNo={job.streetNo}
-      openAddress={isEdevletDetail ? normalizeTitleCaseField(job.openAddress) : job.openAddress}
+      openAddress={isEdevletDetail ? formatEdevletStoredAddressNote(job.openAddress) : job.openAddress}
       coordinates={isEdevletDetail ? null : displayMapsLink(job.locationMapsUrl, job.latitude, job.longitude)}
       hideCoordinates={isEdevletDetail}
     />

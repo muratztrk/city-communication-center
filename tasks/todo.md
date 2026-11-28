@@ -1,3 +1,10 @@
+## Round 1519 — e-Devlet çerçeve, popup ve adres
+
+- [x] Birime gelen e-Devlet Talep Yeri, operatör birimi kendi birim değilse yeşil çerçevelidir.
+- [x] Vatandaş Talepleri'nde onay bekleyen e-Devlet Detaylar popup açar.
+- [x] e-Devlet mahalle ve cadde/sokak kelime başı büyüktür.
+- [x] Hane no Adres Tarifi'nde `Hane No:{değer}` yazılır.
+
 ## Round 1518 — e-Devlet liste, buton ve birim
 
 - [x] Vatandaş Talepleri e-Devlet süzgeci tüm kayıtları gerçek VT numarasıyla listeler.

@@ -981,7 +981,10 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
                           variant="secondary"
                           onClick={() => {
                             if (message.jobId) setDetailJobId(message.jobId)
-                            else if (message.socialMessageId.startsWith('edevlet-basvuru-')) navigate('/edevlet/basvurular')
+                            else if (message.socialMessageId.startsWith('edevlet-basvuru-')) {
+                              const basvuruId = message.socialMessageId.slice('edevlet-basvuru-'.length)
+                              navigate(`/edevlet/basvurular?open=${encodeURIComponent(basvuruId)}`)
+                            }
                             else navigate(`/requests/new?kind=citizen&socialMessageId=${encodeURIComponent(message.socialMessageId)}`)
                           }}
                         >

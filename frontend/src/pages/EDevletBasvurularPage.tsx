@@ -35,7 +35,7 @@ import { DetailModalTitle } from '../utils/detailModalTitle'
 import { getChannelLabelColor } from '../utils/channelColors'
 import { getLocale, getPriorityColorClass, getPriorityLabel, getSocialChannelLabel } from '../utils/localization'
 import { printHtmlDocument } from '../utils/printDocument'
-import { toTitleCaseTr } from '../utils/textNormalization'
+import { formatEdevletAddressNote, normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
 
 type ConvertForm = {
   title: string
@@ -333,6 +333,29 @@ export function EDevletBasvurularPage() {
       return next
     }, { replace: true })
   }
+
+  const openBasvuruId = searchParams.get('open')
+  useEffect(() => {
+    if (!openBasvuruId || loading) return
+    const row = rows.find(item => item.basvuruId === openBasvuruId)
+    if (!row) return
+    if (row.jobId) setDetailJobId(row.jobId)
+    else {
+      setSelected(row)
+      setForm({
+        title: DEFAULT_TITLE,
+        description: row.description,
+        ownerDepartmentId: user?.departmentId || departments[0]?.departmentId || '',
+        targetDepartmentId: '',
+        priority: 'Normal',
+      })
+    }
+    setSearchParams(current => {
+      const next = new URLSearchParams(current)
+      next.delete('open')
+      return next
+    }, { replace: true })
+  }, [openBasvuruId, loading, rows, departments, user?.departmentId, setSearchParams])
 
   function openDetails(row: EDevletBasvuruSummary) {
     if (row.jobId) {
@@ -667,10 +690,10 @@ export function EDevletBasvurularPage() {
                   <AddressDetailFields
                     variant="my-request"
                     hideCoordinates
-                    neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi}
-                    street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi}
+                    neighborhood={normalizeTitleCaseField(detail?.mahalleAdi ?? selected.mahalleAdi)}
+                    street={normalizeTitleCaseField(detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi)}
                     streetNo={detail?.disKapiNo ?? selected.disKapiNo}
-                    openAddress={toTitleCaseTr((detail?.icKapiNo?.trim() || detail?.openAddress || '').trim()) || null}
+                    openAddress={formatEdevletAddressNote(detail?.icKapiNo, detail?.openAddress)}
                   />
                 </section>
                 <section className="my-request-detail-card my-request-detail-card--attachments overflow-hidden rounded-xl border border-slate-200 bg-white p-4">

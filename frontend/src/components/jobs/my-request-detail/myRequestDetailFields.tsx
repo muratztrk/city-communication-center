@@ -136,11 +136,20 @@ export function buildMyRequestDetailFields(
         label: t('jobs.detail.citizenRequestNo', 'Vatandaş Talep No'),
         value: (
           <span className="inline-flex flex-wrap items-center gap-2">
-            <span>{formatCitizenRequestNumber(citizenSourceMessage ?? { createdAtUtc: detail.createdAtUtc }, locale)}</span>
+            <span>{formatCitizenRequestNumber(
+              citizenSourceMessage?.citizenRequestNumber != null
+                ? citizenSourceMessage
+                : {
+                    citizenRequestNumber: detail.citizenRequestNumber,
+                    citizenRequestNumberYear: detail.citizenRequestNumberYear,
+                    createdAtUtc: detail.createdAtUtc,
+                  },
+              locale,
+            )}</span>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-500">
               ({t('jobs.detail.citizenRequest', 'Vatandaş Talebi')}
-              <ChannelIcon channel={citizenSourceMessage?.channel ?? 'WhatsApp'} className="size-3.5 shrink-0" />
-              <span className="text-slate-900">{getSocialChannelLabel(t, citizenSourceMessage?.channel ?? 'WhatsApp')}</span>)
+              <ChannelIcon channel={detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? 'WhatsApp')} className="size-3.5 shrink-0" />
+              <span className="text-slate-900">{getSocialChannelLabel(t, detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? 'WhatsApp'))}</span>)
             </span>
           </span>
         ),

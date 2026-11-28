@@ -406,6 +406,8 @@ export interface JobSummary {
   neighborhood?: string | null;
   street?: string | null;
   streetNo?: string | null;
+  /** e-Devlet talebini işe alan operatörün birimi. */
+  createdByDepartmentName?: string | null;
 }
 
 export interface JobDueDateChange {

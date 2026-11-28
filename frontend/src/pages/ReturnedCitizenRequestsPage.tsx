@@ -114,7 +114,7 @@ function toReturnedRow(
     neighborhood: job.neighborhood,
     street: job.street,
     streetNo: job.streetNo,
-    channel: linkedMessage?.channel ?? null,
+    channel: job.sourceType === 'EDevlet' ? 'EDevlet' : (linkedMessage?.channel ?? null),
   }
 }
 

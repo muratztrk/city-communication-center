@@ -420,7 +420,16 @@ export function MyRequestDetailMainCard({
       : []),
   ]
   const requestNumberText = isCitizenRequestJob(detail)
-    ? formatCitizenRequestNumber(citizenSourceMessage ?? { createdAtUtc: detail.createdAtUtc }, locale)
+    ? formatCitizenRequestNumber(
+        citizenSourceMessage?.citizenRequestNumber != null
+          ? citizenSourceMessage
+          : {
+              citizenRequestNumber: detail.citizenRequestNumber,
+              citizenRequestNumberYear: detail.citizenRequestNumberYear,
+              createdAtUtc: detail.createdAtUtc,
+            },
+        locale,
+      )
     : formatJobDisplayNumberText(detail, locale)
   const lockOperatorCore = operatorSocialEdit && isEditing
   const allowTitleDescriptionEdit = !operatorSocialEdit || returnedRequestDetail || canEditSocialTitleDescription
@@ -581,10 +590,10 @@ export function MyRequestDetailMainCard({
                     {isCitizenRequestJob(detail) ? (
                       <span
                         className="inline-flex items-center gap-0.5 text-[0.74rem] font-semibold"
-                        style={{ color: getChannelLabelColor(citizenSourceMessage?.channel ?? 'WhatsApp') }}
+                        style={{ color: getChannelLabelColor(detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? 'WhatsApp')) }}
                       >
-                        <ChannelIcon channel={citizenSourceMessage?.channel ?? 'WhatsApp'} className="size-3.5 shrink-0" />
-                        {getSocialChannelLabel(t, citizenSourceMessage?.channel ?? 'WhatsApp')}
+                        <ChannelIcon channel={detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? 'WhatsApp')} className="size-3.5 shrink-0" />
+                        {getSocialChannelLabel(t, detail.sourceType === 'EDevlet' ? 'EDevlet' : (citizenSourceMessage?.channel ?? 'WhatsApp'))}
                       </span>
                     ) : null}
                     {priorityInInfoHeader ? (

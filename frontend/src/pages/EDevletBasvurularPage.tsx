@@ -1,4 +1,4 @@
-import { Check, ClipboardList, FileText, Info, MapPin, Paperclip, Search, X, XCircle } from 'lucide-react'
+import { Check, ClipboardList, FileText, Info, MapPin, Paperclip, Printer, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -19,7 +19,6 @@ import { StackedFieldLabel, StackedFieldValue } from '../components/jobs/my-requ
 import { JobProcessTimeline } from '../components/jobs/my-request-detail/JobProcessTimeline'
 import type { JobProcessStep } from '../components/jobs/my-request-detail/buildJobProcessSteps'
 import { JobsPage } from './JobsPage'
-import { ConfirmDialog, type ConfirmDialogState } from '../components/ui/confirm-dialog'
 import { DateCell } from '../components/ui/date-cell'
 import { DueDatePill } from '../components/ui/due-date-pill'
 import { ClearPieFilterLink } from '../components/ui/ClearPieFilterLink'
@@ -35,6 +34,7 @@ import { formatCitizenPhoneDisplay } from '../utils/citizenRequests'
 import { DetailModalTitle } from '../utils/detailModalTitle'
 import { getChannelLabelColor } from '../utils/channelColors'
 import { getLocale, getPriorityColorClass, getPriorityLabel, getSocialChannelLabel } from '../utils/localization'
+import { printHtmlDocument } from '../utils/printDocument'
 import { toTitleCaseTr } from '../utils/textNormalization'
 
 type ConvertForm = {
@@ -84,12 +84,30 @@ function citizenRequestNo(row: Pick<EDevletBasvuruSummary, 'citizenRequestNumber
   return `VT-${row.citizenRequestNumberYear}-${row.citizenRequestNumber}`
 }
 
-function canApprove(row: EDevletBasvuruSummary) {
-  return row.status === 'PendingReview'
+function escapePrint(value: string) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
 }
 
-function canReject(row: EDevletBasvuruSummary) {
-  return row.status === 'PendingReview' && !isInformationRequest(row)
+function printPendingBasvuru(row: EDevletBasvuruSummary) {
+  const lines: Array<[string, string]> = [
+    ['Talep No', citizenRequestNo(row) || '—'],
+    ['Başlık', requestTitleOf(row)],
+    ['Vatandaş', `${row.citizenFirstName} ${row.citizenLastName}`.trim() || '—'],
+    ['Telefon', row.citizenPhone?.trim() || '—'],
+    ['E-posta', row.email?.trim() || '—'],
+    ['Açıklama', row.description?.trim() || '—'],
+  ]
+  const body = lines
+    .map(([label, value]) => `<tr><th>${escapePrint(label)}</th><td>${escapePrint(value)}</td></tr>`)
+    .join('')
+  printHtmlDocument(`<h1>${escapePrint(requestTitleOf(row))}</h1><table>${body}</table>`)
+}
+
+function canApprove(row: EDevletBasvuruSummary) {
+  return row.status === 'PendingReview'
 }
 
 function isRecommendedDepartment(name: string) {
@@ -178,7 +196,6 @@ export function EDevletBasvurularPage() {
   const [selected, setSelected] = useState<EDevletBasvuruSummary | null>(null)
   const [form, setForm] = useState<ConvertForm>(EMPTY_FORM)
   const [submitting, setSubmitting] = useState(false)
-  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null)
   const [detailJobId, setDetailJobId] = useState<string | null>(null)
   const [detail, setDetail] = useState<EDevletBasvuruDetail | null>(null)
   const [assignRow, setAssignRow] = useState<EDevletBasvuruSummary | null>(null)
@@ -354,7 +371,7 @@ export function EDevletBasvurularPage() {
       await api.convertEDevletBasvuruToJob(row.basvuruId, {
         title: requestTitleOf(row),
         description: row.description.trim() || (isInformationRequest(row) ? 'Bilgilendirilme isteği' : row.description),
-        ownerDepartmentId: assignDepartmentId,
+        ownerDepartmentId: user?.departmentId || assignDepartmentId,
         priority: 'Normal',
         targetDepartmentIds: [assignDepartmentId],
       })
@@ -365,32 +382,6 @@ export function EDevletBasvurularPage() {
       if (selected?.basvuruId === row.basvuruId) setSelected(null)
       setAssignRow(null)
       invalidateJobs(queryClient)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.edevlet.pendingCount() })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic', 'Bir hata oluştu.'))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  function askReject(row: EDevletBasvuruSummary) {
-    setConfirmState({
-      title: t('jobs.actions.cancel', 'İptal Et'),
-      titleTone: 'danger',
-      message: t('edevletBasvurular.rejectConfirm', 'Bu e-Devlet başvurusu iptal edilsin mi?'),
-      confirmLabel: t('jobs.actions.cancel', 'İptal Et'),
-      variant: 'destructive',
-      onConfirm: () => rejectRow(row),
-    })
-  }
-
-  async function rejectRow(row: EDevletBasvuruSummary) {
-    setSubmitting(true)
-    setError(null)
-    try {
-      await api.rejectEDevletBasvuru(row.basvuruId)
-      setRows(current => current.map(item => item.basvuruId === row.basvuruId ? { ...item, status: 'Rejected' } : item))
-      if (selected?.basvuruId === row.basvuruId) setSelected(null)
       void queryClient.invalidateQueries({ queryKey: queryKeys.edevlet.pendingCount() })
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.generic', 'Bir hata oluştu.'))
@@ -558,12 +549,17 @@ export function EDevletBasvurularPage() {
                     {t('jobs.actions.approveOwner', 'Onayla')}
                   </Button>
                 ) : null}
-                {canReject(selected) ? (
-                  <Button type="button" size="lg" variant="destructive" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => askReject(selected)}>
-                    <XCircle className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    {t('jobs.actions.cancel', 'İptal Et')}
-                  </Button>
-                ) : null}
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="ghost"
+                  className="detail-print-action inline-flex items-center gap-1.5 text-slate-700 hover:bg-slate-100"
+                  onClick={() => printPendingBasvuru(selected)}
+                  aria-label={t('common.print', 'Yazdır')}
+                >
+                  <Printer className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  {t('common.print', 'Yazdır')}
+                </Button>
                 <button type="button" onClick={() => setSelected(null)} className="detail-modal-header-close flex size-9 items-center justify-center rounded-full bg-red-500 text-white shadow transition-colors hover:bg-red-600" aria-label={t('common.close', 'Kapat')}>
                   <X className="size-5" />
                 </button>
@@ -738,7 +734,6 @@ export function EDevletBasvurularPage() {
         </div>,
         document.body,
       ) : null}
-      <ConfirmDialog state={confirmState} onClose={() => setConfirmState(null)} />
       {detailJobId ? (
         <JobsPage
           detailOnly

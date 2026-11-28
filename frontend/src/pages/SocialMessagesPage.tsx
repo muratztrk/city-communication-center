@@ -20,7 +20,7 @@ import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-sear
 import { ScopeChipDateRange } from '../components/ui/scope-chip-date-range'
 import { ClearPieFilterLink } from '../components/ui/ClearPieFilterLink'
 import { SingleSelectDropdown } from '../components/ui/single-select-dropdown'
-import type { Department, JobSummary, RequestTag, SocialMessage } from '../types/platform'
+import type { Department, EDevletBasvuruSummary, JobSummary, RequestTag, SocialMessage } from '../types/platform'
 import { matchesAddressSearch } from '../utils/bannerSearch'
 import { getLocale, getSocialChannelLabel, getPriorityColorClass, getPriorityLabel, getStatusPillClass, shouldShowGridPrioritySubline } from '../utils/localization'
 import { TablePagination } from '../components/ui/table-pagination'
@@ -36,6 +36,7 @@ const CHANNEL_BADGE_SEEN_PREFIX = 'ccc-social-channel-badge-seen-'
 const BADGE_CHANNELS = ['EDevlet', 'MobileApp'] as const
 
 async function loadCitizenInbox(embedded: boolean) {
+  const basvuruList = await api.getEDevletBasvurular().catch(() => [] as EDevletBasvuruSummary[])
   const jobsPromise = api.getJobs('all', null, embedded ? 'Citizen' : undefined)
   if (embedded) {
     const [messageList, jobList] = await Promise.all([
@@ -45,6 +46,7 @@ async function loadCitizenInbox(embedded: boolean) {
     return {
       messageList,
       jobList,
+      basvuruList,
       tagList: [] as RequestTag[],
       departmentList: [] as Department[],
     }
@@ -56,7 +58,7 @@ async function loadCitizenInbox(embedded: boolean) {
     api.getRequestTags().catch(() => [] as RequestTag[]),
     api.getDepartments().catch(() => [] as Department[]),
   ])
-  return { messageList, jobList, tagList, departmentList }
+  return { messageList, jobList, basvuruList, tagList, departmentList }
 }
 
 function getChannelBadgeSeenAt(channel: string): string | null {
@@ -75,27 +77,61 @@ function markChannelBadgeSeen(channel: string) {
   }
 }
 
-function withEdevletJobs(messages: SocialMessage[], jobs: JobSummary[]): SocialMessage[] {
+function withEdevletRequests(
+  messages: SocialMessage[],
+  jobs: JobSummary[],
+  basvurular: EDevletBasvuruSummary[],
+): SocialMessage[] {
+  const basvuruByJobId = new Map(
+    basvurular.filter(row => row.jobId).map(row => [row.jobId as string, row]),
+  )
   const linkedJobIds = new Set(messages.map(message => message.jobId).filter((id): id is string => Boolean(id)))
-  const extras = jobs
+  const jobRows = jobs
     .filter(job => job.sourceType === 'EDevlet' && !linkedJobIds.has(job.jobId))
-    .map((job): SocialMessage => ({
-      socialMessageId: `edevlet-job-${job.jobId}`,
+    .map((job): SocialMessage => {
+      const basvuru = basvuruByJobId.get(job.jobId)
+      return {
+        socialMessageId: `edevlet-job-${job.jobId}`,
+        channel: 'EDevlet',
+        citizenHandle: job.citizenPhone ?? '',
+        citizenName: job.citizenName,
+        citizenPhone: job.citizenPhone,
+        content: job.title,
+        category: null,
+        status: 'Converted',
+        assignedDepartmentId: job.ownerDepartmentId,
+        assignedDepartmentName: basvuru?.targetDepartmentName ?? job.ownerDepartmentName,
+        jobId: job.jobId,
+        citizenRequestNumber: job.citizenRequestNumber ?? basvuru?.citizenRequestNumber ?? null,
+        citizenRequestNumberYear: job.citizenRequestNumberYear ?? basvuru?.citizenRequestNumberYear ?? null,
+        receivedAtUtc: job.createdAtUtc,
+        updatedAtUtc: job.updatedAtUtc ?? null,
+      }
+    })
+  const representedJobIds = new Set([
+    ...linkedJobIds,
+    ...jobRows.map(row => row.jobId).filter((id): id is string => Boolean(id)),
+  ])
+  const pendingRows = basvurular
+    .filter(row => row.status !== 'Rejected' && row.status !== 'Cancelled' && (!row.jobId || !representedJobIds.has(row.jobId)))
+    .map((row): SocialMessage => ({
+      socialMessageId: `edevlet-basvuru-${row.basvuruId}`,
       channel: 'EDevlet',
-      citizenHandle: job.citizenPhone ?? '',
-      citizenName: job.citizenName,
-      citizenPhone: job.citizenPhone,
-      content: job.title,
+      citizenHandle: row.citizenPhone ?? '',
+      citizenName: `${row.citizenFirstName} ${row.citizenLastName}`.trim(),
+      citizenPhone: row.citizenPhone,
+      content: row.description,
       category: null,
-      status: 'Converted',
-      assignedDepartmentId: job.ownerDepartmentId,
-      assignedDepartmentName: job.ownerDepartmentName,
-      jobId: job.jobId,
-      citizenRequestNumber: job.citizenRequestNumber ?? null,
-      citizenRequestNumberYear: job.citizenRequestNumberYear ?? null,
-      receivedAtUtc: job.createdAtUtc,
-      updatedAtUtc: job.updatedAtUtc ?? null,
+      status: row.jobId ? 'Converted' : 'New',
+      assignedDepartmentId: null,
+      assignedDepartmentName: row.targetDepartmentName ?? null,
+      jobId: row.jobId,
+      citizenRequestNumber: row.citizenRequestNumber ?? null,
+      citizenRequestNumberYear: row.citizenRequestNumberYear ?? null,
+      receivedAtUtc: row.createdAtUtc,
+      updatedAtUtc: null,
     }))
+  const extras = [...jobRows, ...pendingRows]
   return extras.length === 0 ? messages : [...messages, ...extras]
 }
 
@@ -355,12 +391,12 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     let isActive = true
 
     void loadCitizenInbox(embedded)
-      .then(({ messageList, jobList, tagList, departmentList }) => {
+      .then(({ messageList, jobList, basvuruList, tagList, departmentList }) => {
         if (!isActive) {
           return
         }
 
-        setMessages(withEdevletJobs(messageList, jobList))
+        setMessages(withEdevletRequests(messageList, jobList, basvuruList))
         setJobsById(new Map(jobList.map(job => [job.jobId, job])))
         setRequestTags(tagList)
         setDepartments(departmentList)
@@ -388,9 +424,9 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     setError('')
 
     try {
-      const { messageList, jobList, tagList, departmentList } = await loadCitizenInbox(embedded)
+      const { messageList, jobList, basvuruList, tagList, departmentList } = await loadCitizenInbox(embedded)
 
-      setMessages(withEdevletJobs(messageList, jobList))
+      setMessages(withEdevletRequests(messageList, jobList, basvuruList))
       setJobsById(new Map(jobList.map(job => [job.jobId, job])))
       setRequestTags(tagList)
       setDepartments(departmentList)
@@ -873,7 +909,9 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
                           : null
                         const statusLabel = linkedJob
                           ? getLinkedJobDisplayStatus(t, linkedJob, dueDateUtc)
-                          : t('social.requestStatus.processingReceived', 'İşleme Alındı')
+                          : message.channel === 'EDevlet'
+                            ? t('jobs.statusLabel.pendingApproval', 'Onay Bekleyen')
+                            : t('social.requestStatus.processingReceived', 'İşleme Alındı')
                         const statusDate = linkedJob
                           ? getCitizenGridStatusDateUtc({
                             ...linkedJob,
@@ -893,7 +931,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
                         return (
                           <StatusPill className={linkedJob
                             ? getStatusPillClass(getCitizenRequestStatusTone({ ...linkedJob, dueDateUtc }))
-                            : getStatusPillClass('processingReceived')}>
+                            : getStatusPillClass(message.channel === 'EDevlet' ? 'pendingApproval' : 'processingReceived')}>
                             <GridStatusLabel
                               t={t}
                               label={statusLabel}
@@ -943,6 +981,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
                           variant="secondary"
                           onClick={() => {
                             if (message.jobId) setDetailJobId(message.jobId)
+                            else if (message.socialMessageId.startsWith('edevlet-basvuru-')) navigate('/edevlet/basvurular')
                             else navigate(`/requests/new?kind=citizen&socialMessageId=${encodeURIComponent(message.socialMessageId)}`)
                           }}
                         >

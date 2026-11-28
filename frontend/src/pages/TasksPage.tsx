@@ -3326,7 +3326,16 @@ const pageKicker = isMyTasksView
                       <span className="text-[12px] font-bold text-teal-800">({t('jobs.forward.badge', 'Yönlendirilen Talep')})</span>
                     ) : null
                     const parentRequestNumberText = isCitizenParentJob
-                      ? formatCitizenRequestNumber(citizenSourceMessage ?? { createdAtUtc: parentJobDetail.createdAtUtc }, locale)
+                      ? formatCitizenRequestNumber(
+                          citizenSourceMessage?.citizenRequestNumber != null
+                            ? citizenSourceMessage
+                            : {
+                                citizenRequestNumber: parentJobDetail.citizenRequestNumber,
+                                citizenRequestNumberYear: parentJobDetail.citizenRequestNumberYear,
+                                createdAtUtc: parentJobDetail.createdAtUtc,
+                              },
+                          locale,
+                        )
                       : formatJobDisplayNumberText(parentJobDetail, locale)
                     const parentRequestTypeText = isCitizenParentJob
                       ? t('jobs.detail.citizenRequest', 'Vatandaş Talebi')

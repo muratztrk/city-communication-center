@@ -1,3 +1,10 @@
+## Round 1518 — e-Devlet liste, buton ve birim
+
+- [x] Vatandaş Talepleri e-Devlet süzgeci tüm kayıtları gerçek VT numarasıyla listeler.
+- [x] e-Devlet detayında Yazışmaya Git, Düzenle ve İptal Et yok; bekleyen popup'ta Yazdır var.
+- [x] İade edilen e-Devlet satırında e-Devlet ikonu var.
+- [x] Birime gelen e-Devlet satırında Talep Yeri operatörün birimidir.
+
 ## Round 1517 — bilgilendirme aksiyonu ve e-Devlet kanal listesi
 
 - [x] Bilgilendirilme detayında adres satırı yerine yeşil Alınacak Aksiyon metni var; Başvuru Türü yok.

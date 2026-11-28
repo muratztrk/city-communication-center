@@ -391,7 +391,9 @@ function toExternalRow(
     title: job.title,
     status: displayStatus,
     priority: job.priority,
-    departmentName: job.ownerDepartmentName,
+    departmentName: job.sourceType === 'EDevlet'
+      ? (job.createdByDepartmentName?.trim() || forwardSourceDepartmentName || job.ownerDepartmentName)
+      : job.ownerDepartmentName,
     departmentId: job.ownerDepartmentId ?? null,
     createdBy: job.createdByDisplayName,
     taskOwnerDisplayName: job.assignedUserDisplayName ?? null,

@@ -302,6 +302,7 @@ export function canShowCitizenWhatsAppConversation(
   viewer?: { role?: string; additionalRoles?: string[] } | null,
 ): boolean {
   if (!isCitizenRequestJob(job)) return false
+  if (job.sourceType === 'EDevlet' || job.sourceChannel === 'EDevlet') return false
 
   const resolvedChannel = social?.channel ?? job.sourceChannel ?? null
   const hasSocialSource = job.sourceType === 'SocialMessage' && Boolean(job.sourceRefId)

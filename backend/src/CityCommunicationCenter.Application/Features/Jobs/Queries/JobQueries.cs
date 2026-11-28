@@ -198,6 +198,16 @@ public sealed class GetJobsQueryHandler : IQueryHandler<GetJobsQuery, IReadOnlyL
                         .Select(u => (string?)u.DisplayName)
                         .FirstOrDefault()
                     : null,
+                CreatedByDepartmentName = j.CreatedByUserId.HasValue
+                    ? _dbContext.Users
+                        .AsNoTracking()
+                        .Where(u => u.UserId == j.CreatedByUserId.Value)
+                        .Select(u => _dbContext.Departments
+                            .Where(d => d.DepartmentId == u.DepartmentId)
+                            .Select(d => (string?)d.Name)
+                            .FirstOrDefault())
+                        .FirstOrDefault()
+                    : null,
                 CreatedByRoleCode = j.CreatedByUserId.HasValue
                     ? _dbContext.Users
                         .AsNoTracking()
@@ -284,21 +294,43 @@ public sealed class GetJobsQueryHandler : IQueryHandler<GetJobsQuery, IReadOnlyL
             .ToDictionary(
                 g => g.Key,
                 g => (Number: g.First().CitizenRequestNumber, Year: g.First().CitizenRequestNumberYear));
+        var edevletSourceRefs = rows
+            .Where(row => row.Job.SourceType == JobSourceType.EDevlet && row.Job.SourceRefId.HasValue)
+            .Select(row => row.Job.SourceRefId!.Value)
+            .Distinct()
+            .ToArray();
         var edevletNumbers = await _dbContext.EDevletBasvurular
             .AsNoTracking()
-            .Where(entity => entity.JobId.HasValue && jobIds.Contains(entity.JobId.Value) && entity.CitizenRequestNumber != null)
-            .Select(entity => new { JobId = entity.JobId!.Value, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .Where(entity => entity.CitizenRequestNumber != null
+                && ((entity.JobId.HasValue && jobIds.Contains(entity.JobId.Value))
+                    || edevletSourceRefs.Contains(entity.BasvuruId)))
+            .Select(entity => new { entity.BasvuruId, JobId = entity.JobId, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
             .ToListAsync(cancellationToken);
         var noticeNumbers = await _dbContext.BilgilendirmeIstekleri
             .AsNoTracking()
-            .Where(entity => entity.JobId.HasValue && jobIds.Contains(entity.JobId.Value) && entity.CitizenRequestNumber != null)
-            .Select(entity => new { JobId = entity.JobId!.Value, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .Where(entity => entity.CitizenRequestNumber != null
+                && ((entity.JobId.HasValue && jobIds.Contains(entity.JobId.Value))
+                    || edevletSourceRefs.Contains(entity.BilgilendirmeIstegiId)))
+            .Select(entity => new { entity.BilgilendirmeIstegiId, JobId = entity.JobId, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
             .ToListAsync(cancellationToken);
-        foreach (var extra in edevletNumbers.Concat(noticeNumbers))
+        foreach (var extra in edevletNumbers)
         {
-            if (!citizenNumberMap.ContainsKey(extra.JobId))
+            var jobId = extra.JobId.HasValue && jobIds.Contains(extra.JobId.Value)
+                ? extra.JobId
+                : rows.FirstOrDefault(row => row.Job.SourceRefId == extra.BasvuruId)?.Job.JobId;
+            if (jobId.HasValue && !citizenNumberMap.ContainsKey(jobId.Value))
             {
-                citizenNumberMap[extra.JobId] = (extra.CitizenRequestNumber, extra.CitizenRequestNumberYear);
+                citizenNumberMap[jobId.Value] = (extra.CitizenRequestNumber, extra.CitizenRequestNumberYear);
+            }
+        }
+        foreach (var extra in noticeNumbers)
+        {
+            var jobId = extra.JobId.HasValue && jobIds.Contains(extra.JobId.Value)
+                ? extra.JobId
+                : rows.FirstOrDefault(row => row.Job.SourceRefId == extra.BilgilendirmeIstegiId)?.Job.JobId;
+            if (jobId.HasValue && !citizenNumberMap.ContainsKey(jobId.Value))
+            {
+                citizenNumberMap[jobId.Value] = (extra.CitizenRequestNumber, extra.CitizenRequestNumberYear);
             }
         }
 
@@ -430,7 +462,8 @@ public sealed class GetJobsQueryHandler : IQueryHandler<GetJobsQuery, IReadOnlyL
             PlannedAtUtc: r.Job.PlannedAtUtc,
             Neighborhood: r.Job.Neighborhood,
             Street: r.Job.Street,
-            StreetNo: r.Job.StreetNo)).ToArray();
+            StreetNo: r.Job.StreetNo,
+            CreatedByDepartmentName: r.CreatedByDepartmentName)).ToArray();
     }
 }
 

@@ -1073,8 +1073,10 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
         || task.currentStatus === 'InProgress'
         || task.currentStatus === 'PendingCloseApproval') ?? false)
     )
+  const isEdevletSourceDetail = detail?.sourceType === 'EDevlet'
   const canCancelSocialDetail = detailContext === 'social'
     && detail != null
+    && !isEdevletSourceDetail
     && isCitizenProcessingReceivedState(detail)
   const canCancelDetail = isIncomingRequestDetail
     ? canCancelIncomingDetail
@@ -2974,16 +2976,22 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                 requestLabel: citizenSourceMessage?.category,
                 sourceChannel: citizenSourceMessage?.channel,
               })}
-              onCancel={returnedTargetApproved
+              onCancel={isEdevletSourceDetail && (detailContext === 'social' || detailContext === 'returned')
+                ? undefined
+                : (returnedTargetApproved
                 ? undefined
                 : (detailContext === 'social'
                   ? (canCancelSocialDetail
                     ? (socialActions?.cancel ?? (() => handleCancel(detail.jobId)))
                     : undefined)
-                  : (socialActions?.cancel ?? (canCancelDetail ? () => handleCancel(detail.jobId) : undefined)))}
+                  : (socialActions?.cancel ?? (canCancelDetail ? () => handleCancel(detail.jobId) : undefined))))}
               onForwardReturned={canForwardReturnedDetail ? openReturnedForwardModal : undefined}
-              onEdit={hideMyRequestDetailEdit || socialActions?.editDisabledTitle ? undefined : (socialActions?.edit ?? ((isReturnedRequestDetail ? canEditReturnedDetailJob : canEditMyRequestDetailJob) && !myRequestEditing ? startMyRequestEdit : undefined))}
-              onGoToConversation={socialActions?.goToConversation ?? (isCitizenRequestDetail && canShowCitizenWhatsAppConversation(detail, citizenSourceMessage, user) ? openCitizenConversationModal : undefined)}
+              onEdit={(isEdevletSourceDetail && (detailContext === 'social' || isReturnedRequestDetail)) || hideMyRequestDetailEdit || socialActions?.editDisabledTitle
+                ? undefined
+                : (socialActions?.edit ?? ((isReturnedRequestDetail ? canEditReturnedDetailJob : canEditMyRequestDetailJob) && !myRequestEditing ? startMyRequestEdit : undefined))}
+              onGoToConversation={isEdevletSourceDetail
+                ? undefined
+                : (socialActions?.goToConversation ?? (isCitizenRequestDetail && canShowCitizenWhatsAppConversation(detail, citizenSourceMessage, user) ? openCitizenConversationModal : undefined))}
               showManagerNoteColumn={showManagerNoteColumn}
               canEditManagerNote={canEditManagerNote}
               canManageCoordination={canManageCoordination}

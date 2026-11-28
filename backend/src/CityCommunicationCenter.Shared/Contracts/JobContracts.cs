@@ -124,7 +124,9 @@ public sealed record JobSummaryResponse(
     DateTimeOffset? PlannedAtUtc = null,
     string? Neighborhood = null,
     string? Street = null,
-    string? StreetNo = null);
+    string? StreetNo = null,
+    /// <summary>e-Devlet talebini işe alan vatandaş talep operatörünün birimi.</summary>
+    string? CreatedByDepartmentName = null);
 
 public sealed record JobManagerNoteResponse(
     Guid NoteId,

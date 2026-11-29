@@ -174,7 +174,10 @@ function isInScope(scope: BasvuruScope, row: EDevletBasvuruSummary) {
     : row.status === 'ConvertedToJob'
 }
 
-export function EDevletBasvurularPage() {
+export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
+  popupBasvuruId?: string | null
+  onPopupClose?: () => void
+} = {}) {
   const { t, i18n } = useTranslation()
   const { user } = useAuth()
   const locale = getLocale(i18n.language)
@@ -357,6 +360,30 @@ export function EDevletBasvurularPage() {
     }, { replace: true })
   }, [openBasvuruId, loading, rows, departments, user?.departmentId, setSearchParams])
 
+  useEffect(() => {
+    if (!popupBasvuruId || loading) return
+    const row = rows.find(item => item.basvuruId === popupBasvuruId)
+    if (!row) return
+    if (row.jobId) {
+      if (detailJobId !== row.jobId) setDetailJobId(row.jobId)
+      return
+    }
+    if (selected?.basvuruId === row.basvuruId) return
+    setSelected(row)
+    setForm({
+      title: DEFAULT_TITLE,
+      description: row.description,
+      ownerDepartmentId: user?.departmentId || departments[0]?.departmentId || '',
+      targetDepartmentId: '',
+      priority: 'Normal',
+    })
+  }, [popupBasvuruId, loading, rows, selected?.basvuruId, detailJobId, departments, user?.departmentId])
+
+  function closeSelected() {
+    setSelected(null)
+    if (popupBasvuruId) onPopupClose?.()
+  }
+
   function openDetails(row: EDevletBasvuruSummary) {
     if (row.jobId) {
       setDetailJobId(row.jobId)
@@ -404,6 +431,7 @@ export function EDevletBasvurularPage() {
         : item))
       if (selected?.basvuruId === row.basvuruId) setSelected(null)
       setAssignRow(null)
+      if (popupBasvuruId) onPopupClose?.()
       invalidateJobs(queryClient)
       void queryClient.invalidateQueries({ queryKey: queryKeys.edevlet.pendingCount() })
     } catch (err) {
@@ -414,7 +442,8 @@ export function EDevletBasvurularPage() {
   }
 
   return (
-    <div className="page-stack desktop-page-shell">
+    <div className={popupBasvuruId ? 'contents' : 'page-stack desktop-page-shell'}>
+      {popupBasvuruId ? null : <>
       <header className="sticky-page-header">
         <div className="page-header-row">
           <div className="space-y-1">
@@ -551,9 +580,10 @@ export function EDevletBasvurularPage() {
           />
         </section>
       )}
+      </>}
 
       {selected ? createPortal(
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" role="presentation" onClick={() => setSelected(null)}>
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" role="presentation" onClick={closeSelected}>
           <section
             className="detail-modal-shell detail-modal-shell--my-request flex max-h-[min(90dvh,56rem)] w-full max-w-6xl flex-col overflow-hidden rounded-[var(--radius-2xl)] bg-white shadow-2xl"
             onClick={event => event.stopPropagation()}
@@ -583,7 +613,7 @@ export function EDevletBasvurularPage() {
                   <Printer className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                   {t('common.print', 'Yazdır')}
                 </Button>
-                <button type="button" onClick={() => setSelected(null)} className="detail-modal-header-close flex size-9 items-center justify-center rounded-full bg-red-500 text-white shadow transition-colors hover:bg-red-600" aria-label={t('common.close', 'Kapat')}>
+                <button type="button" onClick={closeSelected} className="detail-modal-header-close flex size-9 items-center justify-center rounded-full bg-red-500 text-white shadow transition-colors hover:bg-red-600" aria-label={t('common.close', 'Kapat')}>
                   <X className="size-5" />
                 </button>
               </div>
@@ -762,7 +792,10 @@ export function EDevletBasvurularPage() {
           detailOnly
           notificationJobId={detailJobId}
           detailContextOverride="edevlet"
-          onNotificationDetailClose={() => setDetailJobId(null)}
+          onNotificationDetailClose={() => {
+            setDetailJobId(null)
+            if (popupBasvuruId) onPopupClose?.()
+          }}
         />
       ) : null}
     </div>

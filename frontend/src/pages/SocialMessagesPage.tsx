@@ -26,6 +26,7 @@ import { getLocale, getSocialChannelLabel, getPriorityColorClass, getPriorityLab
 import { TablePagination } from '../components/ui/table-pagination'
 import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { JobsPage } from './JobsPage'
+import { EDevletBasvurularPage } from './EDevletBasvurularPage'
 import { formatCitizenPhoneDisplay, formatCitizenRequestNumber, getCitizenGridStatusDateFooterClass, getCitizenGridStatusDateUtc, getCitizenRequestStatusLabel, getCitizenRequestStatusTone, isCitizenInProgressState, isCitizenProcessingReceivedOverdue, isCitizenProcessingReceivedState } from '../utils/citizenRequests'
 import { isOpenPlannedJob } from '../utils/plannedJob'
 import { looksLikePhone } from '../utils/phoneDisplay'
@@ -351,6 +352,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
   const [error, setError] = useState('')
   const [cancelModal, setCancelModal] = useState<{ jobId: string; reason: string; saving: boolean; displayNumber?: string } | null>(null)
   const [detailJobId, setDetailJobId] = useState<string | null>(null)
+  const [pendingBasvuruId, setPendingBasvuruId] = useState<string | null>(null)
   const [detailRefreshKey, setDetailRefreshKey] = useState(0)
   const [filterFrom, setFilterFrom] = useState('')
   const [filterTo, setFilterTo] = useState('')
@@ -982,8 +984,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
                           onClick={() => {
                             if (message.jobId) setDetailJobId(message.jobId)
                             else if (message.socialMessageId.startsWith('edevlet-basvuru-')) {
-                              const basvuruId = message.socialMessageId.slice('edevlet-basvuru-'.length)
-                              navigate(`/edevlet/basvurular?open=${encodeURIComponent(basvuruId)}`)
+                              setPendingBasvuruId(message.socialMessageId.slice('edevlet-basvuru-'.length))
                             }
                             else navigate(`/requests/new?kind=citizen&socialMessageId=${encodeURIComponent(message.socialMessageId)}`)
                           }}
@@ -1018,6 +1019,16 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
         </div>
         </div>
       </section>
+
+      {pendingBasvuruId ? (
+        <EDevletBasvurularPage
+          popupBasvuruId={pendingBasvuruId}
+          onPopupClose={() => {
+            setPendingBasvuruId(null)
+            void reload({ quiet: true })
+          }}
+        />
+      ) : null}
 
       {detailJobId && (
         <JobsPage

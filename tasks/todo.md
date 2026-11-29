@@ -1,3 +1,7 @@
+## Round 1520 — onay bekleyen e-Devlet detayı
+
+- [x] Vatandaş Talepleri'nde onay bekleyen e-Devlet Detaylar, sayfadan ayrılmadan popup açar.
+
 ## Round 1519 — e-Devlet çerçeve, popup ve adres
 
 - [x] Birime gelen e-Devlet Talep Yeri, operatör birimi kendi birim değilse yeşil çerçevelidir.

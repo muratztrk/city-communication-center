@@ -156,6 +156,16 @@ public sealed partial class BelediyeSoapOperations
             };
             _dbContext.BilgilendirmeIstekleri.Add(kayit);
         }
+        else if (!kayit.IsActive)
+        {
+            // Iptal edilmis kayit yeniden yapildiginda operator listesinde yeni talep gibi gorunmeli:
+            // olusturma tarihi yenilenir, talep numarasi listeleme sirasinda yeniden atanir, eski is baglantisi kopar.
+            kayit.CreatedAtUtc = utcNow;
+            kayit.UpdatedAtUtc = utcNow;
+            kayit.CitizenRequestNumber = null;
+            kayit.CitizenRequestNumberYear = null;
+            kayit.JobId = null;
+        }
         else
         {
             kayit.UpdatedAtUtc = utcNow;

@@ -72,6 +72,50 @@ public sealed class BelediyeSoapBilgilendirmeTests
         Assert.Equal(1, await db.BilgilendirmeIstekleri.IgnoreQueryFilters().CountAsync());
     }
 
+    [Fact]
+    public async Task Yap_IptalSonrasiYenidenYap_KaydiYeniTalepGibiGosterir()
+    {
+        var (operations, db) = await CreateAsync();
+        Assert.True((await operations.BilgilendirmeIstegiYapAsync(TenantId, Tc, NewRequest(), default)).IsSuccess);
+        var kayit = await db.BilgilendirmeIstekleri.IgnoreQueryFilters().SingleAsync();
+        var eskiOlusturma = DateTimeOffset.UtcNow.AddDays(-3);
+        kayit.CreatedAtUtc = eskiOlusturma;
+        kayit.CitizenRequestNumber = 1366;
+        kayit.CitizenRequestNumberYear = eskiOlusturma.Year;
+        kayit.JobId = Guid.NewGuid();
+        await db.SaveChangesAsync();
+
+        Assert.True((await operations.BilgilendirmeIstegiIptalAsync(TenantId, Tc, default)).IsSuccess);
+        Assert.True((await operations.BilgilendirmeIstegiYapAsync(TenantId, Tc, NewRequest(), default)).IsSuccess);
+
+        db.ChangeTracker.Clear();
+        var yeni = await db.BilgilendirmeIstekleri.IgnoreQueryFilters().SingleAsync();
+        Assert.True(yeni.IsActive);
+        Assert.True(yeni.CreatedAtUtc > eskiOlusturma.AddDays(2));
+        Assert.Null(yeni.CitizenRequestNumber);
+        Assert.Null(yeni.CitizenRequestNumberYear);
+        Assert.Null(yeni.JobId);
+    }
+
+    [Fact]
+    public async Task Yap_AktifKayitGuncellenirken_OlusturmaTarihiVeNumaraKorunur()
+    {
+        var (operations, db) = await CreateAsync();
+        Assert.True((await operations.BilgilendirmeIstegiYapAsync(TenantId, Tc, NewRequest(), default)).IsSuccess);
+        var kayit = await db.BilgilendirmeIstekleri.IgnoreQueryFilters().SingleAsync();
+        var olusturma = DateTimeOffset.UtcNow.AddDays(-3);
+        kayit.CreatedAtUtc = olusturma;
+        kayit.CitizenRequestNumber = 1366;
+        await db.SaveChangesAsync();
+
+        Assert.True((await operations.BilgilendirmeIstegiYapAsync(TenantId, Tc, NewRequest(eposta: "yeni@example.com"), default)).IsSuccess);
+
+        db.ChangeTracker.Clear();
+        var guncel = await db.BilgilendirmeIstekleri.IgnoreQueryFilters().SingleAsync();
+        Assert.Equal(olusturma, guncel.CreatedAtUtc);
+        Assert.Equal(1366, guncel.CitizenRequestNumber);
+    }
+
     [Theory]
     [InlineData("tcKisa")]
     [InlineData("eposta")]

@@ -55,6 +55,8 @@ type BasvuruRowView = EDevletBasvuruSummary & {
 
 const DEFAULT_TITLE = 'e-Devlet Vatandaş Talebi'
 const INFORMATION_TITLE = 'e-Devlet Vatandaş Bilgilendirilme İsteği'
+const CANCELLATION_TITLE = 'e-Devlet Vatandaş Bilgilendirilme İsteği İptali'
+const CANCELLATION_DESCRIPTION = 'Bilgilendirilme isteği İptali'
 
 const EMPTY_FORM: ConvertForm = {
   title: '',
@@ -98,7 +100,7 @@ function printPendingBasvuru(row: EDevletBasvuruSummary) {
     ['Vatandaş', `${row.citizenFirstName} ${row.citizenLastName}`.trim() || '—'],
     ['Telefon', row.citizenPhone?.trim() || '—'],
     ['E-posta', row.email?.trim() || '—'],
-    ['Açıklama', row.description?.trim() || '—'],
+    ['Açıklama', requestDescriptionOf(row).trim() || '—'],
   ]
   const body = lines
     .map(([label, value]) => `<tr><th>${escapePrint(label)}</th><td>${escapePrint(value)}</td></tr>`)
@@ -115,8 +117,18 @@ function isRecommendedDepartment(name: string) {
   return folded.includes('halk') || folded.includes('basın')
 }
 
+function isCancellationRequest(row: EDevletBasvuruSummary) {
+  return Boolean(row.isCancellation)
+}
+
 function requestTitleOf(row: EDevletBasvuruSummary) {
+  if (isCancellationRequest(row)) return CANCELLATION_TITLE
   return isInformationRequest(row) ? INFORMATION_TITLE : DEFAULT_TITLE
+}
+
+function requestDescriptionOf(row: EDevletBasvuruSummary) {
+  if (isCancellationRequest(row)) return CANCELLATION_DESCRIPTION
+  return row.description
 }
 
 function pendingProcessSteps(
@@ -639,7 +651,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                         </span>
                       </span>
                     </MyRequestSectionHeading>
-                    <p className="mt-1.5 whitespace-pre-wrap text-sm leading-5 text-slate-900">{selected.description?.trim() || t('common.none', '—')}</p>
+                    <p className="mt-1.5 whitespace-pre-wrap text-sm leading-5 text-slate-900">{requestDescriptionOf(selected).trim() || t('common.none', '—')}</p>
                   </div>
                   <div className="min-w-0 border-b border-slate-200 p-4 lg:border-b-0 lg:border-r">
                     <MyRequestSectionHeading icon={Info} className="job-detail-card-title--spread">
@@ -674,10 +686,22 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                         </div>
                       ) : null}
                       {isInformationRequest(selected) ? (
-                        <div className="job-detail-field-row job-detail-field-row--request-info">
-                          <div className="job-detail-field-row__label">{t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon')}</div>
-                          <div className="job-detail-field-row__value font-semibold text-emerald-600">{t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}</div>
-                        </div>
+                        <>
+                          {isCancellationRequest(selected) ? null : (
+                            <div className="job-detail-field-row job-detail-field-row--request-info">
+                              <div className="job-detail-field-row__label">{t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler')}</div>
+                              <div className="job-detail-field-row__value font-semibold text-orange-600">{selected.informationNeighborhoods?.trim() || t('common.none', '—')}</div>
+                            </div>
+                          )}
+                          <div className="job-detail-field-row job-detail-field-row--request-info">
+                            <div className="job-detail-field-row__label">{t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon')}</div>
+                            <div className={`job-detail-field-row__value font-semibold ${isCancellationRequest(selected) ? 'text-red-600' : 'text-emerald-600'}`}>
+                              {isCancellationRequest(selected)
+                                ? t('edevletBasvurular.removePhoneFromSms', 'SMS sisteminden vatandaşımızın telefon numarası çıkarılmalıdır.')
+                                : t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}
+                            </div>
+                          </div>
+                        </>
                       ) : (
                         <>
                           <div className="job-detail-field-row job-detail-field-row--request-info">

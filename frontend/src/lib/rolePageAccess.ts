@@ -16,6 +16,7 @@ export const PAGE_ACCESS_ITEMS = [
   { key: 'outgoingRequests', path: '/outgoing-requests', labelKey: 'nav.outgoingRequests' },
   { key: 'citizenMessageApproval', path: '/citizen-message-approval', labelKey: 'nav.citizenMessageApproval' },
   { key: 'smsDeliveryApproval', path: '/sms-delivery-approval', labelKey: 'nav.smsDeliveryApproval' },
+  { key: 'edevletReplyApproval', path: '/edevlet-reply-approval', labelKey: 'nav.edevletReplyApproval' },
   { key: 'social', path: '/social', labelKey: 'nav.social' },
   { key: 'returnedCitizenRequests', path: '/returned-citizen-requests', labelKey: 'nav.returnedCitizenRequests' },
   { key: 'whatsappMessageApprovalLogs', path: '/whatsapp-message-approval-logs', labelKey: 'nav.whatsappMessageApprovalLogs' },
@@ -58,6 +59,7 @@ export const PAGE_ROLE_RESTRICTIONS: Partial<Record<PageAccessKey, readonly Role
   departments: ['SystemAdmin'],
   returnedCitizenRequests: ['SystemAdmin', 'Operator'],
   smsDeliveryApproval: ['SystemAdmin', 'Operator'],
+  edevletReplyApproval: ['SystemAdmin', 'Operator'],
   citizenMessageApproval: ['SystemAdmin', 'Manager', 'CitizenRequestManager'],
   social: ['SystemAdmin', 'Operator', 'Reporter'],
   whatsappMessageApprovalLogs: ['SystemAdmin', 'Operator', 'Reporter'],
@@ -89,6 +91,7 @@ export const PAGE_LICENSE_MODULE: Partial<Record<PageAccessKey, PageLicenseRequi
   citizenDirectory: 'citizen',
   citizenMessageApproval: 'citizen',
   smsDeliveryApproval: 'citizen',
+  edevletReplyApproval: 'citizen',
   returnedCitizenRequests: 'citizen',
   whatsappMessageApprovalLogs: 'citizen',
   // Vatandaş İş Takip Sistemi'nde olmamalı (#MHrIEwuE): birim-içi iş takibine özgü sayfalar.
@@ -136,6 +139,7 @@ const DEFAULT_ALLOWED_PAGES_BY_ROLE: Record<RoleCode, readonly PageAccessKey[]> 
       && pageKey !== 'edevletActivityPlan'
       && pageKey !== 'edevletActivityPlansList'
       && pageKey !== 'smsDeliveryApproval'
+      && pageKey !== 'edevletReplyApproval'
       && pageKey !== 'returnedCitizenRequests'
       && pageKey !== 'whatsappMessageApprovalLogs',
     ),
@@ -256,6 +260,7 @@ export function normalizeRolePageAccessMatrix(input: unknown): RolePageAccessMat
     if (role === 'Manager') {
       // Kayıtlı matriste açık olsa bile Manager Sms Onayı'na girmez (#6a6b6c8e).
       matrix[role].smsDeliveryApproval = false
+      matrix[role].edevletReplyApproval = false
       // İade edilen talepler yalnız Operatör sayfasıdır (#3680).
       matrix[role].returnedCitizenRequests = false
     }

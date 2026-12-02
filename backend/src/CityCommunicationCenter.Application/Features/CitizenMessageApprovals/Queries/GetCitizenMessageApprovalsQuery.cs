@@ -35,19 +35,29 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
 
         var channelFilter = (request.Channel ?? string.Empty).Trim().ToLowerInvariant();
         var smsMode = channelFilter is "phone" or "sms";
+        var edevletMode = channelFilter is "edevlet" or "e-devlet";
         var whatsappOnly = channelFilter is "whatsapp" or "wa";
 
         var actor = userId.HasValue
             ? await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserId == userId.Value, cancellationToken)
             : null;
-        if (actor is null || !CitizenMessageApprovalAccess.CanAccessPage(actor, smsMode))
+        if (actor is null || !CitizenMessageApprovalAccess.CanAccessPage(actor, smsMode || edevletMode))
         {
             return [];
         }
 
         // Yönetici "Vatandaşa Gönderilecek Mesaj Onayı" (whatsapp mode): WA + Çağrı.
         // Operatör "Sms Onayı" (phone mode): yalnız Phone; yönetici release sonrası (#6a6ee0ee).
-        IQueryable<Job> q = _dbContext.Jobs
+        // e-Devlet Cevap Onayı: terminal e-Devlet işleri, SMS gönderimi yok.
+        IQueryable<Job> q = edevletMode
+            ? _dbContext.Jobs
+                .AsNoTracking()
+                .Where(j => j.TenantId == tenantId
+                    && j.SourceType == JobSourceType.EDevlet
+                    && (j.Status == JobStatus.Completed
+                        || j.Status == JobStatus.Cancelled
+                        || (j.Status == JobStatus.Rejected && j.CancelReason != null)))
+            : _dbContext.Jobs
             .AsNoTracking()
             .Where(j => j.TenantId == tenantId
                 && (j.Status == JobStatus.Completed
@@ -64,7 +74,16 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
                         || (j.SourceRefId.HasValue && m.SocialMessageId == j.SourceRefId.Value))));
 
         var scope = (request.Scope ?? "to-send").Trim().ToLowerInvariant();
-        if (smsMode)
+        if (edevletMode)
+        {
+            q = scope switch
+            {
+                "sent" => q.Where(j => j.CitizenTerminalMessageReleasedAtUtc != null),
+                "all" => q,
+                _ => q.Where(j => j.CitizenTerminalMessageReleasedAtUtc == null),
+            };
+        }
+        else if (smsMode)
         {
             // Sms Onayı: yönetici release sonrası.
             // İşleme Alındı/Yapılmakta SMS'i RespondedAtUtc'yi erken set eder (#6a5e1e23) —
@@ -172,10 +191,15 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
             .Select(d => new { d.DepartmentId, d.Name })
             .ToDictionaryAsync(d => d.DepartmentId, d => d.Name, cancellationToken);
 
+        var edevletNumbers = edevletMode
+            ? await LoadEdevletRequestNumbersAsync(tenantId, jobIds, sourceRefIds, cancellationToken)
+            : new Dictionary<Guid, (int? Number, int? Year)>();
+
         var results = new List<CitizenMessageApprovalResponse>(jobs.Count);
         foreach (var job in jobs)
         {
-            if (!messageByJobId.TryGetValue(job.JobId, out var message))
+            messageByJobId.TryGetValue(job.JobId, out var message);
+            if (message is null && !edevletMode)
             {
                 continue;
             }
@@ -191,13 +215,19 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
                     ?? messageApproverDisplayName;
             }
 
+            var edevletNumber = edevletNumbers.GetValueOrDefault(job.JobId);
+            if (edevletNumber.Number is null && job.SourceRefId.HasValue)
+            {
+                edevletNumber = edevletNumbers.GetValueOrDefault(job.SourceRefId.Value);
+            }
+
             results.Add(new CitizenMessageApprovalResponse(
                 job.JobId,
-                message.SocialMessageId,
-                message.Channel.ToString(),
-                message.CitizenRequestNumber,
-                message.CitizenRequestNumberYear,
-                message.ReceivedAtUtc,
+                message?.SocialMessageId ?? job.JobId,
+                message?.Channel.ToString() ?? nameof(SocialChannel.EDevlet),
+                message?.CitizenRequestNumber ?? edevletNumber.Number,
+                message?.CitizenRequestNumberYear ?? edevletNumber.Year,
+                message?.ReceivedAtUtc ?? job.CreatedAtUtc,
                 job.CitizenName,
                 job.CitizenPhone,
                 job.Title,
@@ -227,12 +257,12 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
         return results;
     }
 
-    private static DateTimeOffset? ResolveMessageApprovedAtUtc(Job job, SocialMessage message, bool smsMode)
+    private static DateTimeOffset? ResolveMessageApprovedAtUtc(Job job, SocialMessage? message, bool smsMode)
     {
         if (smsMode)
         {
             if (job.CitizenTerminalMessageReleasedAtUtc is null
-                || message.RespondedAtUtc is null
+                || message?.RespondedAtUtc is null
                 || message.RespondedAtUtc < job.CitizenTerminalMessageReleasedAtUtc)
             {
                 return null;
@@ -242,5 +272,49 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
         }
 
         return job.CitizenTerminalMessageReleasedAtUtc;
+    }
+
+    private async Task<Dictionary<Guid, (int? Number, int? Year)>> LoadEdevletRequestNumbersAsync(
+        Guid tenantId,
+        Guid[] jobIds,
+        Guid[] sourceRefIds,
+        CancellationToken cancellationToken)
+    {
+        var numbers = new Dictionary<Guid, (int? Number, int? Year)>();
+        var basvurular = await _dbContext.EDevletBasvurular
+            .AsNoTracking()
+            .Where(entity => entity.TenantId == tenantId
+                && ((entity.JobId.HasValue && jobIds.Contains(entity.JobId.Value))
+                    || sourceRefIds.Contains(entity.BasvuruId)))
+            .Select(entity => new { entity.BasvuruId, entity.JobId, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .ToListAsync(cancellationToken);
+        foreach (var entity in basvurular)
+        {
+            var value = (entity.CitizenRequestNumber, entity.CitizenRequestNumberYear);
+            numbers[entity.BasvuruId] = value;
+            if (entity.JobId.HasValue)
+            {
+                numbers[entity.JobId.Value] = value;
+            }
+        }
+
+        var notices = await _dbContext.BilgilendirmeIstekleri
+            .AsNoTracking()
+            .Where(entity => entity.TenantId == tenantId
+                && ((entity.JobId.HasValue && jobIds.Contains(entity.JobId.Value))
+                    || sourceRefIds.Contains(entity.BilgilendirmeIstegiId)))
+            .Select(entity => new { entity.BilgilendirmeIstegiId, entity.JobId, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .ToListAsync(cancellationToken);
+        foreach (var entity in notices)
+        {
+            var value = (entity.CitizenRequestNumber, entity.CitizenRequestNumberYear);
+            numbers[entity.BilgilendirmeIstegiId] = value;
+            if (entity.JobId.HasValue)
+            {
+                numbers[entity.JobId.Value] = value;
+            }
+        }
+
+        return numbers;
     }
 }

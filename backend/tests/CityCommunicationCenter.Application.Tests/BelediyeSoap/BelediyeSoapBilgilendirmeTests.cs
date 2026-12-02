@@ -98,6 +98,27 @@ public sealed class BelediyeSoapBilgilendirmeTests
     }
 
     [Fact]
+    public async Task Iptal_KaydiYeniBekleyenTalepYapar()
+    {
+        var (operations, db) = await CreateAsync();
+        Assert.True((await operations.BilgilendirmeIstegiYapAsync(TenantId, Tc, NewRequest(), default)).IsSuccess);
+        var kayit = await db.BilgilendirmeIstekleri.IgnoreQueryFilters().SingleAsync();
+        kayit.CitizenRequestNumber = 200;
+        kayit.CitizenRequestNumberYear = 2026;
+        kayit.JobId = Guid.NewGuid();
+        await db.SaveChangesAsync();
+
+        Assert.True((await operations.BilgilendirmeIstegiIptalAsync(TenantId, Tc, default)).IsSuccess);
+        db.ChangeTracker.Clear();
+        var iptal = await db.BilgilendirmeIstekleri.IgnoreQueryFilters().SingleAsync();
+        Assert.False(iptal.IsActive);
+        Assert.NotNull(iptal.CancelledAtUtc);
+        Assert.Null(iptal.JobId);
+        Assert.Null(iptal.CitizenRequestNumber);
+        Assert.Null((await operations.BilgilendirmeIstegiSorgulaAsync(TenantId, Tc, default)).Data);
+    }
+
+    [Fact]
     public async Task Yap_AktifKayitGuncellenirken_OlusturmaTarihiVeNumaraKorunur()
     {
         var (operations, db) = await CreateAsync();

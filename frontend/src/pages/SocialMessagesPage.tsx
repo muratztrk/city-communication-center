@@ -658,7 +658,6 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     {
       value: 'EDevlet',
       label: t('settings.citizen.channels.EDevlet', 'e-Devlet'),
-      badge: channelBadgeCounts.EDevlet || undefined,
     },
     {
       value: 'MobileApp',

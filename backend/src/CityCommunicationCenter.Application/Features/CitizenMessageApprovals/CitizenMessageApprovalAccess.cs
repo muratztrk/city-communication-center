@@ -69,6 +69,11 @@ internal static class CitizenMessageApprovalAccess
         // Sms Gönderim Onayı: Operator yalnız çağrı (Phone) VT'lerine erişir (#2112).
         if (actor.RoleCode == RoleCode.Operator)
         {
+            if (job.SourceType == JobSourceType.EDevlet)
+            {
+                return true;
+            }
+
             return await dbContext.SocialMessages.AsNoTracking().AnyAsync(
                 m => m.TenantId == tenantId
                     && m.CitizenRequestNumber != null
@@ -103,6 +108,11 @@ internal static class CitizenMessageApprovalAccess
         if (job is null)
         {
             return null;
+        }
+
+        if (job.SourceType == JobSourceType.EDevlet)
+        {
+            return job;
         }
 
         var hasCitizenRequestLink = await dbContext.SocialMessages.AsNoTracking().AnyAsync(

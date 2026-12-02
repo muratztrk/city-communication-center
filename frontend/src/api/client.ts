@@ -2545,7 +2545,7 @@ export const api = {
 
   async getCitizenMessageApprovals(
     scope?: 'to-send' | 'sent' | 'all',
-    channel?: 'whatsapp' | 'phone',
+    channel?: 'whatsapp' | 'phone' | 'edevlet',
   ): Promise<CitizenMessageApprovalRow[]> {
     const params = new URLSearchParams()
     if (scope) params.set('scope', scope)

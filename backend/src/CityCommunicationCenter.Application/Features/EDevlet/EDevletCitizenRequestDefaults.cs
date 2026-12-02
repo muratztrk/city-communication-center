@@ -8,6 +8,10 @@ public static class EDevletCitizenRequestDefaults
 
     public const string InformationDescription = "Bilgilendirilme isteği";
 
+    public const string InformationCancellationTitle = "e-Devlet Vatandaş Bilgilendirilme İsteği İptali";
+
+    public const string InformationCancellationDescription = "Bilgilendirilme isteği İptali";
+
     public const string InformationRequestType = "Bilgilendirilme İsteği";
 
     public const string SourceRequest = "TalepOneri";

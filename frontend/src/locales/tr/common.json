@@ -265,6 +265,7 @@
     "citizenMessageApprovalLine2": "Mesaj Onayı",
     "citizenMessageApprovalBreadcrumb": "Vatandaş Mesaj Onayı",
     "smsDeliveryApproval": "Sms Onayı",
+    "edevletReplyApproval": "e-Devlet Cevap Onayı",
     "smsDeliveryApprovalBreadcrumb": "Sms Onayı",
     "departmentTasks": "Birimdeki Görevler",
     "departmentTasksInternal": "Birim İçi",
@@ -1125,6 +1126,16 @@
     "changeStatusInProgress": "İşleme Alındı",
     "changeStatusConfirmTrail": "olarak değiştirmeyi onaylıyor musunuz?",
     "statusChanged": "Talep durumu İşleme Alındı olarak güncellendi."
+  },
+  "edevletReplyApproval": {
+    "title": "e-Devlet Cevap Onayı",
+    "subtitle": "e-Devlet taleplerinin vatandaşa gidecek cevabını onaylayın.",
+    "emptyToSend": "Cevabı onaylanacak e-Devlet talebi bulunmamaktadır.",
+    "emptySent": "Cevabı gönderilmiş e-Devlet talebi bulunmamaktadır.",
+    "emptyAll": "e-Devlet cevap kaydı bulunmamaktadır.",
+    "actions": {
+      "release": "Cevabı Gönder"
+    }
   },
   "smsDeliveryApproval": {
     "kicker": "Vatandaş Talepleri",

@@ -31,7 +31,7 @@ import { getJobStatusTone, getStatusPillClass, getLocale } from '../utils/locali
 import { JobsPage } from './JobsPage'
 
 type ApprovalScope = 'toSend' | 'sent' | 'all'
-type ApprovalChannelMode = 'whatsapp' | 'phone'
+type ApprovalChannelMode = 'whatsapp' | 'phone' | 'edevlet'
 
 const SCOPE_FILTERS: Array<{ value: ApprovalScope; labelKey: string; fallback: string; chipClass: string; apiScope: 'to-send' | 'sent' | 'all' }> = [
   { value: 'toSend', labelKey: 'citizenMessageApproval.scope.toSend', fallback: 'Mesaj Onayı Bekleyen', chipClass: 'scope-chip--pending', apiScope: 'to-send' },
@@ -71,6 +71,10 @@ export function SmsDeliveryApprovalPage() {
   return <TerminalCitizenMessageApprovalPage mode="phone" />
 }
 
+export function EDevletReplyApprovalPage() {
+  return <TerminalCitizenMessageApprovalPage mode="edevlet" />
+}
+
 function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMode }) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
@@ -79,7 +83,8 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
   const scopeParam = searchParams.get('view')
   const scope: ApprovalScope = scopeParam === 'sent' ? 'sent' : scopeParam === 'all' ? 'all' : 'toSend'
   const isSms = mode === 'phone'
-  const i18nRoot = isSms ? 'smsDeliveryApproval' : 'citizenMessageApproval'
+  const isEdevlet = mode === 'edevlet'
+  const i18nRoot = isEdevlet ? 'edevletReplyApproval' : isSms ? 'smsDeliveryApproval' : 'citizenMessageApproval'
 
   const [rows, setRows] = useState<CitizenMessageApprovalRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -234,7 +239,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
   }
 
   const emptyMessage = scope === 'toSend'
-    ? t(`${i18nRoot}.emptyToSend`, isSms ? 'Sms ile bilgilendirilecek çağrı talebi bulunmamaktadır.' : 'Vatandaşa mesaj gönderilecek talep bulunmamaktadır.')
+    ? t(`${i18nRoot}.emptyToSend`, isEdevlet ? 'Cevabı onaylanacak e-Devlet talebi bulunmamaktadır.' : isSms ? 'Sms ile bilgilendirilecek çağrı talebi bulunmamaktadır.' : 'Vatandaşa mesaj gönderilecek talep bulunmamaktadır.')
     : scope === 'sent'
       ? t(`${i18nRoot}.emptySent`, isSms ? 'Sms ile bilgilendirilecek çağrı talebi bulunmamaktadır.' : 'Vatandaşa mesaj gönderilecek talep bulunmamaktadır.')
       : t(`${i18nRoot}.emptyAll`, isSms ? 'Sms ile bilgilendirilecek çağrı talebi bulunmamaktadır.' : 'Vatandaşa mesaj gönderilecek talep bulunmamaktadır.')
@@ -307,13 +312,15 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
         <div className="page-header-row">
           <div className="space-y-1">
             <div className="page-kicker">{t(activeScopeFilter.labelKey, activeScopeFilter.fallback)}</div>
-            <h1 className="page-title">{t(`${i18nRoot}.title`, isSms ? 'Sms Gönderim Onayı' : 'Vatandaşa Gönderilecek Mesaj Onayı')}</h1>
+            <h1 className="page-title">{t(`${i18nRoot}.title`, isEdevlet ? 'e-Devlet Cevap Onayı' : isSms ? 'Sms Gönderim Onayı' : 'Vatandaşa Gönderilecek Mesaj Onayı')}</h1>
             <p className="page-subtitle">
               {t(
                 `${i18nRoot}.subtitle`,
-                isSms
-                  ? 'Çağrı talebi ile gelen talepleri Sms aracılığıyla vatandaşları bilgilendirin.'
-                  : 'Mesaj gönderimi onayladığında, kurumunuz operatörüne vatandaşımıza iletilmek üzere talebin durumu ve notu gönderilecektir.',
+                isEdevlet
+                  ? 'e-Devlet taleplerinin vatandaşa gidecek cevabını onaylayın.'
+                  : isSms
+                    ? 'Çağrı talebi ile gelen talepleri Sms aracılığıyla vatandaşları bilgilendirin.'
+                    : 'Mesaj gönderimi onayladığında, kurumunuz operatörüne vatandaşımıza iletilmek üzere talebin durumu ve notu gönderilecektir.',
               )}
             </p>
           </div>
@@ -501,12 +508,14 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
                               {t('citizenMessageApproval.actions.editNote', 'Notu Düzenle')}
                             </Button>
                             {/* WA/Yönetici: release yokken onayla. Sms Onayı: yönetici release sonrası SMS gönder (#6a6ee0ee). */}
-                            {(!row.releasedAtUtc || isSms) ? (
+                            {(!row.releasedAtUtc || isSms || isEdevlet) ? (
                               <Button type="button" size="sm" variant="success" className="inline-flex items-center gap-1.5" onClick={() => handleRelease(row)}>
                                 <Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                                {isSms
-                                  ? t('smsDeliveryApproval.actions.release', 'SMS Gönder')
-                                  : t('citizenMessageApproval.actions.release', 'Mesajı Onayla')}
+                                {isEdevlet
+                                  ? t('edevletReplyApproval.actions.release', 'Cevabı Gönder')
+                                  : isSms
+                                    ? t('smsDeliveryApproval.actions.release', 'SMS Gönder')
+                                    : t('citizenMessageApproval.actions.release', 'Mesajı Onayla')}
                               </Button>
                             ) : null}
                           </>
@@ -600,6 +609,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
                   if (row) handleRelease(row)
                 },
                 canRelease: isSms
+                  || isEdevlet
                   || !(rows.find(item => item.jobId === detailJobId)?.releasedAtUtc),
               }
             : {}}

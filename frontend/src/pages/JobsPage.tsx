@@ -3365,11 +3365,21 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         value: detail.citizenEmail.trim(),
                         rowClass: 'job-detail-field-row--citizen-contact',
                       }] : []),
+                      ...(isEdevletDetail && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') && !detail.title.toLocaleLowerCase('tr').includes('iptal') ? [{
+                        label: t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler'),
+                        value: (
+                          <span className="font-semibold text-orange-600">
+                            {detail.neighborhood?.trim() || t('common.none', '—')}
+                          </span>
+                        ),
+                      }] : []),
                       ...(isEdevletDetail && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') ? [{
                         label: t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon'),
                         value: (
-                          <span className="font-semibold text-emerald-600">
-                            {t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}
+                          <span className={`font-semibold ${detail.title.toLocaleLowerCase('tr').includes('iptal') ? 'text-red-600' : 'text-emerald-600'}`}>
+                            {detail.title.toLocaleLowerCase('tr').includes('iptal')
+                              ? t('edevletBasvurular.removePhoneFromSms', 'SMS sisteminden vatandaşımızın telefon numarası çıkarılmalıdır.')
+                              : t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}
                           </span>
                         ),
                       }] : hasCitizenAddress(detail) ? [{

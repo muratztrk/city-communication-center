@@ -539,6 +539,9 @@ export function AppShell() {
         ? [{ path: '/edevlet/basvurular', label: t('nav.edevletBasvurular', 'e-Devlet'), iconImageSrc: '/icons/e-devlet.png', emphasized: true, badgeCount: edevletPendingCountQuery.data || undefined }]
         : []),
       { pageKey: 'smsDeliveryApproval' as const, path: '/sms-delivery-approval', label: t('nav.smsDeliveryApproval', 'Sms Onayı'), icon: MessageSquareText, emphasized: true, badgeCount: pendingSmsDeliveryApprovalCount },
+      ...(edevletChannelActive
+        ? [{ pageKey: 'edevletReplyApproval' as const, path: '/edevlet-reply-approval', label: t('nav.edevletReplyApproval', 'e-Devlet Cevap Onayı'), iconImageSrc: '/icons/e-devlet.png', emphasized: true }]
+        : []),
     ] },
     { pageKey: 'returnedCitizenRequests' as const, path: '/returned-citizen-requests', label: t('nav.returnedCitizenRequests', 'İade Edilen Talepler').replace('\n', ' '), icon: Undo2, emphasized: true, badgeCount: returnedCitizenRequestsNavCount || undefined, requiredRole: 'Operator' },
     { pageKey: 'whatsappMessageApprovalLogs' as const, path: '/whatsapp-message-approval-logs', label: t('nav.whatsappMessageApprovalLogs', 'Whatsapp Mesaj Logları'), icon: ScrollText, emphasized: true },
@@ -753,6 +756,7 @@ export function AppShell() {
     'citizen-directory': t('nav.citizenDirectory', 'Vatandaş Bilgi Listesi'),
     'citizen-message-approval': t('nav.citizenMessageApprovalBreadcrumb', 'Vatandaş Mesaj Onayı'),
     'sms-delivery-approval': t('nav.smsDeliveryApprovalBreadcrumb', 'Sms Onayı'),
+    'edevlet-reply-approval': t('nav.edevletReplyApproval', 'e-Devlet Cevap Onayı'),
     departments: t('nav.departments'),
     users: t('nav.users'),
     audit: t('nav.audit'),
@@ -776,6 +780,7 @@ export function AppShell() {
     whatsapp: t('nav.social', 'Vatandaş Talepleri'),
     basvurular: t('nav.social', 'Vatandaş Talepleri'),
     'sms-delivery-approval': t('nav.social', 'Vatandaş Talepleri'),
+    'edevlet-reply-approval': t('nav.social', 'Vatandaş Talepleri'),
     departments: t('nav.groupAdmin'),
     users: t('nav.groupAdmin'),
     audit: t('nav.groupAdmin'),
@@ -798,6 +803,7 @@ export function AppShell() {
     whatsapp: MessageSquareMore,
     basvurular: MessageSquareMore,
     'sms-delivery-approval': MessageSquareMore,
+    'edevlet-reply-approval': MessageSquareMore,
     departments: Building,
     users: Users,
     audit: ScrollText,
@@ -826,6 +832,7 @@ export function AppShell() {
     basvurular: MessageSquareMore,
     'citizen-message-approval': Send,
     'sms-delivery-approval': MessageSquareText,
+    'edevlet-reply-approval': MessageSquareText,
     departments: Building,
     users: Users,
     audit: ScrollText,

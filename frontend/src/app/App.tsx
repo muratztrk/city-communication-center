@@ -15,6 +15,7 @@ const ReturnedCitizenRequestsPage = lazy(() => import('../pages/ReturnedCitizenR
 const WhatsAppMessageApprovalLogsPage = lazy(() => import('../pages/WhatsAppMessageApprovalLogsPage').then(module => ({ default: module.WhatsAppMessageApprovalLogsPage })))
 const CitizenMessageApprovalPage = lazy(() => import('../pages/CitizenMessageApprovalPage').then(module => ({ default: module.CitizenMessageApprovalPage })))
 const SmsDeliveryApprovalPage = lazy(() => import('../pages/CitizenMessageApprovalPage').then(module => ({ default: module.SmsDeliveryApprovalPage })))
+const EDevletReplyApprovalPage = lazy(() => import('../pages/CitizenMessageApprovalPage').then(module => ({ default: module.EDevletReplyApprovalPage })))
 const LoginPage = lazy(() => import('../pages/LoginPage').then(module => ({ default: module.LoginPage })))
 const SettingsPage = lazy(() => import('../pages/SettingsPage').then(module => ({ default: module.SettingsPage })))
 const SocialMessagesPage = lazy(() => import('../pages/SocialMessagesPage').then(module => ({ default: module.SocialMessagesPage })))
@@ -120,6 +121,7 @@ export default function App() {
           <Route path="/whatsapp-message-approval-logs" element={<PageAccessGate pageKey="whatsappMessageApprovalLogs" user={user}><WhatsAppMessageApprovalLogsPage /></PageAccessGate>} />
           <Route path="/citizen-message-approval" element={<PageAccessGate pageKey="citizenMessageApproval" user={user}><CitizenMessageApprovalPage /></PageAccessGate>} />
           <Route path="/sms-delivery-approval" element={<PageAccessGate pageKey="smsDeliveryApproval" user={user}><SmsDeliveryApprovalPage /></PageAccessGate>} />
+          <Route path="/edevlet-reply-approval" element={<PageAccessGate pageKey="edevletReplyApproval" user={user}><EDevletReplyApprovalPage /></PageAccessGate>} />
           <Route path="/social" element={<PageAccessGate pageKey="social" user={user}><SocialMessagesPage /></PageAccessGate>} />
           <Route path="/whatsapp" element={<PageAccessGate pageKey="social" user={user}><WhatsAppConversationsPage /></PageAccessGate>} />
           <Route

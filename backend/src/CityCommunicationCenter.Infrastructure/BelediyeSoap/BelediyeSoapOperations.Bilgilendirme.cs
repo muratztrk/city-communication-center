@@ -261,9 +261,15 @@ public sealed partial class BelediyeSoapOperations
                 settings.BelediyeKodu);
         }
 
+        var utcNow = DateTimeOffset.UtcNow;
         kayit.IsActive = false;
-        kayit.CancelledAtUtc = DateTimeOffset.UtcNow;
-        kayit.UpdatedAtUtc = kayit.CancelledAtUtc;
+        kayit.CancelledAtUtc = utcNow;
+        kayit.UpdatedAtUtc = utcNow;
+        // İptal, operatör kuyruğunda yeni bir talep olarak görünür: numara ve iş bağı kopar.
+        kayit.CreatedAtUtc = utcNow;
+        kayit.CitizenRequestNumber = null;
+        kayit.CitizenRequestNumberYear = null;
+        kayit.JobId = null;
         await _dbContext.SaveChangesAsync(cancellationToken);
         return BelediyeSoapOperationResult<bool>.Success(true, settings.BelediyeKodu!);
     }

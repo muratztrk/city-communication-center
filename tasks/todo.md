@@ -1,3 +1,11 @@
+## Round 1521 — e-Devlet cevap onayı ve iptal
+
+- [x] Vatandaş Talepleri e-Devlet chip'inde kırmızı sayaç yok.
+- [x] e-Devlet Cevap Onayı, Sms Onayı'nın altında; yetki varsayılan kapalı.
+- [x] Cevabı Gönder SMS göndermez.
+- [x] Bilgilendirilme iptali yeni talep; aksiyon kırmızı, mahalle satırı yok.
+- [x] Normal bilgilendirmede turuncu Bilgi İstenen Mahalleler, Alınacak Aksiyon'un üstünde.
+
 ## Round 1520 — onay bekleyen e-Devlet detayı
 
 - [x] Vatandaş Talepleri'nde onay bekleyen e-Devlet Detaylar, sayfadan ayrılmadan popup açar.

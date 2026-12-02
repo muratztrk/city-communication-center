@@ -45,6 +45,45 @@ public sealed class ReleaseCitizenMessageApprovalCommandHandler : ICommandHandle
             throw new ForbiddenAccessException("Bu talebin vatandaş mesajını gönderme yetkiniz yok.");
         }
 
+        if (job.SourceType == JobSourceType.EDevlet)
+        {
+            var edevletNote = await CitizenMessageApprovalNoteResolver.ResolveAsync(_dbContext, tenantId, job, cancellationToken);
+            if (string.IsNullOrWhiteSpace(edevletNote))
+            {
+                throw new ValidationException([
+                    new FluentValidation.Results.ValidationFailure(
+                        nameof(request.JobId),
+                        "Vatandaşa gönderilecek mesajın notu boş olamaz. Lütfen önce Notu Düzenle ile bir not girin.")
+                ]);
+            }
+
+            var tracked = await _dbContext.Jobs.FirstAsync(
+                entity => entity.JobId == job.JobId && entity.TenantId == tenantId,
+                cancellationToken);
+            var alreadySent = tracked.CitizenTerminalMessageReleasedAtUtc is not null;
+            if (!alreadySent)
+            {
+                tracked.CitizenTerminalMessageReleasedAtUtc = DateTimeOffset.UtcNow;
+            }
+
+            _dbContext.AuditLogs.Add(new AuditLog
+            {
+                AuditLogId = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityType = nameof(Job),
+                EntityId = job.JobId.ToString(),
+                Action = alreadySent ? "CitizenTerminalEdevletReplySent" : "CitizenMessageApprovalReleased",
+                ActorUserId = actor.UserId,
+                ActorDisplayName = actor.DisplayName,
+                EventTimeUtc = DateTimeOffset.UtcNow,
+                StatusAtEvent = job.Status.ToString(),
+                Notes = edevletNote,
+                Details = edevletNote,
+            });
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
         var note = await CitizenMessageApprovalNoteResolver.ResolveAsync(_dbContext, tenantId, job, cancellationToken);
         if (string.IsNullOrWhiteSpace(note))
         {

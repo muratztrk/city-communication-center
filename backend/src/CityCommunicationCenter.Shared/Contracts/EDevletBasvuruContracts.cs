@@ -22,7 +22,9 @@ public sealed record EDevletBasvuruSummaryResponse(
     string? DisKapiNo = null,
     string? Email = null,
     string? TargetDepartmentName = null,
-    DateTimeOffset? DueDateUtc = null);
+    DateTimeOffset? DueDateUtc = null,
+    bool IsCancellation = false,
+    string? InformationNeighborhoods = null);
 
 public static class EDevletCitizenRequestSources
 {

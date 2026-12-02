@@ -1435,6 +1435,8 @@ export interface EDevletBasvuruSummary {
   email?: string | null
   targetDepartmentName?: string | null
   dueDateUtc?: string | null
+  isCancellation?: boolean
+  informationNeighborhoods?: string | null
 }
 
 export interface EDevletBasvuruDetail {

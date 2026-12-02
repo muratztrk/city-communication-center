@@ -46,7 +46,7 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             .Where(entity => entity.TenantId == tenantId);
         if (parsedStatus == EDevletBasvuruStatus.PendingReview)
         {
-            noticesQuery = noticesQuery.Where(entity => entity.JobId == null && entity.IsActive);
+            noticesQuery = noticesQuery.Where(entity => entity.JobId == null && (entity.IsActive || entity.CancelledAtUtc != null));
         }
         else if (parsedStatus == EDevletBasvuruStatus.ConvertedToJob)
         {
@@ -100,14 +100,14 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             entity.Adi,
             entity.Soyadi,
             EDevletCitizenRequestDefaults.InformationRequestType,
-            EDevletCitizenRequestDefaults.InformationDescription,
+            entity.CancelledAtUtc.HasValue
+                ? EDevletCitizenRequestDefaults.InformationCancellationDescription
+                : EDevletCitizenRequestDefaults.InformationDescription,
             null,
             null,
             entity.JobId.HasValue
                 ? nameof(EDevletBasvuruStatus.ConvertedToJob)
-                : entity.IsActive
-                    ? nameof(EDevletBasvuruStatus.PendingReview)
-                    : "Cancelled",
+                : nameof(EDevletBasvuruStatus.PendingReview),
             entity.CreatedAtUtc,
             entity.JobId,
             null,
@@ -120,7 +120,9 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             null,
             entity.Eposta,
             entity.JobId.HasValue ? destinations.GetValueOrDefault(entity.JobId.Value) : null,
-            entity.JobId.HasValue ? dueDates.GetValueOrDefault(entity.JobId.Value) : null)));
+            entity.JobId.HasValue ? dueDates.GetValueOrDefault(entity.JobId.Value) : null,
+            IsCancellation: entity.CancelledAtUtc.HasValue,
+            InformationNeighborhoods: string.Join(", ", entity.GetMahalleler().Select(item => item.Ad)))));
 
         return rows
             .OrderByDescending(row => row.CreatedAtUtc)
@@ -484,16 +486,22 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
             }
         }
 
-        if (!notice.IsActive)
+        var isCancellation = !notice.IsActive && notice.CancelledAtUtc.HasValue;
+        if (!notice.IsActive && !isCancellation)
         {
             throw ValidationExceptionFactory.Field(nameof(request.BasvuruId), "Yalnızca onay bekleyen e-Devlet başvuruları iş akışına alınabilir.");
         }
 
-        var description = FirstText(request.Description) ?? EDevletCitizenRequestDefaults.InformationDescription;
+        var description = isCancellation
+            ? EDevletCitizenRequestDefaults.InformationCancellationDescription
+            : FirstText(request.Description) ?? EDevletCitizenRequestDefaults.InformationDescription;
         var phone = string.Join(' ', new[] { notice.CepUlkeKodu, notice.CepTelefonNo }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        var neighborhoods = string.Join(", ", notice.GetMahalleler().Select(item => item.Ad));
         var jobSummary = await _sender.Send(new CreateJobCommand(
             request.ActorUserId,
-            EDevletCitizenRequestDefaults.InformationTitle,
+            isCancellation
+                ? EDevletCitizenRequestDefaults.InformationCancellationTitle
+                : EDevletCitizenRequestDefaults.InformationTitle,
             description,
             request.OwnerDepartmentId,
             OwnerUserIds: null,
@@ -506,7 +514,8 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
             request.DueDateUtc,
             TargetDepartmentIds: request.TargetDepartmentIds,
             SourceType: JobSourceType.EDevlet.ToString(),
-            SourceRefId: notice.BilgilendirmeIstegiId), cancellationToken);
+            SourceRefId: notice.BilgilendirmeIstegiId,
+            Neighborhood: string.IsNullOrWhiteSpace(neighborhoods) ? null : neighborhoods), cancellationToken);
 
         notice.JobId = jobSummary.JobId;
         notice.UpdatedByUserId = request.ActorUserId;

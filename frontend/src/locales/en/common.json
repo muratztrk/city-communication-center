@@ -1125,6 +1125,10 @@
     "emptyToSend": "There is no e-Government request awaiting a reply.",
     "emptySent": "There is no e-Government request with a sent reply.",
     "emptyAll": "There is no e-Government reply record.",
+    "scope": {
+      "toSend": "Pending Approval",
+      "sent": "Approved"
+    },
     "actions": {
       "release": "Send Reply"
     }

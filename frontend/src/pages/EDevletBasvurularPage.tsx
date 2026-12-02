@@ -690,7 +690,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                           {isCancellationRequest(selected) ? null : (
                             <div className="job-detail-field-row job-detail-field-row--request-info">
                               <div className="job-detail-field-row__label">{t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler')}</div>
-                              <div className="job-detail-field-row__value font-semibold text-orange-600">{selected.informationNeighborhoods?.trim() || t('common.none', '—')}</div>
+                              <div className="job-detail-field-row__value font-semibold text-orange-600">{selected.informationNeighborhoods?.trim() ? toTitleCaseTr(selected.informationNeighborhoods) : t('common.none', '—')}</div>
                             </div>
                           )}
                           <div className="job-detail-field-row job-detail-field-row--request-info">
@@ -736,7 +736,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                   </div>
                 </div>
               </section>
-              <div className="my-request-detail-bottom my-request-detail-bottom--attachments-only grid gap-4 lg:grid-cols-2">
+              {isInformationRequest(selected) ? null : <div className="my-request-detail-bottom my-request-detail-bottom--attachments-only grid gap-4 lg:grid-cols-2">
                 <section className="my-request-detail-card overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
                   <MyRequestSectionHeading icon={MapPin}>
                     <span>{t('jobs.detail.addressInfo', 'Adres Bilgileri')}</span>
@@ -762,7 +762,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                     <p className="mt-2 text-sm text-slate-500">{t('jobs.detail.noAttachments', 'Talep için ek bulunmamaktadır.')}</p>
                   )}
                 </section>
-              </div>
+              </div>}
             </div>
           </section>
         </div>,

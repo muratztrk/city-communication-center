@@ -85,6 +85,12 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
   const isSms = mode === 'phone'
   const isEdevlet = mode === 'edevlet'
   const i18nRoot = isEdevlet ? 'edevletReplyApproval' : isSms ? 'smsDeliveryApproval' : 'citizenMessageApproval'
+  const scopeChipLabel = (filter: (typeof SCOPE_FILTERS)[number]) => {
+    if (!isEdevlet) return t(filter.labelKey, filter.fallback)
+    if (filter.value === 'toSend') return t('edevletReplyApproval.scope.toSend', 'Onay Bekleyen')
+    if (filter.value === 'sent') return t('edevletReplyApproval.scope.sent', 'Onaylanan')
+    return t(filter.labelKey, filter.fallback)
+  }
 
   const [rows, setRows] = useState<CitizenMessageApprovalRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -311,7 +317,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
       <header className="sticky-page-header">
         <div className="page-header-row">
           <div className="space-y-1">
-            <div className="page-kicker">{t(activeScopeFilter.labelKey, activeScopeFilter.fallback)}</div>
+            <div className="page-kicker">{scopeChipLabel(activeScopeFilter)}</div>
             <h1 className="page-title">{t(`${i18nRoot}.title`, isEdevlet ? 'e-Devlet Cevap Onayı' : isSms ? 'Sms Gönderim Onayı' : 'Vatandaşa Gönderilecek Mesaj Onayı')}</h1>
             <p className="page-subtitle">
               {t(
@@ -364,7 +370,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
             className={`scope-chip ${filter.chipClass}${filter.value === scope ? ' active' : ''}`}
             onClick={() => setScope(filter.value)}
           >
-            {t(filter.labelKey, filter.fallback)}
+            {scopeChipLabel(filter)}
           </button>
         ))}
               <ClearPieFilterLink hasColumnFilters={hasActiveColumnFilters} onClearColumnFilters={clearFilters} />

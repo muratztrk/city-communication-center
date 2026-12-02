@@ -3369,7 +3369,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         label: t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler'),
                         value: (
                           <span className="font-semibold text-orange-600">
-                            {detail.neighborhood?.trim() || t('common.none', '—')}
+                            {detail.neighborhood?.trim() ? toTitleCaseTr(detail.neighborhood) : t('common.none', '—')}
                           </span>
                         ),
                       }] : []),
@@ -3697,7 +3697,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                     })()}
                   </div>
                 </div>
-                {isRequestDetailContext && canManageCoordination && (
+                {isRequestDetailContext && canManageCoordination && !(isEdevletDetail && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme')) && (
                   <div className={`my-request-detail-bottom mt-4 grid gap-4 ${isIncomingRequestDetail ? 'my-request-detail-bottom--incoming ' : ''}${showManagerNoteColumn ? 'lg:grid-cols-3 my-request-detail-bottom--three-cards' : 'lg:grid-cols-2 my-request-detail-bottom--attachments-only'}`}>
                     {/* Adres Bilgileri — talep oluştururken girilen opsiyonel adres alanları (card 442).
                         Section header Taleplerim detay ile aynı ikon + tipografi (MyRequestSectionHeading). */}
@@ -3872,7 +3872,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
             </section>}
 
             {/* Yöneticisi/koordinasyon yetkisi olmayan kullanıcılar için ikinci satır standart iki kolon tasarımı. */}
-            {isRequestDetailContext && !canManageCoordination && (() => {
+            {isRequestDetailContext && !canManageCoordination && !(isEdevletDetail && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme')) && (() => {
               // Incoming talepte kilit uyarısı yalnızca talep kapandığında gösterilir (card 632).
               const showAttachmentLockNotice = detail.status === 'Completed' || detail.status === 'Cancelled' || detail.status === 'Rejected'
               const requestAttachmentLockText = detail.status === 'Completed'

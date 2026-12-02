@@ -1133,6 +1133,10 @@
     "emptyToSend": "Cevabı onaylanacak e-Devlet talebi bulunmamaktadır.",
     "emptySent": "Cevabı gönderilmiş e-Devlet talebi bulunmamaktadır.",
     "emptyAll": "e-Devlet cevap kaydı bulunmamaktadır.",
+    "scope": {
+      "toSend": "Onay Bekleyen",
+      "sent": "Onaylanan"
+    },
     "actions": {
       "release": "Cevabı Gönder"
     }

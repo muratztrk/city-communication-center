@@ -1,3 +1,10 @@
+## Round 1522 — e-Devlet cevap chip, mahalle yazımı, adres kutusu
+
+- [x] e-Devlet Cevap Onayı chip'leri Onay Bekleyen ve Onaylanan.
+- [x] Bilgilendirilme detayında Adres Bilgileri ve Talep Ekleri yok.
+- [x] Bilgi İstenen Mahalleler kelime başı büyük.
+- [ ] Public IP grid sayfalama kartı kapsamı net değil; Doing'de bırakıldı.
+
 ## Round 1521 — e-Devlet cevap onayı ve iptal
 
 - [x] Vatandaş Talepleri e-Devlet chip'inde kırmızı sayaç yok.

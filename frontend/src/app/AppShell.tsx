@@ -396,6 +396,10 @@ export function AppShell() {
     () => canAnyRoleAccessPage(getEffectiveUserRoles(user), 'smsDeliveryApproval'),
     [user, accessVersion],
   )
+  const canSeeEdevletReplyApproval = useMemo(
+    () => canAnyRoleAccessPage(getEffectiveUserRoles(user), 'edevletReplyApproval'),
+    [user, accessVersion],
+  )
 
   const edevletChannelQuery = useQuery({
     queryKey: queryKeys.edevlet.channelActive(),
@@ -437,6 +441,18 @@ export function AppShell() {
   })
 
   const pendingSmsDeliveryApprovalCount = pendingSmsDeliveryApprovalQuery.data ?? 0
+
+  const pendingEdevletReplyApprovalQuery = useQuery({
+    queryKey: queryKeys.citizenMessageApprovals.pendingEdevletCount(),
+    queryFn: async () => {
+      const rows = await api.getCitizenMessageApprovals('to-send', 'edevlet')
+      return rows.length
+    },
+    enabled: Boolean(user?.userId) && canSeeEdevletReplyApproval && edevletChannelActive,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  })
+  const pendingEdevletReplyApprovalCount = pendingEdevletReplyApprovalQuery.data ?? 0
 
   const canSeeReturnedCitizenRequests = useMemo(
     () => user?.role === 'Operator'
@@ -490,6 +506,7 @@ export function AppShell() {
   useNavBadgeCountSound(navDashboardCounts?.outgoingPendingCount ?? 0, navCountsQuery.isSuccess, '/outgoing-requests', { playOnTargetPage: false })
   useNavBadgeCountSound(pendingCitizenMessageApprovalCount, pendingCitizenMessageApprovalQuery.isSuccess, '/citizen-message-approval')
   useNavBadgeCountSound(pendingSmsDeliveryApprovalCount, pendingSmsDeliveryApprovalQuery.isSuccess, '/sms-delivery-approval')
+  useNavBadgeCountSound(pendingEdevletReplyApprovalCount, pendingEdevletReplyApprovalQuery.isSuccess, '/edevlet-reply-approval')
   useNavBadgeCountSound(returnedCitizenRequestsNavCount, returnedCitizenRequestsCountQuery.isSuccess, '/returned-citizen-requests')
 
   const hasReporterRole = getEffectiveUserRoles(user).includes('Reporter')
@@ -540,7 +557,7 @@ export function AppShell() {
         : []),
       { pageKey: 'smsDeliveryApproval' as const, path: '/sms-delivery-approval', label: t('nav.smsDeliveryApproval', 'Sms Onayı'), icon: MessageSquareText, emphasized: true, badgeCount: pendingSmsDeliveryApprovalCount },
       ...(edevletChannelActive
-        ? [{ pageKey: 'edevletReplyApproval' as const, path: '/edevlet-reply-approval', label: t('nav.edevletReplyApproval', 'e-Devlet Cevap Onayı'), iconImageSrc: '/icons/e-devlet.png', emphasized: true }]
+        ? [{ pageKey: 'edevletReplyApproval' as const, path: '/edevlet-reply-approval', label: t('nav.edevletReplyApproval', 'e-Devlet Cevap Onayı'), iconImageSrc: '/icons/e-devlet.png', emphasized: true, badgeCount: pendingEdevletReplyApprovalCount }]
         : []),
     ] },
     { pageKey: 'returnedCitizenRequests' as const, path: '/returned-citizen-requests', label: t('nav.returnedCitizenRequests', 'İade Edilen Talepler').replace('\n', ' '), icon: Undo2, emphasized: true, badgeCount: returnedCitizenRequestsNavCount || undefined, requiredRole: 'Operator' },

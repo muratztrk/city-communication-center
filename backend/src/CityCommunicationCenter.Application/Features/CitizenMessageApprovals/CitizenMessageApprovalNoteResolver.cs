@@ -462,7 +462,57 @@ internal static class CitizenMessageApprovalNoteResolver
             .OrderByDescending(audit => audit.EventTimeUtc)
             .Select(audit => audit.ActorDisplayName)
             .FirstOrDefaultAsync(cancellationToken);
-        return string.IsNullOrWhiteSpace(smsActor) ? null : smsActor.Trim();
+        if (!string.IsNullOrWhiteSpace(smsActor))
+        {
+            return smsActor.Trim();
+        }
+
+        var releasedAt = await dbContext.Jobs.AsNoTracking()
+            .Where(job => job.JobId == jobId && job.TenantId == tenantId)
+            .Select(job => job.CitizenTerminalMessageReleasedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (!releasedAt.HasValue)
+        {
+            return null;
+        }
+
+        var replyActor = await dbContext.AuditLogs.AsNoTracking()
+            .Where(audit => audit.TenantId == tenantId
+                && audit.EntityType == nameof(Job)
+                && audit.EntityId == jobKey
+                && audit.Action == CitizenMessageApprovalAccess.EDevletReplySentAction
+                && audit.EventTimeUtc >= releasedAt.Value)
+            .OrderByDescending(audit => audit.EventTimeUtc)
+            .Select(audit => audit.ActorDisplayName)
+            .FirstOrDefaultAsync(cancellationToken);
+        return string.IsNullOrWhiteSpace(replyActor) ? null : replyActor.Trim();
+    }
+
+    /// <summary>
+    /// Cevabı Gönder sonrası e-Devlet vatandaş notu. Gönderilmeden önce boş döner.
+    /// </summary>
+    public static async Task<string?> ResolveEDevletSentReplyNoteAsync(
+        IApplicationDbContext dbContext,
+        Guid tenantId,
+        Guid jobId,
+        DateTimeOffset? releasedAtUtc,
+        CancellationToken cancellationToken)
+    {
+        if (!releasedAtUtc.HasValue)
+        {
+            return null;
+        }
+
+        var note = await dbContext.AuditLogs.AsNoTracking()
+            .Where(audit => audit.TenantId == tenantId
+                && audit.EntityType == nameof(Job)
+                && audit.EntityId == jobId.ToString()
+                && audit.Action == CitizenMessageApprovalAccess.EDevletReplySentAction
+                && audit.EventTimeUtc >= releasedAtUtc.Value)
+            .OrderByDescending(audit => audit.EventTimeUtc)
+            .Select(audit => audit.Notes)
+            .FirstOrDefaultAsync(cancellationToken);
+        return string.IsNullOrWhiteSpace(note) ? null : note.Trim();
     }
 
     /// <summary>

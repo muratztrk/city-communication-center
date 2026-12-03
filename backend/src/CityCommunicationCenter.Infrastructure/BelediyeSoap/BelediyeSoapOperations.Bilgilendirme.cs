@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CityCommunicationCenter.Application.Abstractions.BelediyeSoap;
+using CityCommunicationCenter.Application.Common;
 using CityCommunicationCenter.Domain.Entities;
 
 namespace CityCommunicationCenter.Infrastructure.BelediyeSoap;
@@ -171,8 +172,8 @@ public sealed partial class BelediyeSoapOperations
             kayit.UpdatedAtUtc = utcNow;
         }
 
-        kayit.Adi = adi;
-        kayit.Soyadi = soyadi;
+        kayit.Adi = TurkishText.ToTitleCase(adi) ?? adi;
+        kayit.Soyadi = TurkishText.ToTitleCase(soyadi) ?? soyadi;
         kayit.Eposta = eposta;
         kayit.CepUlkeKodu = ulkeKodu;
         kayit.CepTelefonNo = telefon;

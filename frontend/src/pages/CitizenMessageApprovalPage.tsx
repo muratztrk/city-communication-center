@@ -28,6 +28,7 @@ import type { CitizenMessageApprovalRow } from '../types/platform'
 import { matchesAddressSearch } from '../utils/bannerSearch'
 import { getCitizenRequestStatusLabel, formatCitizenRequestNumber, formatCitizenPhoneDisplay, isCitizenProcessingReceivedOverdue } from '../utils/citizenRequests'
 import { getJobStatusTone, getStatusPillClass, getLocale } from '../utils/localization'
+import { toTitleCaseTr } from '../utils/textNormalization'
 import { JobsPage } from './JobsPage'
 
 type ApprovalScope = 'toSend' | 'sent' | 'all'
@@ -431,7 +432,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
                     </td>
                     <td><DateCell value={row.requestDateUtc} locale={locale} /></td>
                     <td className="citizen-message-approval-citizen-cell">
-                      <div className="font-semibold">{row.citizenName ?? '—'}</div>
+                      <div className="font-semibold">{row.channel === 'EDevlet' ? (toTitleCaseTr(row.citizenName ?? '') || '—') : (row.citizenName ?? '—')}</div>
                       {/* Telefon no silik kalıyordu (#6a6e05c3) — kontrastı artırıldı. */}
                       <div className="citizen-message-approval-phone-value font-medium text-slate-600">{formatCitizenPhoneDisplay(row.citizenPhone)}</div>
                     </td>
@@ -605,6 +606,11 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
           detailOnly
           notificationJobId={detailJobId}
           detailContextOverride="incoming"
+          detailTitle={isEdevlet
+            ? t('nav.edevletReplyApproval', 'e-Devlet Cevap Onayı')
+            : isSms
+              ? t('nav.smsDeliveryApproval', 'Sms Onayı')
+              : undefined}
           onNotificationDetailClose={() => setDetailJobId(null)}
           hideMessageApprovalPendingFields={scope === 'toSend' && !isSms}
           showRequestInfoCitizenOutbound

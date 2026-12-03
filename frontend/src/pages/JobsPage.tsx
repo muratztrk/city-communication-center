@@ -791,6 +791,8 @@ interface JobsPageProps {
   notificationJobId?: string | null
   detailOnly?: boolean
   detailContextOverride?: 'incoming' | 'social' | 'returned' | 'edevlet'
+  /** Mesaj onayı detayında sayfa adını başlık yapar. */
+  detailTitle?: string
   onNotificationDetailClose?: () => void
   /** Detay aksiyonu listeyi yenilesin (Birime Gelen Plana Al, #6ad1f48b). */
   onDetailMutated?: () => void
@@ -829,7 +831,7 @@ interface JobsPageProps {
   }
 }
 
-export function JobsPage({ fixedScope, mode = 'external', notificationJobId, detailOnly = false, detailContextOverride, onNotificationDetailClose, onDetailMutated, onReturnedForwardSuccess, onReturnedCancelSuccess, onChangeStatusToInProgress, messageApprovalActions, hideMessageApprovalPendingFields = false, detailRefreshToken = 0, showRequestInfoCitizenOutbound = false, socialActions }: JobsPageProps) {
+export function JobsPage({ fixedScope, mode = 'external', notificationJobId, detailOnly = false, detailContextOverride, detailTitle, onNotificationDetailClose, onDetailMutated, onReturnedForwardSuccess, onReturnedCancelSuccess, onChangeStatusToInProgress, messageApprovalActions, hideMessageApprovalPendingFields = false, detailRefreshToken = 0, showRequestInfoCitizenOutbound = false, socialActions }: JobsPageProps) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const { user } = useAuth()
@@ -920,7 +922,8 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
   const isEdevletDetail = detailContext === 'edevlet'
   const operatorSocialEdit = detailContext === 'social'
   const incomingReturnStatus = searchParams.get('returnStatus')
-  const detailHeaderTitle = isEdevletDetail
+  const detailHeaderTitle = detailTitle
+    ?? (isEdevletDetail
     ? t('edevletBasvurular.detailHeader', 'e-Devlet Vatandaş Talebi')
     : detailContext === 'social'
     ? t('jobs.detail.citizenRequest', 'Vatandaş Talebi')
@@ -932,7 +935,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
           ? t('nav.outgoingRequests', 'Birimden Giden Talepler')
           : detailContext === 'incoming'
             ? t('nav.incomingRequests', 'Birime Gelen Talepler')
-            : t('jobs.detail.title', 'İş Detayı')
+            : t('jobs.detail.title', 'İş Detayı'))
   const isIncomingRequestDetail = detailContext === 'incoming'
   const isReturnedRequestDetail = detailContext === 'returned'
   const operatorReturnedEdit = isReturnedRequestDetail && user?.role === 'Operator'

@@ -35,6 +35,7 @@ type DirectoryRow = CitizenConversationSummary & {
 }
 
 type AddressDraft = {
+  citizenName: string
   neighborhood: string
   street: string
   streetNo: string
@@ -47,6 +48,7 @@ const ADDRESS_MENU_CLASS = 'citizen-directory-address-menu'
 
 function rowAddressDraft(row: CitizenConversationSummary): AddressDraft {
   return {
+    citizenName: row.citizenName?.trim() ?? '',
     neighborhood: row.neighborhood?.trim() ?? '',
     street: row.street?.trim() ?? '',
     streetNo: row.streetNo?.trim() ?? '',
@@ -346,12 +348,13 @@ export function CitizenDirectoryPage() {
     }
     setAddressSaving(true)
     try {
+      const citizenName = normalizeTitleCaseField(addressDraft.citizenName)
       const neighborhood = normalizeTitleCaseField(addressDraft.neighborhood)
       const street = normalizeTitleCaseField(addressDraft.street)
       const streetNo = addressDraft.streetNo.trim() || null
       const openAddress = normalizeTitleCaseField(addressDraft.openAddress)
       await api.updateCitizenConversationProfile(row.citizenConversationId, {
-        citizenName: row.citizenName,
+        citizenName: citizenName ?? '',
         citizenPhone: row.citizenPhone,
         label: row.label,
         neighborhood: neighborhood ?? '',
@@ -361,7 +364,7 @@ export function CitizenDirectoryPage() {
         allowClear: true,
       })
       setRows(current => current.map(item => item.citizenConversationId === row.citizenConversationId
-        ? { ...item, neighborhood, street, streetNo, openAddress }
+        ? { ...item, citizenName, neighborhood, street, streetNo, openAddress }
         : item))
       cancelAddressEdit()
     } catch (err) {
@@ -504,7 +507,21 @@ export function CitizenDirectoryPage() {
                     {(safePage - 1) * pageSize + index + 1}
                   </td>
                   <td>
-                    <span className="truncate font-semibold text-slate-700">{row.displayName}</span>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        className="field-input w-full min-w-[9rem] text-xs"
+                        maxLength={200}
+                        value={addressDraft.citizenName}
+                        placeholder={t('citizenDirectory.columns.name', 'Vatandaş Adı')}
+                        onChange={event => setAddressDraft(current => current ? { ...current, citizenName: event.target.value } : current)}
+                        onBlur={event => setAddressDraft(current => current
+                          ? { ...current, citizenName: normalizeTitleCaseField(event.target.value) ?? '' }
+                          : current)}
+                      />
+                    ) : (
+                      <span className="truncate font-semibold text-slate-700">{row.displayName}</span>
+                    )}
                   </td>
                   <td className="citizen-directory-phone-value text-sm font-semibold text-slate-500 tabular-nums">
                     <EmptyCell value={formatDirectoryPhone(row.citizenPhone)} />

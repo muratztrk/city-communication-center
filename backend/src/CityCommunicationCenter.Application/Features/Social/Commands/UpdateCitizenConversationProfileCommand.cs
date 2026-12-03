@@ -50,7 +50,13 @@ public sealed class UpdateCitizenConversationProfileCommandHandler
 
         // Kayıtlı Vatandaş Bilgileri talep oluşturunca silinmez. Boş string ancak
         // WhatsApp / dizin Kaydet (`AllowClear`) ile elle temizlenir.
+        var previousCitizenName = conversation.CitizenName;
         conversation.CitizenName = ApplyProfileField(conversation.CitizenName, request.CitizenName, request.AllowClear);
+        if (!string.Equals(previousCitizenName, conversation.CitizenName, StringComparison.Ordinal))
+        {
+            await PropagateCitizenNameAsync(tenantId, conversation, cancellationToken);
+        }
+
         conversation.Label = ApplyProfileField(conversation.Label, request.Label, request.AllowClear);
         conversation.Neighborhood = ApplyProfileField(conversation.Neighborhood, request.Neighborhood, request.AllowClear);
         conversation.Street = ApplyProfileField(conversation.Street, request.Street, request.AllowClear);
@@ -66,6 +72,70 @@ public sealed class UpdateCitizenConversationProfileCommandHandler
         await _dbContext.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    private async Task PropagateCitizenNameAsync(
+        Guid tenantId,
+        CitizenConversation conversation,
+        CancellationToken cancellationToken)
+    {
+        var linkedJobIds = await _dbContext.SocialMessages
+            .Where(message => message.TenantId == tenantId
+                && message.CitizenConversationId == conversation.CitizenConversationId
+                && message.JobId != null)
+            .Select(message => message.JobId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var phoneTail = PhoneTail(conversation.CitizenPhone);
+        var jobs = await _dbContext.Jobs
+            .Where(job => job.TenantId == tenantId
+                && job.RequestType == JobRequestType.Citizen
+                && job.SourceType != JobSourceType.EDevlet
+                && (linkedJobIds.Contains(job.JobId) || job.CitizenPhone != null))
+            .ToListAsync(cancellationToken);
+        foreach (var job in jobs)
+        {
+            var samePhone = phoneTail != null
+                && PhoneDigits(job.CitizenPhone).EndsWith(phoneTail, StringComparison.Ordinal);
+            if (!linkedJobIds.Contains(job.JobId) && !samePhone)
+            {
+                continue;
+            }
+
+            job.CitizenName = conversation.CitizenName;
+        }
+
+        if (phoneTail is null)
+        {
+            return;
+        }
+
+        var otherConversations = await _dbContext.CitizenConversations
+            .Where(item => item.TenantId == tenantId
+                && item.CitizenConversationId != conversation.CitizenConversationId)
+            .ToListAsync(cancellationToken);
+        foreach (var other in otherConversations)
+        {
+            if (PhoneDigits(other.CitizenPhone).EndsWith(phoneTail, StringComparison.Ordinal))
+            {
+                other.CitizenName = conversation.CitizenName;
+            }
+        }
+    }
+
+    private static string? PhoneTail(string? phone)
+    {
+        var digits = PhoneDigits(phone);
+        if (digits.Length >= 10)
+        {
+            return digits[^10..];
+        }
+
+        return digits.Length >= 7 ? digits : null;
+    }
+
+    private static string PhoneDigits(string? phone) =>
+        string.IsNullOrWhiteSpace(phone) ? string.Empty : new string(phone.Where(char.IsDigit).ToArray());
 
     private static string? ApplyProfileField(string? current, string? incoming, bool allowClear)
     {

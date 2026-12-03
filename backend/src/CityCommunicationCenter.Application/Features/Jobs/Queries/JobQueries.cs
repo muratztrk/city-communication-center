@@ -419,7 +419,7 @@ public sealed class GetJobsQueryHandler : IQueryHandler<GetJobsQuery, IReadOnlyL
             r.Job.IsProject,
             r.Job.IsProjectCreatorRequested,
             r.Job.IsProjectOwnerConfirmed,
-            r.Job.CitizenName,
+            TurkishText.FormatEDevletCitizenName(r.Job.SourceType, r.Job.CitizenName),
             r.Job.CitizenPhone,
             r.Job.OwnerDepartmentId,
             r.OwnerName,
@@ -987,6 +987,23 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
                 cancellationToken);
             citizenOutboundEditorDisplayName = outboundActors.EditorDisplayName;
             citizenOutboundRelayerDisplayName = outboundActors.RelayerDisplayName;
+            if (job.SourceType == JobSourceType.EDevlet)
+            {
+                var sentReplyNote = await CitizenMessageApprovalNoteResolver.ResolveEDevletSentReplyNoteAsync(
+                    _dbContext,
+                    tenantId,
+                    job.JobId,
+                    job.CitizenTerminalMessageReleasedAtUtc,
+                    cancellationToken);
+                if (!string.IsNullOrWhiteSpace(sentReplyNote))
+                {
+                    citizenOutboundMessage = sentReplyNote;
+                    if (!string.IsNullOrWhiteSpace(citizenOutboundRelayerDisplayName))
+                    {
+                        citizenOutboundEditorDisplayName = null;
+                    }
+                }
+            }
         }
 
         var linkedTaskIds = await _dbContext.Tasks
@@ -1027,7 +1044,7 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
         return new JobDetailResponse(
             job.JobId, job.TenantId, job.Title, job.Description,
             job.Status.ToString(), job.Priority,
-            job.RequestType.ToString(), job.IsProject, job.IsProjectCreatorRequested, job.IsProjectOwnerConfirmed, job.CitizenName, job.CitizenPhone,
+            job.RequestType.ToString(), job.IsProject, job.IsProjectCreatorRequested, job.IsProjectOwnerConfirmed, TurkishText.FormatEDevletCitizenName(job.SourceType, job.CitizenName), job.CitizenPhone,
             job.OwnerDepartmentId, ownerName,
             job.StartDateUtc, job.DueDateUtc, job.CompletedAtUtc,
             job.CompletionPercentage, job.IsCoordinated,

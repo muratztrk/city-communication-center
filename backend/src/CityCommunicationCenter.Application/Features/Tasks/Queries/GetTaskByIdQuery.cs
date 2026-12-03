@@ -150,6 +150,23 @@ public sealed class GetTaskByIdQueryHandler : IQueryHandler<GetTaskByIdQuery, Ta
                     cancellationToken);
                 citizenOutboundEditorDisplayName = outboundActors.EditorDisplayName;
                 citizenOutboundRelayerDisplayName = outboundActors.RelayerDisplayName;
+                if (jobEntity.SourceType == JobSourceType.EDevlet)
+                {
+                    var sentReplyNote = await CitizenMessageApprovalNoteResolver.ResolveEDevletSentReplyNoteAsync(
+                        _dbContext,
+                        tenantId,
+                        jobEntity.JobId,
+                        jobEntity.CitizenTerminalMessageReleasedAtUtc,
+                        cancellationToken);
+                    if (!string.IsNullOrWhiteSpace(sentReplyNote))
+                    {
+                        citizenOutboundMessage = sentReplyNote;
+                        if (!string.IsNullOrWhiteSpace(citizenOutboundRelayerDisplayName))
+                        {
+                            citizenOutboundEditorDisplayName = null;
+                        }
+                    }
+                }
             }
         }
 

@@ -257,7 +257,7 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
                 message?.CitizenRequestNumber ?? edevletNumber.Number,
                 message?.CitizenRequestNumberYear ?? edevletNumber.Year,
                 message?.ReceivedAtUtc ?? job.CreatedAtUtc,
-                job.CitizenName,
+                TurkishText.FormatEDevletCitizenName(job.SourceType, job.CitizenName),
                 job.CitizenPhone,
                 job.Title,
                 job.DueDateUtc,

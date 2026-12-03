@@ -56,7 +56,7 @@ internal static class JobSummaryResponseFactory
             job.IsProject,
             job.IsProjectCreatorRequested,
             job.IsProjectOwnerConfirmed,
-            job.CitizenName,
+            TurkishText.FormatEDevletCitizenName(job.SourceType, job.CitizenName),
             job.CitizenPhone,
             job.OwnerDepartmentId,
             ownerName,

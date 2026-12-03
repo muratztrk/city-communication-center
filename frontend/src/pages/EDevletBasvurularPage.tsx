@@ -235,7 +235,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
       .filter(row => isInScope(scope, row))
       .map(row => ({
         ...row,
-        citizenName: `${row.citizenFirstName} ${row.citizenLastName}`.trim(),
+        citizenName: toTitleCaseTr(`${row.citizenFirstName} ${row.citizenLastName}`.trim()),
         citizenRequestNo: citizenRequestNo(row),
         requestTitle: requestTitleOf(row),
       })),
@@ -654,7 +654,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                           <StackedFieldLabel className="md:hidden" top={t('social.citizenName', 'Vatandaş Adı')} bottom={t('jobs.detail.citizenPhone', 'Telefon No')} />
                         </div>
                         <div className="job-detail-field-row__value">
-                          <StackedFieldValue top={`${selected.citizenFirstName} ${selected.citizenLastName}`.trim() || '—'} bottom={formatCitizenPhoneDisplay(detail?.phoneNumbers?.[0] || selected.citizenPhone)} secondaryClassName="citizen-contact-phone-value" />
+                          <StackedFieldValue top={toTitleCaseTr(`${selected.citizenFirstName} ${selected.citizenLastName}`.trim()) || '—'} bottom={formatCitizenPhoneDisplay(detail?.phoneNumbers?.[0] || selected.citizenPhone)} secondaryClassName="citizen-contact-phone-value" />
                         </div>
                       </div>
                       {(detail?.email || selected.email)?.trim() ? (

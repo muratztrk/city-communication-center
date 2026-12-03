@@ -68,8 +68,8 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             .Select(entity => new EDevletBasvuruSummaryResponse(
                 entity.BasvuruId,
                 entity.TakipNo,
-                entity.CitizenFirstName,
-                entity.CitizenLastName,
+                TurkishText.ToTitleCase(entity.CitizenFirstName) ?? entity.CitizenFirstName,
+                TurkishText.ToTitleCase(entity.CitizenLastName) ?? entity.CitizenLastName,
                 entity.BasvuruTipi,
                 entity.Description,
                 entity.MahalleAdi,
@@ -97,8 +97,8 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
         rows.AddRange(notices.Select(entity => new EDevletBasvuruSummaryResponse(
             entity.BilgilendirmeIstegiId,
             string.Empty,
-            entity.Adi,
-            entity.Soyadi,
+            TurkishText.ToTitleCase(entity.Adi) ?? entity.Adi,
+            TurkishText.ToTitleCase(entity.Soyadi) ?? entity.Soyadi,
             EDevletCitizenRequestDefaults.InformationRequestType,
             entity.CancelledAtUtc.HasValue
                 ? EDevletCitizenRequestDefaults.InformationCancellationDescription
@@ -281,8 +281,8 @@ public sealed class GetEDevletBasvuruByIdQueryHandler : IQueryHandler<GetEDevlet
             basvuru.BasvuruId,
             basvuru.TakipNo,
             basvuru.CitizenTcKimlikNo,
-            basvuru.CitizenFirstName,
-            basvuru.CitizenLastName,
+            TurkishText.ToTitleCase(basvuru.CitizenFirstName) ?? basvuru.CitizenFirstName,
+            TurkishText.ToTitleCase(basvuru.CitizenLastName) ?? basvuru.CitizenLastName,
             basvuru.BasvuruTipi,
             basvuru.Description,
             basvuru.Email,
@@ -407,9 +407,9 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
             throw ValidationExceptionFactory.Field(nameof(request.BasvuruId), "Yalnizca onay bekleyen e-Devlet basvurulari is akisina alinabilir.");
         }
 
-        var citizenName = string.IsNullOrWhiteSpace(request.CitizenName)
+        var citizenName = TurkishText.ToTitleCase(string.IsNullOrWhiteSpace(request.CitizenName)
             ? $"{basvuru.CitizenFirstName} {basvuru.CitizenLastName}".Trim()
-            : request.CitizenName.Trim();
+            : request.CitizenName.Trim());
         var citizenPhone = string.IsNullOrWhiteSpace(request.CitizenPhone)
             ? DeserializePhones(basvuru.PhoneNumbersJson).FirstOrDefault()
             : request.CitizenPhone.Trim();
@@ -512,7 +512,7 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
             request.Priority,
             RequestType: JobRequestType.Citizen.ToString(),
             IsProject: false,
-            CitizenName: $"{notice.Adi} {notice.Soyadi}".Trim(),
+            CitizenName: TurkishText.ToTitleCase($"{notice.Adi} {notice.Soyadi}".Trim()),
             CitizenPhone: string.IsNullOrWhiteSpace(phone) ? null : phone,
             StartDateUtc: null,
             request.DueDateUtc,

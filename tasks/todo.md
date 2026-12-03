@@ -1,3 +1,11 @@
+## Round 1531 — ad, rozet, başlık, giden not
+
+- [x] Vatandaş Bilgi Listesi düzenlemede ad değişir; WhatsApp ve bağlı taleplere yazılır.
+- [x] e-Devlet Cevap Onayı sol menüde Onay Bekleyen rozeti gösterir.
+- [x] e-Devlet vatandaş adı kelime başı büyük yazılır.
+- [x] Sms Onayı ve e-Devlet Cevap Onayı detay başlıkları sayfa adıdır.
+- [x] Cevabı Gönder sonrası giden mesaj notu ve ileten görünür.
+
 ## Round 1530 — SMS ve e-Devlet onay metni
 
 - [x] Sms Onayı ve e-Devlet Cevap Onayı onay penceresi vatandaşa gönderileceğini yazar.

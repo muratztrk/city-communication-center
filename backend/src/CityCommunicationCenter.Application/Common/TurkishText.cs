@@ -23,6 +23,40 @@ public static class TurkishText
         return first + trimmed[1..];
     }
 
+    /// <summary>
+    /// Her kelimenin ilk harfi büyük, kalanı küçük. Türkçe i/ı dönüşümü uygulanır.
+    /// </summary>
+    public static string? ToTitleCase(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.IsNullOrWhiteSpace(value) ? value : null;
+        }
+
+        var chars = value.Trim().ToLower(Tr).ToCharArray();
+        var startOfWord = true;
+        for (var i = 0; i < chars.Length; i++)
+        {
+            if (char.IsLetter(chars[i]))
+            {
+                if (startOfWord)
+                {
+                    chars[i] = char.ToUpper(chars[i], Tr);
+                    startOfWord = false;
+                }
+
+                continue;
+            }
+
+            startOfWord = char.IsWhiteSpace(chars[i]) || chars[i] is '-' or '\'' or '/' or '(';
+        }
+
+        return new string(chars);
+    }
+
+    public static string? FormatEDevletCitizenName(JobSourceType sourceType, string? name) =>
+        sourceType == JobSourceType.EDevlet ? ToTitleCase(name) : name;
+
     public static bool ContainsIgnoreCase(string? haystack, string? needle)
     {
         if (string.IsNullOrWhiteSpace(needle))

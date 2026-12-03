@@ -161,6 +161,7 @@ export const queryKeys = {
     pendingCount: () => ['ccc', 'citizen-message-approvals', 'pending-count'] as const,
     /** Sms Onayı nav rozeti — Phone VT Mesaj Onayı Bekleyen (card #6a6b6824). */
     pendingSmsCount: () => ['ccc', 'citizen-message-approvals', 'pending-sms-count'] as const,
+    pendingEdevletCount: () => ['ccc', 'citizen-message-approvals', 'pending-edevlet-count'] as const,
   },
   izmirCbs: {
     all: ['ccc', 'izmir-cbs'] as const,

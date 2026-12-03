@@ -30,6 +30,7 @@ import { EDevletBasvurularPage } from './EDevletBasvurularPage'
 import { formatCitizenPhoneDisplay, formatCitizenRequestNumber, getCitizenGridStatusDateFooterClass, getCitizenGridStatusDateUtc, getCitizenRequestStatusLabel, getCitizenRequestStatusTone, isCitizenInProgressState, isCitizenProcessingReceivedOverdue, isCitizenProcessingReceivedState } from '../utils/citizenRequests'
 import { isOpenPlannedJob } from '../utils/plannedJob'
 import { looksLikePhone } from '../utils/phoneDisplay'
+import { toTitleCaseTr } from '../utils/textNormalization'
 import { wasJobOverdueWhenClosed } from '../utils/dateTimePicker'
 import { emitPageToast } from '../components/ui/pageToast'
 
@@ -95,7 +96,7 @@ function withEdevletRequests(
         socialMessageId: `edevlet-job-${job.jobId}`,
         channel: 'EDevlet',
         citizenHandle: job.citizenPhone ?? '',
-        citizenName: job.citizenName,
+        citizenName: job.citizenName ? toTitleCaseTr(job.citizenName) : job.citizenName,
         citizenPhone: job.citizenPhone,
         content: job.title,
         category: null,
@@ -119,7 +120,7 @@ function withEdevletRequests(
       socialMessageId: `edevlet-basvuru-${row.basvuruId}`,
       channel: 'EDevlet',
       citizenHandle: row.citizenPhone ?? '',
-      citizenName: `${row.citizenFirstName} ${row.citizenLastName}`.trim(),
+      citizenName: toTitleCaseTr(`${row.citizenFirstName} ${row.citizenLastName}`.trim()),
       citizenPhone: row.citizenPhone,
       content: row.description,
       category: null,

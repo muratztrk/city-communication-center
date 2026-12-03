@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using CityCommunicationCenter.Application.Abstractions.BelediyeSoap;
+using CityCommunicationCenter.Application.Common;
 using CityCommunicationCenter.Application.Abstractions.SocialMedia;
 using CityCommunicationCenter.Domain.Entities;
 using CityCommunicationCenter.Domain.Enums;
@@ -220,8 +221,8 @@ public sealed partial class BelediyeSoapOperations : IBelediyeSoapOperations
             CitizenRequestNumber = citizenRequestNumber,
             CitizenRequestNumberYear = year,
             CitizenTcKimlikNo = request.TcKimlikNo.Trim(),
-            CitizenFirstName = request.Adi.Trim(),
-            CitizenLastName = request.Soyadi.Trim(),
+            CitizenFirstName = TurkishText.ToTitleCase(request.Adi) ?? request.Adi.Trim(),
+            CitizenLastName = TurkishText.ToTitleCase(request.Soyadi) ?? request.Soyadi.Trim(),
             BasvuruTipi = NormalizeBasvuruTipi(request.BasvuruTipi),
             Description = request.BasvuruDetay.Trim(),
             Email = NullIfWhiteSpace(request.Eposta),

@@ -1,6 +1,7 @@
 using CityCommunicationCenter.Application.Abstractions;
 using CityCommunicationCenter.Application.Features.Social;
 using CityCommunicationCenter.Domain.Entities;
+using CityCommunicationCenter.Domain.Enums;
 using CityCommunicationCenter.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -104,6 +105,83 @@ public sealed class UpdateCitizenConversationProfileCommandTests
         Assert.Null(conversation.Street);
         Assert.Null(conversation.StreetNo);
         Assert.Null(conversation.OpenAddress);
+    }
+
+    [Fact]
+    public async Task Handle_RenamesLinkedCitizenJobsAndWhatsAppConversation()
+    {
+        await using var db = CreateDbContext();
+        await SeedAsync(db);
+        var whatsAppJobId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+        var phoneJobId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+        var edevletJobId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+        db.Jobs.AddRange(
+            new Job
+            {
+                JobId = whatsAppJobId,
+                TenantId = TenantId,
+                Title = "WhatsApp talebi",
+                RequestType = JobRequestType.Citizen,
+                SourceType = JobSourceType.SocialMessage,
+                CitizenName = "Gizem Kabalar",
+                CitizenPhone = "905422961615",
+            },
+            new Job
+            {
+                JobId = phoneJobId,
+                TenantId = TenantId,
+                Title = "Çağrı talebi",
+                RequestType = JobRequestType.Citizen,
+                SourceType = JobSourceType.Manual,
+                CitizenName = "Gizem Kabalar",
+                CitizenPhone = "+90 542 296 16 15",
+            },
+            new Job
+            {
+                JobId = edevletJobId,
+                TenantId = TenantId,
+                Title = "e-Devlet talebi",
+                RequestType = JobRequestType.Citizen,
+                SourceType = JobSourceType.EDevlet,
+                CitizenName = "GİZEM KABALAR",
+                CitizenPhone = "905422961615",
+            });
+        db.SocialMessages.Add(new SocialMessage
+        {
+            SocialMessageId = Guid.NewGuid(),
+            TenantId = TenantId,
+            Channel = SocialChannel.WhatsApp,
+            ExternalMessageId = "wamid.test",
+            CitizenHandle = "905422961615",
+            Content = "Merhaba",
+            CitizenConversationId = ConversationId,
+            JobId = whatsAppJobId,
+            ReceivedAtUtc = DateTimeOffset.UtcNow,
+        });
+        await db.SaveChangesAsync();
+
+        var handler = new UpdateCitizenConversationProfileCommandHandler(
+            db,
+            new TestTenantContextAccessor(new TenantContext(TenantId, null, null, null, true, "claims", null, true)));
+
+        var updated = await handler.Handle(
+            new UpdateCitizenConversationProfileCommand(
+                ConversationId,
+                CitizenName: "Yeni Ad",
+                CitizenPhone: null,
+                Label: null,
+                Neighborhood: null,
+                Street: null,
+                StreetNo: null,
+                OpenAddress: null,
+                AllowClear: true),
+            CancellationToken.None);
+
+        Assert.True(updated);
+        Assert.Equal("Yeni Ad", (await db.CitizenConversations.SingleAsync(c => c.CitizenConversationId == ConversationId)).CitizenName);
+        Assert.Equal("Yeni Ad", (await db.Jobs.SingleAsync(job => job.JobId == whatsAppJobId)).CitizenName);
+        Assert.Equal("Yeni Ad", (await db.Jobs.SingleAsync(job => job.JobId == phoneJobId)).CitizenName);
+        Assert.Equal("GİZEM KABALAR", (await db.Jobs.SingleAsync(job => job.JobId == edevletJobId)).CitizenName);
     }
 
     [Fact]

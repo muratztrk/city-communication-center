@@ -8,6 +8,12 @@ namespace CityCommunicationCenter.Application.Features.CitizenMessageApprovals;
 /// </summary>
 internal static class CitizenMessageApprovalAccess
 {
+    /// <summary>Mesaj Onayı'ndaki Mesajı Onayla, e-Devlet kaydını Cevap Onayı kuyruğuna alır.</summary>
+    public const string EDevletReplyQueuedAction = "CitizenEDevletReplyQueued";
+
+    /// <summary>e-Devlet Cevap Onayı'ndaki Cevabı Gönder.</summary>
+    public const string EDevletReplySentAction = "CitizenTerminalEdevletReplySent";
+
     public static bool CanAccessPage(ApplicationUser actor, bool smsDeliveryMode = false) =>
         smsDeliveryMode
             // Sms Onayı: Operator / CRM / SystemAdmin — Manager varsayılan yok (#6a6b6c8e).

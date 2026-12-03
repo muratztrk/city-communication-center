@@ -66,20 +66,42 @@ public sealed class ReleaseCitizenMessageApprovalCommandHandler : ICommandHandle
                 tracked.CitizenTerminalMessageReleasedAtUtc = DateTimeOffset.UtcNow;
             }
 
+            var eventTime = DateTimeOffset.UtcNow;
             _dbContext.AuditLogs.Add(new AuditLog
             {
                 AuditLogId = Guid.NewGuid(),
                 TenantId = tenantId,
                 EntityType = nameof(Job),
                 EntityId = job.JobId.ToString(),
-                Action = alreadySent ? "CitizenTerminalEdevletReplySent" : "CitizenMessageApprovalReleased",
+                Action = alreadySent
+                    ? CitizenMessageApprovalAccess.EDevletReplySentAction
+                    : "CitizenMessageApprovalReleased",
                 ActorUserId = actor.UserId,
                 ActorDisplayName = actor.DisplayName,
-                EventTimeUtc = DateTimeOffset.UtcNow,
+                EventTimeUtc = eventTime,
                 StatusAtEvent = job.Status.ToString(),
                 Notes = edevletNote,
                 Details = edevletNote,
             });
+            // İlk tıklama Mesaj Onayı'ndaki Mesajı Onayla'dır. Cevap Onayı listesi bu
+            // kaydı görünce talebi Onay Bekleyen'e alır; Cevabı Gönder ikinci tıklamadır.
+            if (!alreadySent)
+            {
+                _dbContext.AuditLogs.Add(new AuditLog
+                {
+                    AuditLogId = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    EntityType = nameof(Job),
+                    EntityId = job.JobId.ToString(),
+                    Action = CitizenMessageApprovalAccess.EDevletReplyQueuedAction,
+                    ActorUserId = actor.UserId,
+                    ActorDisplayName = actor.DisplayName,
+                    EventTimeUtc = eventTime,
+                    StatusAtEvent = job.Status.ToString(),
+                    Notes = edevletNote,
+                    Details = edevletNote,
+                });
+            }
             await _dbContext.SaveChangesAsync(cancellationToken);
             return true;
         }

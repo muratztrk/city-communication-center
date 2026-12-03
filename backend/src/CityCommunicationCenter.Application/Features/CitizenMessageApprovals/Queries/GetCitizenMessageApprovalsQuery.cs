@@ -48,12 +48,14 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
 
         // Yönetici "Vatandaşa Gönderilecek Mesaj Onayı" (whatsapp mode): WA + Çağrı.
         // Operatör "Sms Onayı" (phone mode): yalnız Phone; yönetici release sonrası (#6a6ee0ee).
-        // e-Devlet Cevap Onayı: terminal e-Devlet işleri, SMS gönderimi yok.
+        // e-Devlet Cevap Onayı: Mesaj Onayı'nda onaylanmış terminal e-Devlet işleri.
+        // Onaysız kayıt bu sayfada görünmez. SMS gönderimi yok.
         IQueryable<Job> q = edevletMode
             ? _dbContext.Jobs
                 .AsNoTracking()
                 .Where(j => j.TenantId == tenantId
                     && j.SourceType == JobSourceType.EDevlet
+                    && j.CitizenTerminalMessageReleasedAtUtc != null
                     && (j.Status == JobStatus.Completed
                         || j.Status == JobStatus.Cancelled
                         || (j.Status == JobStatus.Rejected && j.CancelReason != null)))
@@ -77,11 +79,37 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
         var scope = (request.Scope ?? "to-send").Trim().ToLowerInvariant();
         if (edevletMode)
         {
+            // Onay Bekleyen: bu release ile kuyruğa alınmış, cevabı henüz gönderilmemiş.
+            // Onaylanan: Cevabı Gönder yazılmış, ya da kuyruk kaydı olmayan eski gönderim.
             q = scope switch
             {
-                "sent" => q.Where(j => j.CitizenTerminalMessageReleasedAtUtc != null),
+                "sent" => q.Where(j =>
+                    _dbContext.AuditLogs.Any(a => a.TenantId == tenantId
+                        && a.EntityType == nameof(Job)
+                        && a.EntityId == j.JobId.ToString()
+                        && a.Action == CitizenMessageApprovalAccess.EDevletReplySentAction
+                        && j.CitizenTerminalMessageReleasedAtUtc != null
+                        && a.EventTimeUtc >= j.CitizenTerminalMessageReleasedAtUtc)
+                    || !_dbContext.AuditLogs.Any(a => a.TenantId == tenantId
+                        && a.EntityType == nameof(Job)
+                        && a.EntityId == j.JobId.ToString()
+                        && a.Action == CitizenMessageApprovalAccess.EDevletReplyQueuedAction
+                        && j.CitizenTerminalMessageReleasedAtUtc != null
+                        && a.EventTimeUtc >= j.CitizenTerminalMessageReleasedAtUtc)),
                 "all" => q,
-                _ => q.Where(j => j.CitizenTerminalMessageReleasedAtUtc == null),
+                _ => q.Where(j =>
+                    _dbContext.AuditLogs.Any(a => a.TenantId == tenantId
+                        && a.EntityType == nameof(Job)
+                        && a.EntityId == j.JobId.ToString()
+                        && a.Action == CitizenMessageApprovalAccess.EDevletReplyQueuedAction
+                        && j.CitizenTerminalMessageReleasedAtUtc != null
+                        && a.EventTimeUtc >= j.CitizenTerminalMessageReleasedAtUtc)
+                    && !_dbContext.AuditLogs.Any(a => a.TenantId == tenantId
+                        && a.EntityType == nameof(Job)
+                        && a.EntityId == j.JobId.ToString()
+                        && a.Action == CitizenMessageApprovalAccess.EDevletReplySentAction
+                        && j.CitizenTerminalMessageReleasedAtUtc != null
+                        && a.EventTimeUtc >= j.CitizenTerminalMessageReleasedAtUtc)),
             };
         }
         else if (smsMode)

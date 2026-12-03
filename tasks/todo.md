@@ -1,3 +1,8 @@
+## Round 1528 — e-Devlet cevap onayı kapısı
+
+- [x] e-Devlet talebi, Mesaj Onayı'nda Mesajı Onayla denmeden e-Devlet Cevap Onayı'na düşmez.
+- [x] Onay sonrası Onay Bekleyen; Cevabı Gönder sonrası Onaylanan.
+
 ## Round 1527 — etiket, yazdır, mesaj onayı
 
 - [x] Vatandaş Talepleri'nde e-Devlet Talep Etiketi kapalı.

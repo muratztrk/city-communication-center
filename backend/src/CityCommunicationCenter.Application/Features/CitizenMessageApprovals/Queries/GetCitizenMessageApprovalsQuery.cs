@@ -63,7 +63,7 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
                 && (j.Status == JobStatus.Completed
                     || j.Status == JobStatus.Cancelled
                     || (j.Status == JobStatus.Rejected && j.CancelReason != null))
-                && _dbContext.SocialMessages.Any(m => m.TenantId == tenantId
+                && (_dbContext.SocialMessages.Any(m => m.TenantId == tenantId
                     && m.CitizenRequestNumber != null
                     && (whatsappOnly
                         ? (m.Channel == SocialChannel.WhatsApp || m.Channel == SocialChannel.Phone)
@@ -71,7 +71,8 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
                             ? m.Channel == SocialChannel.Phone
                             : (m.Channel == SocialChannel.WhatsApp || m.Channel == SocialChannel.Phone))
                     && (m.JobId == j.JobId
-                        || (j.SourceRefId.HasValue && m.SocialMessageId == j.SourceRefId.Value))));
+                        || (j.SourceRefId.HasValue && m.SocialMessageId == j.SourceRefId.Value)))
+                    || (!smsMode && j.SourceType == JobSourceType.EDevlet)));
 
         var scope = (request.Scope ?? "to-send").Trim().ToLowerInvariant();
         if (edevletMode)
@@ -191,7 +192,7 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
             .Select(d => new { d.DepartmentId, d.Name })
             .ToDictionaryAsync(d => d.DepartmentId, d => d.Name, cancellationToken);
 
-        var edevletNumbers = edevletMode
+        var edevletNumbers = edevletMode || jobs.Any(job => job.SourceType == JobSourceType.EDevlet)
             ? await LoadEdevletRequestNumbersAsync(tenantId, jobIds, sourceRefIds, cancellationToken)
             : new Dictionary<Guid, (int? Number, int? Year)>();
 
@@ -199,7 +200,7 @@ public sealed class GetCitizenMessageApprovalsQueryHandler
         foreach (var job in jobs)
         {
             messageByJobId.TryGetValue(job.JobId, out var message);
-            if (message is null && !edevletMode)
+            if (message is null && job.SourceType != JobSourceType.EDevlet)
             {
                 continue;
             }

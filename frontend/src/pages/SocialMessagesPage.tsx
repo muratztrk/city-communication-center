@@ -963,7 +963,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
                           selectedName={message.category}
                           emptyLabel={t('whatsapp.requestTagsGridEmpty', 'Etiketler')}
                           matchTriggerWidth
-                          disabled={message.socialMessageId.startsWith('edevlet-job-') || (linkedJob != null && !isCitizenProcessingReceivedState({
+                          disabled={message.channel === 'EDevlet' || message.socialMessageId.startsWith('edevlet-job-') || (linkedJob != null && !isCitizenProcessingReceivedState({
                             status: linkedJob.status,
                             dueDateUtc: message.dueDateUtc ?? linkedJob.dueDateUtc ?? null,
                             taskCount: linkedJob.taskCount ?? 0,

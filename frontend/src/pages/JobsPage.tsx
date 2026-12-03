@@ -3218,7 +3218,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                     {t('citizenMessageApproval.actions.changeStatus', 'Talep Durumunu Değiştir')}
                   </Button>
                 ) : null}
-                {!messageApprovalActions ? (
+                {!messageApprovalActions && !isEdevletDetail ? (
                   <Button
                     type="button"
                     size="lg"

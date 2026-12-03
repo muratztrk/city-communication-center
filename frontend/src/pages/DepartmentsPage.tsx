@@ -193,9 +193,17 @@ export function DepartmentsPage() {
     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p>
       <ul className="max-h-48 space-y-1.5 overflow-y-auto text-sm text-slate-800 [scrollbar-gutter:stable]">
-        {[...names].sort(localeCompareTr).map(name => (
-          <li key={name} className={`leading-snug font-semibold ${tone === 'new' ? 'text-emerald-600' : 'text-slate-950'}`}>{name}</li>
-        ))}
+        {[...names].sort(localeCompareTr).map(name => {
+          const splitAt = tone === 'new' ? name.indexOf(' (') : -1
+          const departmentName = splitAt >= 0 ? name.slice(0, splitAt) : name
+          const userSuffix = splitAt >= 0 ? name.slice(splitAt) : ''
+          return (
+            <li key={name} className={`leading-snug font-semibold ${tone === 'new' ? '' : 'text-slate-950'}`}>
+              <span className={tone === 'new' ? 'text-emerald-600' : undefined}>{departmentName}</span>
+              {userSuffix ? <span className="text-slate-950">{userSuffix}</span> : null}
+            </li>
+          )
+        })}
       </ul>
     </div>
   )

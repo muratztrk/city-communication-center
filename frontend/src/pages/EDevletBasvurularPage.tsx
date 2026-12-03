@@ -1,4 +1,4 @@
-import { Check, ClipboardList, FileText, Info, MapPin, Paperclip, Printer, Search, X } from 'lucide-react'
+import { Check, ClipboardList, FileText, Info, MapPin, Paperclip, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -34,7 +34,6 @@ import { formatCitizenPhoneDisplay } from '../utils/citizenRequests'
 import { DetailModalTitle } from '../utils/detailModalTitle'
 import { getChannelLabelColor } from '../utils/channelColors'
 import { getLocale, getPriorityColorClass, getPriorityLabel, getSocialChannelLabel } from '../utils/localization'
-import { printHtmlDocument } from '../utils/printDocument'
 import { formatInformationNeighborhoods } from '../data/izmir-locations'
 import { formatEdevletAddressNote, normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
 
@@ -85,28 +84,6 @@ function formatBasvuruTipi(value: string | null | undefined) {
 function citizenRequestNo(row: Pick<EDevletBasvuruSummary, 'citizenRequestNumber' | 'citizenRequestNumberYear'>) {
   if (!row.citizenRequestNumber || !row.citizenRequestNumberYear) return ''
   return `VT-${row.citizenRequestNumberYear}-${row.citizenRequestNumber}`
-}
-
-function escapePrint(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-}
-
-function printPendingBasvuru(row: EDevletBasvuruSummary) {
-  const lines: Array<[string, string]> = [
-    ['Talep No', citizenRequestNo(row) || '—'],
-    ['Başlık', requestTitleOf(row)],
-    ['Vatandaş', `${row.citizenFirstName} ${row.citizenLastName}`.trim() || '—'],
-    ['Telefon', row.citizenPhone?.trim() || '—'],
-    ['E-posta', row.email?.trim() || '—'],
-    ['Açıklama', requestDescriptionOf(row).trim() || '—'],
-  ]
-  const body = lines
-    .map(([label, value]) => `<tr><th>${escapePrint(label)}</th><td>${escapePrint(value)}</td></tr>`)
-    .join('')
-  printHtmlDocument(`<h1>${escapePrint(requestTitleOf(row))}</h1><table>${body}</table>`)
 }
 
 function canApprove(row: EDevletBasvuruSummary) {
@@ -626,17 +603,6 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                     {t('jobs.actions.approveOwner', 'Onayla')}
                   </Button>
                 ) : null}
-                <Button
-                  type="button"
-                  size="lg"
-                  variant="ghost"
-                  className="detail-print-action inline-flex items-center gap-1.5 text-slate-700 hover:bg-slate-100"
-                  onClick={() => printPendingBasvuru(selected)}
-                  aria-label={t('common.print', 'Yazdır')}
-                >
-                  <Printer className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  {t('common.print', 'Yazdır')}
-                </Button>
                 <button type="button" onClick={closeSelected} className="detail-modal-header-close flex size-9 items-center justify-center rounded-full bg-red-500 text-white shadow transition-colors hover:bg-red-600" aria-label={t('common.close', 'Kapat')}>
                   <X className="size-5" />
                 </button>

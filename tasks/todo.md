@@ -1,3 +1,10 @@
+## Round 1527 — etiket, yazdır, mesaj onayı
+
+- [x] Vatandaş Talepleri'nde e-Devlet Talep Etiketi kapalı.
+- [x] e-Devlet ve e-Devlet Cevap Onayı detayında Yazdır yok.
+- [x] Mesaj Onayı tamamlanan ve iptal edilen e-Devlet taleplerini de listeler.
+- [x] Anlık LDAP'da birim adı yeşil, kullanıcılar değil.
+
 ## Round 1526 — tüm mahalle ve yeşil LDAP
 
 - [x] Tüm mahalleler seçiliyse Bilgi İstenen Mahalleler değeri Tümü.

@@ -23,6 +23,7 @@ import { ScopeChipButton } from '../components/ui/ScopeChipButton'
 import { shortenBannerChipLabel } from '../utils/bannerChipLabel'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { formatInformationNeighborhoods } from '../data/izmir-locations'
 import { invalidateJobs, invalidateSocialMessages, invalidateTasks } from '../api/cacheInvalidation'
 import { queryKeys } from '../api/queryKeys'
 import { getActiveDepartmentId } from '../api/http'
@@ -3372,7 +3373,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         label: t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler'),
                         value: (
                           <span className="block max-h-[10lh] overflow-y-auto font-semibold text-orange-600">
-                            {detail.neighborhood?.trim() ? toTitleCaseTr(detail.neighborhood) : t('common.none', '—')}
+                            {toTitleCaseTr(formatInformationNeighborhoods(detail.neighborhood) ?? '') || t('common.none', '—')}
                           </span>
                         ),
                       }] : []),

@@ -365,6 +365,25 @@ export function getSavedDistrictId(): string {
   return normalizeDistrictId(localStorage.getItem(MUNICIPALITY_DISTRICT_KEY)) ?? 'tire'
 }
 
+function neighborhoodMatchKey(value: string) {
+  return value
+    .trim()
+    .toLocaleLowerCase('tr')
+    .replace(/\s+mahallesi$/, '')
+    .replace(/\s+/g, ' ')
+}
+
+/** e-Devlet bilgilendirmede katalogdaki her mahalle seçiliyse liste yerine Tümü. */
+export function formatInformationNeighborhoods(value: string | null | undefined): string | null {
+  const raw = value?.trim()
+  if (!raw) return null
+  const selected = new Set(raw.split(',').map(neighborhoodMatchKey).filter(Boolean))
+  const districtId = typeof localStorage === 'undefined' ? 'tire' : getSavedDistrictId()
+  const catalog = IZMIR_DISTRICTS.find(item => item.id === districtId)?.neighborhoods ?? []
+  if (catalog.length === 0 || selected.size < catalog.length) return raw
+  return catalog.every(name => selected.has(neighborhoodMatchKey(name))) ? 'Tümü' : raw
+}
+
 export function getDistrictName(districtId: string): string {
   return IZMIR_DISTRICTS.find(d => d.id === districtId)?.name ?? 'Tire'
 }

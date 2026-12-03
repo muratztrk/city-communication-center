@@ -189,12 +189,12 @@ export function DepartmentsPage() {
     left.localeCompare(right, 'tr', { sensitivity: 'base' })
 
   /** Kullanıcı LDAP popup'larındaki iç liste kutusu — birim adları (card #1862). */
-  const renderLdapDepartmentList = (title: string, names: string[]) => (
+  const renderLdapDepartmentList = (title: string, names: string[], tone: 'default' | 'new' = 'default') => (
     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p>
       <ul className="max-h-48 space-y-1.5 overflow-y-auto text-sm text-slate-800 [scrollbar-gutter:stable]">
         {[...names].sort(localeCompareTr).map(name => (
-          <li key={name} className="leading-snug font-semibold text-slate-950">{name}</li>
+          <li key={name} className={`leading-snug font-semibold ${tone === 'new' ? 'text-emerald-600' : 'text-slate-950'}`}>{name}</li>
         ))}
       </ul>
     </div>
@@ -289,6 +289,7 @@ export function DepartmentsPage() {
             const users = usersByDepartment.get(name.toLocaleLowerCase('tr')) ?? []
             return users.length ? `${name} (${[...users].sort(localeCompareTr).join(', ')})` : name
           }),
+          'new',
         ),
         confirmLabel: t('common.exit', 'Çıkış'),
         hideCancel: true,

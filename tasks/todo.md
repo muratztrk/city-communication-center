@@ -1,3 +1,8 @@
+## Round 1526 — tüm mahalle ve yeşil LDAP
+
+- [x] Tüm mahalleler seçiliyse Bilgi İstenen Mahalleler değeri Tümü.
+- [x] Anlık LDAP yeni birim satırı yeşil.
+
 ## Round 1525 — gelen bilgilendirme aksiyonu
 
 - [x] Birime gelen bilgilendirme detayında Yönetici Notu yok.

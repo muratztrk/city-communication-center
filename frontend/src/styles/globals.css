@@ -3316,6 +3316,10 @@
     color: white;
   }
 
+  .app-content-shell .citizen-directory-table .citizen-directory-name-input {
+    font-size: 0.9rem;
+  }
+
   .my-requests-table thead,
   .incoming-requests-table thead,
   .department-tasks-table thead,

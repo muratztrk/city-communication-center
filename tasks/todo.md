@@ -1,3 +1,8 @@
+## Round 1533 — ad kutusu punto, e-Devlet başlık harfi
+
+- [x] Vatandaş Bilgi Listesi düzenlemede ad kutusu `0.9rem`.
+- [x] e-Devlet Cevap Onayı detay başlığı büyük harfe çevrilmez.
+
 ## Round 1532 — onay bekleyen görev eki
 
 - [x] Sms Onayı ve e-Devlet Cevap Onayı Onay Bekleyen detayında Görev Ekleri ve Ekle yoktur.

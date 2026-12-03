@@ -611,6 +611,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
             : isSms
               ? t('nav.smsDeliveryApproval', 'Sms Onayı')
               : undefined}
+          preserveDetailTitleCase={isEdevlet}
           onNotificationDetailClose={() => setDetailJobId(null)}
           hideMessageApprovalPendingFields={scope === 'toSend' && !isSms}
           hideTaskAttachments={scope === 'toSend' && (isSms || isEdevlet)}

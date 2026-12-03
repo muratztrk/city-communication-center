@@ -793,6 +793,8 @@ interface JobsPageProps {
   detailContextOverride?: 'incoming' | 'social' | 'returned' | 'edevlet'
   /** Mesaj onayı detayında sayfa adını başlık yapar. */
   detailTitle?: string
+  /** e-Devlet Cevap Onayı başlığında küçük e korunur; masaüstü ALL CAPS uygulanmaz. */
+  preserveDetailTitleCase?: boolean
   onNotificationDetailClose?: () => void
   /** Detay aksiyonu listeyi yenilesin (Birime Gelen Plana Al, #6ad1f48b). */
   onDetailMutated?: () => void
@@ -833,7 +835,7 @@ interface JobsPageProps {
   }
 }
 
-export function JobsPage({ fixedScope, mode = 'external', notificationJobId, detailOnly = false, detailContextOverride, detailTitle, onNotificationDetailClose, onDetailMutated, onReturnedForwardSuccess, onReturnedCancelSuccess, onChangeStatusToInProgress, messageApprovalActions, hideMessageApprovalPendingFields = false, hideTaskAttachments = false, detailRefreshToken = 0, showRequestInfoCitizenOutbound = false, socialActions }: JobsPageProps) {
+export function JobsPage({ fixedScope, mode = 'external', notificationJobId, detailOnly = false, detailContextOverride, detailTitle, preserveDetailTitleCase = false, onNotificationDetailClose, onDetailMutated, onReturnedForwardSuccess, onReturnedCancelSuccess, onChangeStatusToInProgress, messageApprovalActions, hideMessageApprovalPendingFields = false, hideTaskAttachments = false, detailRefreshToken = 0, showRequestInfoCitizenOutbound = false, socialActions }: JobsPageProps) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const { user } = useAuth()
@@ -3070,7 +3072,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
             {/* Fixed header */}
             <div className={`detail-modal-header-layout detail-modal-header-mobile detail-modal-header-mobile--actions-grid shrink-0 ${isRequestDetailContext ? 'my-request-detail-header px-6 py-3' : 'border-b border-slate-100 px-4 py-2'}`}>
               <div className="detail-modal-header-title min-w-0">
-                <div className={isRequestDetailContext ? `my-request-detail-header__title${isEdevletDetail ? ' my-request-detail-header__title--preserve-case' : ''}` : 'text-[0.75rem] font-extrabold uppercase tracking-[0.18em] text-slate-600'}>
+                <div className={isRequestDetailContext ? `my-request-detail-header__title${isEdevletDetail || preserveDetailTitleCase ? ' my-request-detail-header__title--preserve-case' : ''}` : 'text-[0.75rem] font-extrabold uppercase tracking-[0.18em] text-slate-600'}>
                   {isRequestDetailContext ? <DetailModalTitle title={detailHeaderTitle} /> : detailHeaderTitle}
                 </div>
               </div>

@@ -510,7 +510,7 @@ export function CitizenDirectoryPage() {
                     {isEditing ? (
                       <input
                         type="text"
-                        className="field-input w-full min-w-[9rem] text-xs"
+                        className="field-input citizen-directory-name-input w-full min-w-[9rem]"
                         maxLength={200}
                         value={addressDraft.citizenName}
                         placeholder={t('citizenDirectory.columns.name', 'Vatandaş Adı')}

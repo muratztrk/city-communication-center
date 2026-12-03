@@ -690,7 +690,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                           {isCancellationRequest(selected) ? null : (
                             <div className="job-detail-field-row job-detail-field-row--request-info">
                               <div className="job-detail-field-row__label">{t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler')}</div>
-                              <div className="job-detail-field-row__value font-semibold text-orange-600">{selected.informationNeighborhoods?.trim() ? toTitleCaseTr(selected.informationNeighborhoods) : t('common.none', '—')}</div>
+                              <div className="job-detail-field-row__value max-h-[10lh] overflow-y-auto font-semibold text-orange-600">{selected.informationNeighborhoods?.trim() ? toTitleCaseTr(selected.informationNeighborhoods) : t('common.none', '—')}</div>
                             </div>
                           )}
                           <div className="job-detail-field-row job-detail-field-row--request-info">

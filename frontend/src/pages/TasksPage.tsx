@@ -405,6 +405,11 @@ function formatTaskJobDisplayNumber(
   locale = 'tr',
 ): string {
   if (task.jobSourceType === 'Routine') return '—'
+  if (task.jobSourceType === 'EDevlet' && task.citizenRequestNumber != null) {
+    const year = task.citizenRequestNumberYear
+      ?? (task.jobCreatedAtUtc ? new Date(task.jobCreatedAtUtc).getFullYear() : new Date().getFullYear())
+    return `VT-${year}-${task.citizenRequestNumber}`
+  }
   if (isCitizenRequestJob({ requestType: task.jobRequestType, sourceType: task.jobSourceType })) {
     const social = socialByJobId?.get(task.jobId)
     return formatCitizenRequestNumber(
@@ -432,6 +437,7 @@ const TASK_SEARCH_COLUMN_KEYS = [
 ] as const
 
 function getCitizenTaskChannel(task: Task, socialByJobId: Map<string, SocialMessage>): string {
+  if (task.jobSourceType === 'EDevlet') return 'EDevlet'
   return socialByJobId.get(task.jobId)?.channel ?? 'WhatsApp'
 }
 
@@ -2490,6 +2496,19 @@ const pageKicker = isMyTasksView
                                 </span>
                               ),
                             },
+                            ...((parentJobDetail?.title ?? taskDetail.jobTitle ?? '').toLocaleLowerCase('tr').includes('bilgilendirilme')
+                              && (parentJobDetail?.sourceType === 'EDevlet' || taskDetail.jobSourceType === 'EDevlet')
+                              ? [{
+                                  label: t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon'),
+                                  value: (
+                                    <span className={`font-semibold ${(parentJobDetail?.title ?? taskDetail.jobTitle ?? '').toLocaleLowerCase('tr').includes('iptal') ? 'text-red-600' : 'text-emerald-600'}`}>
+                                      {(parentJobDetail?.title ?? taskDetail.jobTitle ?? '').toLocaleLowerCase('tr').includes('iptal')
+                                        ? t('edevletBasvurular.removePhoneFromSms', 'SMS sisteminden vatandaşımızın telefon numarası çıkarılmalıdır.')
+                                        : t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}
+                                    </span>
+                                  ),
+                                }]
+                              : []),
                             ...(() => {
                               const isCompletedTask = taskDetail.currentStatus === 'Completed'
                               const isCancelledTask = taskDetail.currentStatus === 'Cancelled' || taskDetail.currentStatus === 'Rejected'

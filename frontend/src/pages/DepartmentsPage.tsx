@@ -217,7 +217,19 @@ export function DepartmentsPage() {
 
     try {
       // physicalDeliveryOfficeName listesi — OU yok (card #1838).
-      const departmentNames = await api.listDirectoryDepartments()
+      const [departmentNames, directoryUsers] = await Promise.all([
+        api.listDirectoryDepartments(),
+        api.listDirectoryUsers().catch(() => [] as DirectoryUserLookup[]),
+      ])
+      const usersByDepartment = new Map<string, string[]>()
+      for (const directoryUser of directoryUsers) {
+        const departmentKey = directoryUser.department?.trim().toLocaleLowerCase('tr')
+        const displayName = directoryUser.displayName?.trim()
+        if (!departmentKey || !displayName) continue
+        const names = usersByDepartment.get(departmentKey) ?? []
+        if (!names.includes(displayName)) names.push(displayName)
+        usersByDepartment.set(departmentKey, names)
+      }
       const foundNamesByKey = new Map<string, string>()
       const listedResults: DirectoryUserLookup[] = []
 
@@ -273,7 +285,10 @@ export function DepartmentsPage() {
         message: t('departments.pullAllLdapSuccess', { count: newNames.length }),
         details: renderLdapDepartmentList(
           t('departments.pullAllLdapListedTitle', { count: newNames.length }),
-          newNames,
+          newNames.map(name => {
+            const users = usersByDepartment.get(name.toLocaleLowerCase('tr')) ?? []
+            return users.length ? `${name} (${[...users].sort(localeCompareTr).join(', ')})` : name
+          }),
         ),
         confirmLabel: t('common.exit', 'Çıkış'),
         hideCancel: true,

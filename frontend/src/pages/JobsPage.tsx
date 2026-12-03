@@ -3368,7 +3368,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                       ...(isEdevletDetail && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') && !detail.title.toLocaleLowerCase('tr').includes('iptal') ? [{
                         label: t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler'),
                         value: (
-                          <span className="font-semibold text-orange-600">
+                          <span className="block max-h-[10lh] overflow-y-auto font-semibold text-orange-600">
                             {detail.neighborhood?.trim() ? toTitleCaseTr(detail.neighborhood) : t('common.none', '—')}
                           </span>
                         ),
@@ -3697,16 +3697,16 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                     })()}
                   </div>
                 </div>
-                {isRequestDetailContext && canManageCoordination && !(isEdevletDetail && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme')) && (
-                  <div className={`my-request-detail-bottom mt-4 grid gap-4 ${isIncomingRequestDetail ? 'my-request-detail-bottom--incoming ' : ''}${showManagerNoteColumn ? 'lg:grid-cols-3 my-request-detail-bottom--three-cards' : 'lg:grid-cols-2 my-request-detail-bottom--attachments-only'}`}>
+                {isRequestDetailContext && canManageCoordination && (!(detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme')) || showManagerNoteColumn) && (
+                  <div className={`my-request-detail-bottom mt-4 grid gap-4 ${isIncomingRequestDetail ? 'my-request-detail-bottom--incoming ' : ''}${detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') ? '' : showManagerNoteColumn ? 'lg:grid-cols-3 my-request-detail-bottom--three-cards' : 'lg:grid-cols-2 my-request-detail-bottom--attachments-only'}`}>
                     {/* Adres Bilgileri — talep oluştururken girilen opsiyonel adres alanları (card 442).
                         Section header Taleplerim detay ile aynı ikon + tipografi (MyRequestSectionHeading). */}
-                    <div className="my-request-detail-card rounded-xl border border-slate-200 bg-white p-4">
+                    {detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') ? null : <div className="my-request-detail-card rounded-xl border border-slate-200 bg-white p-4">
                       <MyRequestSectionHeading icon={MapPin}>
                         {t('address.detailSectionTitle', 'Adres Bilgileri')}
                       </MyRequestSectionHeading>
                       {renderJobAddressInfo(detail)}
-                    </div>
+                    </div>}
                     {/* 3. sütun: Yönetici Notu — aktif gelen/giden talepte yönetici tarafından düzenlenebilir. */}
                     {showManagerNoteColumn && (
                       <div className="my-request-detail-card rounded-xl border border-slate-200 bg-white p-4">
@@ -3757,6 +3757,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                       const isTerminalRequestStatus = detail.status === 'Completed' || detail.status === 'Cancelled' || detail.status === 'Rejected'
                       const showAttachmentLockNotice = !canEditJobAttachments && !isDepartmentOutgoingView
                         && (isRequestDetailContext ? isTerminalRequestStatus : !isPreApprovalStatus(detail.status))
+                      if (detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme')) return null
                       return (
                         <div className="my-request-detail-card my-request-detail-card--attachments rounded-xl border border-slate-200 bg-white p-4">
                           <MyRequestSectionHeading icon={Paperclip}>
@@ -3872,7 +3873,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
             </section>}
 
             {/* Yöneticisi/koordinasyon yetkisi olmayan kullanıcılar için ikinci satır standart iki kolon tasarımı. */}
-            {isRequestDetailContext && !canManageCoordination && !(isEdevletDetail && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme')) && (() => {
+            {isRequestDetailContext && !canManageCoordination && !(detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme')) && (() => {
               // Incoming talepte kilit uyarısı yalnızca talep kapandığında gösterilir (card 632).
               const showAttachmentLockNotice = detail.status === 'Completed' || detail.status === 'Cancelled' || detail.status === 'Rejected'
               const requestAttachmentLockText = detail.status === 'Completed'

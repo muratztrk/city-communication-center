@@ -223,6 +223,8 @@ export interface Task {
   neighborhood?: string | null;
   street?: string | null;
   streetNo?: string | null;
+  citizenRequestNumber?: number | null;
+  citizenRequestNumberYear?: number | null;
 }
 
 export interface TaskDetail {

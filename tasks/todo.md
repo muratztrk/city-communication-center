@@ -1,3 +1,11 @@
+## Round 1523 — mahalle kaydırma, görev ikonu, LDAP kullanıcı
+
+- [x] Bilgi İstenen Mahalleler 10 satırı geçince kayar.
+- [x] Birime gelen bilgilendirme detayında adres ve ek kutusu yok.
+- [x] Görev listesinde e-Devlet ikonu ve VT numarası.
+- [x] Görev detayında Alınacak Aksiyon, Görevi Yapan'ın altında.
+- [x] Anlık LDAP yeni birim satırında kullanıcılar parantez içinde.
+
 ## Round 1522 — e-Devlet cevap chip, mahalle yazımı, adres kutusu
 
 - [x] e-Devlet Cevap Onayı chip'leri Onay Bekleyen ve Onaylanan.

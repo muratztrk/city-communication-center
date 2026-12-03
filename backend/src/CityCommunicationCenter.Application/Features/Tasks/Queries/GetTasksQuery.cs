@@ -98,7 +98,7 @@ public sealed class GetTasksQueryHandler : IQueryHandler<GetTasksQuery, IReadOnl
             _ => tasks
         };
 
-        return await tasks
+        var rows = await tasks
             .OrderByDescending(task => task.CreatedAtUtc)
             .Select(task => new TaskSummaryResponse(
                 task.TaskId,
@@ -249,6 +249,61 @@ public sealed class GetTasksQueryHandler : IQueryHandler<GetTasksQuery, IReadOnl
                     .Select(job => job.StreetNo)
                     .FirstOrDefault()))
             .ToListAsync(cancellationToken);
+        return await AttachEdevletCitizenRequestNumbersAsync(tenantId, rows, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<TaskSummaryResponse>> AttachEdevletCitizenRequestNumbersAsync(
+        Guid tenantId,
+        List<TaskSummaryResponse> rows,
+        CancellationToken cancellationToken)
+    {
+        var jobIds = rows
+            .Where(row => row.JobSourceType == nameof(JobSourceType.EDevlet))
+            .Select(row => row.JobId)
+            .Distinct()
+            .ToArray();
+        if (jobIds.Length == 0)
+        {
+            return rows;
+        }
+
+        var numbers = new Dictionary<Guid, (int? Number, int? Year)>();
+        var basvurular = await _dbContext.EDevletBasvurular
+            .AsNoTracking()
+            .Where(entity => entity.TenantId == tenantId
+                && entity.JobId.HasValue
+                && jobIds.Contains(entity.JobId.Value)
+                && entity.CitizenRequestNumber != null)
+            .Select(entity => new { JobId = entity.JobId!.Value, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .ToListAsync(cancellationToken);
+        foreach (var entity in basvurular)
+        {
+            numbers[entity.JobId] = (entity.CitizenRequestNumber, entity.CitizenRequestNumberYear);
+        }
+
+        var notices = await _dbContext.BilgilendirmeIstekleri
+            .AsNoTracking()
+            .Where(entity => entity.TenantId == tenantId
+                && entity.JobId.HasValue
+                && jobIds.Contains(entity.JobId.Value)
+                && entity.CitizenRequestNumber != null)
+            .Select(entity => new { JobId = entity.JobId!.Value, entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .ToListAsync(cancellationToken);
+        foreach (var entity in notices)
+        {
+            numbers.TryAdd(entity.JobId, (entity.CitizenRequestNumber, entity.CitizenRequestNumberYear));
+        }
+
+        if (numbers.Count == 0)
+        {
+            return rows;
+        }
+
+        return rows
+            .Select(row => numbers.TryGetValue(row.JobId, out var number)
+                ? row with { CitizenRequestNumber = number.Number, CitizenRequestNumberYear = number.Year }
+                : row)
+            .ToList();
     }
 
     private async Task<ApplicationUser?> ResolveActorAsync(

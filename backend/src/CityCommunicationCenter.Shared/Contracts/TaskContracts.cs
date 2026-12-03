@@ -116,7 +116,9 @@ public sealed record TaskSummaryResponse(
     DateTimeOffset? JobTargetApprovedAtUtc = null,
     string? Neighborhood = null,
     string? Street = null,
-    string? StreetNo = null);
+    string? StreetNo = null,
+    int? CitizenRequestNumber = null,
+    int? CitizenRequestNumberYear = null);
 
 public sealed record ApprovalStepResponse(
     Guid ApprovalId,

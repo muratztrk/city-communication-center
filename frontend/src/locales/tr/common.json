@@ -1145,6 +1145,7 @@
     "kicker": "Vatandaş Talepleri",
     "title": "Sms Onayı",
     "subtitle": "Çağrı talebi ile gelen talepleri Sms aracılığıyla vatandaşları bilgilendirin.",
+    "releaseConfirm": "Mesajı onayladığınızda, vatandaşımıza iletilmek üzere talebin durumu ve notu gönderilecektir.",
     "emptyToSend": "Sms ile bilgilendirilecek çağrı talebi bulunmamaktadır.",
     "emptySent": "Sms ile bilgilendirilecek çağrı talebi bulunmamaktadır.",
     "emptyAll": "Sms ile bilgilendirilecek çağrı talebi bulunmamaktadır.",

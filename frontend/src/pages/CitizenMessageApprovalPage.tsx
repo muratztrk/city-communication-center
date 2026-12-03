@@ -287,10 +287,15 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
       compactActions: true,
       compactActionsLarge: true,
       messageClassName: 'text-justify',
-      message: t(
-        'citizenMessageApproval.releaseConfirm',
-        'Mesajı onayladığınızda, kurumunuz operatörüne, vatandaşımıza iletilmek üzere talebin durumu ve notu gönderilecektir.',
-      ),
+      message: isSms || isEdevlet
+        ? t(
+            'smsDeliveryApproval.releaseConfirm',
+            'Mesajı onayladığınızda, vatandaşımıza iletilmek üzere talebin durumu ve notu gönderilecektir.',
+          )
+        : t(
+            'citizenMessageApproval.releaseConfirm',
+            'Mesajı onayladığınızda, kurumunuz operatörüne, vatandaşımıza iletilmek üzere talebin durumu ve notu gönderilecektir.',
+          ),
       confirmLabel: t('citizenMessageApproval.actions.release', 'Mesajı Onayla'),
       cancelLabel: t('common.dismiss', 'Vazgeç'),
       variant: 'success',

@@ -1,3 +1,7 @@
+## Round 1530 — SMS ve e-Devlet onay metni
+
+- [x] Sms Onayı ve e-Devlet Cevap Onayı onay penceresi vatandaşa gönderileceğini yazar.
+
 ## Round 1529 — e-Devlet vatandaş SMS
 
 - [x] e-Devlet, İşleme Alındı / Yapılmakta / Plana Alındı olunca çağrı SMS şablonunu gönderir.

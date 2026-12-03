@@ -1137,6 +1137,7 @@
     "kicker": "Citizen Requests",
     "title": "SMS Approval",
     "subtitle": "Notify citizens by SMS for requests received via call.",
+    "releaseConfirm": "When you approve the message, the request status and note will be sent to the citizen.",
     "emptyToSend": "There is no call request awaiting SMS notification.",
     "emptySent": "There is no call request awaiting SMS notification.",
     "emptyAll": "There is no call request awaiting SMS notification.",

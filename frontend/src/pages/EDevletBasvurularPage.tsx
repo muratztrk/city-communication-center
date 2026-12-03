@@ -72,7 +72,7 @@ const SCOPE_FILTERS: Array<{ value: BasvuruScope; labelKey: string; fallback: st
   { value: 'all', labelKey: 'edevletBasvurular.scope.all', fallback: 'Tümü', chipClass: 'scope-chip--all' },
 ]
 
-const SEARCH_COLUMN_KEYS = ['citizenRequestNo', 'citizenName', 'requestTitle', 'basvuruTipi', 'description'] as const
+const SEARCH_COLUMN_KEYS = ['citizenRequestNo', 'citizenName', 'citizenPhone', 'requestTitle', 'basvuruTipi', 'description'] as const
 
 function formatBasvuruTipi(value: string | null | undefined) {
   const folded = (value ?? '').trim().toLocaleLowerCase('tr')
@@ -241,7 +241,8 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
   }, [loadRows])
 
   const getColumnValue = useCallback((key: string, row: BasvuruRowView): string => {
-    if (key === 'citizenName') return row.citizenName
+    if (key === 'citizenName') return `${row.citizenName} ${formatCitizenPhoneDisplay(row.citizenPhone)}`
+    if (key === 'citizenPhone') return formatCitizenPhoneDisplay(row.citizenPhone)
     if (key === 'citizenRequestNo') return row.citizenRequestNo
     if (key === 'requestTitle') return row.requestTitle
     if (key === 'destination') return row.targetDepartmentName ?? ''
@@ -279,11 +280,13 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
         SEARCH_COLUMN_KEYS.some(key => {
           const display = key === 'citizenName'
             ? row.citizenName
-            : key === 'citizenRequestNo'
-              ? row.citizenRequestNo
-              : key === 'requestTitle'
-                ? row.requestTitle
-                : String(row[key] ?? '')
+            : key === 'citizenPhone'
+              ? formatCitizenPhoneDisplay(row.citizenPhone)
+              : key === 'citizenRequestNo'
+                ? row.citizenRequestNo
+                : key === 'requestTitle'
+                  ? row.requestTitle
+                  : String(row[key] ?? '')
           return display.toLocaleLowerCase('tr').includes(query)
         }),
       )
@@ -523,7 +526,12 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                 <tr>
                   <th className="text-center">{t('common.rowNo', 'Sıra')}</th>
                   <FilterableTh filterKey="citizenRequestNo" filterValue={filters.citizenRequestNo ?? ''} onFilter={setFilter} sortKey="citizenRequestNo" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('incomingRequests.columns.requestNo', 'Talep No')}</FilterableTh>
-                  <FilterableTh filterKey="citizenName" filterValue={filters.citizenName ?? ''} onFilter={setFilter} sortKey="citizenName" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('edevletBasvurular.citizenName', 'Vatandaş Adı')}</FilterableTh>
+                  <FilterableTh className="citizen-message-approval-citizen-col" filterKey="citizenName" filterValue={filters.citizenName ?? ''} onFilter={setFilter} sortKey="citizenName" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>
+                    <span className="inline-flex flex-col gap-1 leading-tight">
+                      <span>{t('edevletBasvurular.citizenName', 'Vatandaş Adı')}</span>
+                      <span className="text-[0.9em] font-bold leading-tight">{t('citizenMessageApproval.columns.citizenPhone', 'Telefon No')}</span>
+                    </span>
+                  </FilterableTh>
                   <FilterableTh filterKey="createdAtUtc" filterValue={filters.createdAtUtc ?? ''} onFilter={setFilter} sortKey="createdAtUtc" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('incomingRequests.columns.requestDate', 'Talep Tarihi')}</FilterableTh>
                   <FilterableTh filterKey="requestTitle" filterValue={filters.requestTitle ?? ''} onFilter={setFilter} sortKey="requestTitle" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.title', 'Başlık')}</FilterableTh>
                   {scope === 'approved' ? (
@@ -543,7 +551,10 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                         <span>{row.citizenRequestNo || '—'}</span>
                       </div>
                     </td>
-                    <td className="font-semibold">{row.citizenName || '—'}</td>
+                    <td className="citizen-message-approval-citizen-cell">
+                      <div className="font-semibold">{row.citizenName || '—'}</div>
+                      <div className="citizen-message-approval-phone-value font-medium text-slate-600">{formatCitizenPhoneDisplay(row.citizenPhone)}</div>
+                    </td>
                     <td><DateCell value={row.createdAtUtc} locale={locale} /></td>
                     <td className="font-semibold">{row.requestTitle}</td>
                     {scope === 'approved' ? <td>{row.targetDepartmentName || '—'}</td> : null}

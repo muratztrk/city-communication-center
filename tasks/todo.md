@@ -1,3 +1,7 @@
+## Round 1524 — e-Devlet grid telefon
+
+- [x] e-Devlet gridinde Vatandaş Adı alt satırında Telefon No; numara adın altında (Sms Onayı ile aynı).
+
 ## Round 1523 — mahalle kaydırma, görev ikonu, LDAP kullanıcı
 
 - [x] Bilgi İstenen Mahalleler 10 satırı geçince kayar.

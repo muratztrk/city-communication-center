@@ -1145,6 +1145,9 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
       && (detail.status === 'Cancelled' || detail.status === 'Rejected'))
   const showManagerNoteColumn = isRequestDetailContext
     && (!isCitizenRequestDetail || isIncomingRequestDetail)
+    && !(isIncomingRequestDetail
+      && detail?.sourceType === 'EDevlet'
+      && (detail.title ?? '').toLocaleLowerCase('tr').includes('bilgilendirilme'))
   const currentDepartmentOutgoingView = getDepartmentOutgoingView(searchParams.get('view'))
   const currentRequestFlowFilter = getRequestFlowFilter(searchParams.get('flow'))
   const rawMyRequestsView = getMyRequestsView(searchParams.get('view'), isManagerLike, isReporter)
@@ -3542,6 +3545,18 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         </div>
                       ))
                     })() : null}
+                    {isIncomingRequestDetail && detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') ? (
+                      <div className="job-detail-field-row job-detail-field-row--request-info">
+                        <div className="job-detail-field-row__label">{t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon')}</div>
+                        <div className="job-detail-field-row__value">
+                          <span className={`font-semibold ${detail.title.toLocaleLowerCase('tr').includes('iptal') ? 'text-red-600' : 'text-emerald-600'}`}>
+                            {detail.title.toLocaleLowerCase('tr').includes('iptal')
+                              ? t('edevletBasvurular.removePhoneFromSms', 'SMS sisteminden vatandaşımızın telefon numarası çıkarılmalıdır.')
+                              : t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}
+                          </span>
+                        </div>
+                      </div>
+                    ) : null}
                     </div>
                   </div>
                   <div className="min-w-0 p-4">

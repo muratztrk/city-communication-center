@@ -1,3 +1,8 @@
+## Round 1525 — gelen bilgilendirme aksiyonu
+
+- [x] Birime gelen bilgilendirme detayında Yönetici Notu yok.
+- [x] Talep Bilgileri'nin son satırı Alınacak Aksiyon.
+
 ## Round 1524 — e-Devlet grid telefon
 
 - [x] e-Devlet gridinde Vatandaş Adı alt satırında Telefon No; numara adın altında (Sms Onayı ile aynı).

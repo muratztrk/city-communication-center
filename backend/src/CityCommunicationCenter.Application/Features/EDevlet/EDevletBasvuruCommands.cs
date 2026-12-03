@@ -361,15 +361,18 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
     private readonly IApplicationDbContext _dbContext;
     private readonly ITenantContextAccessor _tenantContextAccessor;
     private readonly IMediator _sender;
+    private readonly ICitizenJobStatusNotifier? _citizenJobStatusNotifier;
 
     public ConvertEDevletBasvuruToJobCommandHandler(
         IApplicationDbContext dbContext,
         ITenantContextAccessor tenantContextAccessor,
-        IMediator sender)
+        IMediator sender,
+        ICitizenJobStatusNotifier? citizenJobStatusNotifier = null)
     {
         _dbContext = dbContext;
         _tenantContextAccessor = tenantContextAccessor;
         _sender = sender;
+        _citizenJobStatusNotifier = citizenJobStatusNotifier;
     }
 
     public async ValueTask<JobSummaryResponse?> Handle(
@@ -457,6 +460,7 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
         basvuru.UpdatedAtUtc = DateTimeOffset.UtcNow;
         CopyBasvuruAttachments(tenantId, jobSummary.JobId, basvuru);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        await NotifyEDevletOpenedAsync(tenantId, jobSummary.JobId, cancellationToken);
 
         return jobSummary;
     }
@@ -521,7 +525,33 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
         notice.UpdatedByUserId = request.ActorUserId;
         notice.UpdatedAtUtc = DateTimeOffset.UtcNow;
         await _dbContext.SaveChangesAsync(cancellationToken);
+        await NotifyEDevletOpenedAsync(tenantId, jobSummary.JobId, cancellationToken);
         return jobSummary;
+    }
+
+    private async Task NotifyEDevletOpenedAsync(Guid tenantId, Guid jobId, CancellationToken cancellationToken)
+    {
+        if (_citizenJobStatusNotifier is null)
+        {
+            return;
+        }
+
+        var status = await _dbContext.Jobs
+            .AsNoTracking()
+            .Where(job => job.JobId == jobId && job.TenantId == tenantId)
+            .Select(job => job.Status)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (status != JobStatus.Active)
+        {
+            return;
+        }
+
+        await _citizenJobStatusNotifier.SendEDevletCitizenSmsAsync(
+            tenantId,
+            jobId,
+            terminal: false,
+            terminalNote: null,
+            cancellationToken);
     }
 
     private void CopyBasvuruAttachments(Guid tenantId, Guid jobId, EDevletBasvuru basvuru)

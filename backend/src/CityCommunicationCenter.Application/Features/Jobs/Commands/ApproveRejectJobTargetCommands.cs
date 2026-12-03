@@ -133,6 +133,19 @@ public sealed class ApproveJobTargetCommandHandler : ICommandHandler<ApproveJobT
                 job.JobId,
                 previousDisplayStatus,
                 cancellationToken);
+            var openedTaskCount = previousTaskCount + createdTaskCount;
+            var openedDisplayStatus = CitizenJobStatusLabelHelper.GetDisplayStatus(job, openedTaskCount, utcNow);
+            if (job.SourceType == JobSourceType.EDevlet
+                && job.Status == JobStatus.Active
+                && string.Equals(previousDisplayStatus, openedDisplayStatus, StringComparison.Ordinal))
+            {
+                await _citizenJobStatusNotifier.SendEDevletCitizenSmsAsync(
+                    tenantId,
+                    job.JobId,
+                    terminal: false,
+                    terminalNote: null,
+                    cancellationToken);
+            }
         }
 
         return true;

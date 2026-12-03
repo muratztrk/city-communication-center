@@ -97,4 +97,12 @@ internal sealed class DispatchingCitizenJobStatusNotifier : ICitizenJobStatusNot
         Guid? routingDepartmentUserId = null,
         CancellationToken cancellationToken = default) =>
         _inner.ReleaseTerminalMessagesAsync(tenantId, jobId, routingDepartmentUserId, cancellationToken);
+
+    public Task<bool> SendEDevletCitizenSmsAsync(
+        Guid tenantId,
+        Guid jobId,
+        bool terminal,
+        string? terminalNote,
+        CancellationToken cancellationToken = default) =>
+        _inner.SendEDevletCitizenSmsAsync(tenantId, jobId, terminal, terminalNote, cancellationToken);
 }

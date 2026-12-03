@@ -36,4 +36,16 @@ public interface ICitizenJobStatusNotifier
         Guid jobId,
         Guid? routingDepartmentUserId = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// e-Devlet vatandaş SMS'i, çağrı (Phone) şablonlarıyla. <paramref name="terminal"/> false ise
+    /// güncel İşleme Alındı / Yapılmakta / Plana Alındı mesajı; true ise tamamlanma veya iptal
+    /// mesajı ve not. Aynı metin daha önce gittiyse tekrar gönderilmez ve true döner.
+    /// </summary>
+    Task<bool> SendEDevletCitizenSmsAsync(
+        Guid tenantId,
+        Guid jobId,
+        bool terminal,
+        string? terminalNote,
+        CancellationToken cancellationToken = default);
 }

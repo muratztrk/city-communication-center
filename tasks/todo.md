@@ -1,3 +1,8 @@
+## Round 1529 — e-Devlet vatandaş SMS
+
+- [x] e-Devlet, İşleme Alındı / Yapılmakta / Plana Alındı olunca çağrı SMS şablonunu gönderir.
+- [x] Mesajı Onayla ve Cevabı Gönder tamamlanma SMS'ini iletir; aynı metin tekrar gitmez.
+
 ## Round 1528 — e-Devlet cevap onayı kapısı
 
 - [x] e-Devlet talebi, Mesaj Onayı'nda Mesajı Onayla denmeden e-Devlet Cevap Onayı'na düşmez.

@@ -98,6 +98,11 @@ public sealed class CitizenJobStatusNotifier : ICitizenJobStatusNotifier
             cancellationToken);
         if (message is null)
         {
+            if (job.SourceType == JobSourceType.EDevlet)
+            {
+                await SendEDevletCitizenSmsAsync(tenantId, job.JobId, terminal: false, terminalNote: null, cancellationToken);
+            }
+
             return;
         }
 
@@ -896,6 +901,194 @@ public sealed class CitizenJobStatusNotifier : ICitizenJobStatusNotifier
             Path.GetDirectoryName(_uploadRootPath) ?? _uploadRootPath,
             relativeUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
         return File.Exists(contentRootSibling) ? contentRootSibling : candidate;
+    }
+
+    public async Task<bool> SendEDevletCitizenSmsAsync(
+        Guid tenantId,
+        Guid jobId,
+        bool terminal,
+        string? terminalNote,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await SendEDevletCitizenSmsCoreAsync(tenantId, jobId, terminal, terminalNote, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "e-Devlet vatandaş SMS'i gönderilemedi. JobId={JobId}", jobId);
+            return false;
+        }
+    }
+
+    private async Task<bool> SendEDevletCitizenSmsCoreAsync(
+        Guid tenantId,
+        Guid jobId,
+        bool terminal,
+        string? terminalNote,
+        CancellationToken cancellationToken)
+    {
+        var job = await _dbContext.Jobs.FirstOrDefaultAsync(
+            entity => entity.JobId == jobId && entity.TenantId == tenantId,
+            cancellationToken);
+        if (job is null || job.SourceType != JobSourceType.EDevlet || !JobCitizenRequestHelper.IsCitizenRequest(job))
+        {
+            return false;
+        }
+
+        if (!terminal && job.Status != JobStatus.Active)
+        {
+            return true;
+        }
+
+        var utcNow = DateTimeOffset.UtcNow;
+        var taskCount = await _dbContext.Tasks
+            .AsNoTracking()
+            .CountAsync(entity => entity.JobId == job.JobId && entity.TenantId == tenantId, cancellationToken);
+        var statusLabel = CitizenJobStatusLabelHelper.GetDisplayStatus(job, taskCount, utcNow);
+        if (terminal)
+        {
+            if (!RequiresOperatorApproval(statusLabel))
+            {
+                return false;
+            }
+        }
+        else if (!IsSupportedAutoReplyStatus(statusLabel) || RequiresOperatorApproval(statusLabel))
+        {
+            return true;
+        }
+
+        var template = await ResolveTemplateAsync(tenantId, job, taskCount, utcNow, SocialChannel.Phone, cancellationToken);
+        if (template is null)
+        {
+            return !terminal;
+        }
+
+        var (number, year) = await ResolveEDevletRequestNumberAsync(tenantId, job, cancellationToken);
+        var shell = new SocialMessage
+        {
+            SocialMessageId = Guid.NewGuid(),
+            TenantId = tenantId,
+            JobId = job.JobId,
+            Channel = SocialChannel.Phone,
+            CitizenHandle = job.CitizenPhone ?? string.Empty,
+            CitizenRequestNumber = number,
+            CitizenRequestNumberYear = year,
+            ReceivedAtUtc = job.CreatedAtUtc,
+        };
+        var departmentNames = await ResolveRoutingDepartmentNamesAsync(tenantId, job.JobId, null, cancellationToken);
+        var content = CitizenJobStatusLabelHelper.BuildStatusMessage(
+            shell,
+            job,
+            taskCount,
+            utcNow,
+            template,
+            departmentNames,
+            terminal ? null : string.Empty);
+        content = EnsureBlankLineBeforeTargetDepartments(content, departmentNames);
+        if (terminal)
+        {
+            if (CitizenJobStatusLabelHelper.ContainsTerminalNoteToken(template))
+            {
+                content = CitizenJobStatusLabelHelper.ApplyTerminalNote(content, terminalNote);
+            }
+            else
+            {
+                content = AppendSmsTerminalNote(content, terminalNote);
+            }
+        }
+
+        var smsSettings = await _smsSettingsService.GetSettingsAsync(tenantId, cancellationToken);
+        if (!smsSettings.IsEnabled)
+        {
+            _logger.LogInformation("e-Devlet SMS atlandı (SMS kapalı). JobId={JobId}", job.JobId);
+            return false;
+        }
+
+        var recipientPhone = await WhatsAppRecipientResolver.ResolveRecipientPhoneAsync(_dbContext, shell, cancellationToken);
+        if (string.IsNullOrWhiteSpace(recipientPhone))
+        {
+            _logger.LogWarning("e-Devlet SMS alıcı telefonu yok. JobId={JobId}", job.JobId);
+            return false;
+        }
+
+        var outboundContent = CitizenOutboundGreeting.Ensure(
+            content,
+            await ResolveGreetingAsync(tenantId, statusLabel, SocialChannel.Phone, cancellationToken));
+        if (!smsSettings.LiveSendEnabled)
+        {
+            _logger.LogInformation(
+                "SMS SIMULATION (gerçek gönderim kapalı) — e-Devlet Job {JobId}, alıcı {Phone}, metin: {Content}",
+                job.JobId,
+                recipientPhone,
+                outboundContent);
+            return false;
+        }
+
+        var preview = outboundContent.Length > 500 ? outboundContent[..500] : outboundContent;
+        var alreadySent = await _dbContext.SmsOutboundLogs
+            .AsNoTracking()
+            .AnyAsync(log => log.TenantId == tenantId
+                && log.JobId == job.JobId
+                && log.Kind == SmsOutboundKind.CitizenStatus
+                && log.Success
+                && log.BodyPreview == preview,
+                cancellationToken);
+        if (alreadySent)
+        {
+            return true;
+        }
+
+        var requestNumber = ConversationEntrySenderLabelHelper.FormatCitizenRequestNumber(number, year, job.CreatedAtUtc);
+        var result = await _smsGateway.SendAsync(
+            tenantId,
+            recipientPhone,
+            outboundContent,
+            new SmsSendContext(
+                SmsOutboundKind.CitizenStatus,
+                JobId: job.JobId,
+                RequestNumber: requestNumber),
+            cancellationToken);
+        if (!result.Success)
+        {
+            _logger.LogWarning(
+                "e-Devlet vatandaş SMS'i gönderilemedi. JobId={JobId}: {Message}",
+                job.JobId,
+                result.Message);
+        }
+
+        return result.Success;
+    }
+
+    private async Task<(int? Number, int? Year)> ResolveEDevletRequestNumberAsync(
+        Guid tenantId,
+        Job job,
+        CancellationToken cancellationToken)
+    {
+        var basvuru = await _dbContext.EDevletBasvurular
+            .AsNoTracking()
+            .Where(entity => entity.TenantId == tenantId
+                && entity.CitizenRequestNumber != null
+                && (entity.JobId == job.JobId
+                    || (job.SourceRefId.HasValue && entity.BasvuruId == job.SourceRefId.Value)))
+            .Select(entity => new { entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (basvuru is not null)
+        {
+            return (basvuru.CitizenRequestNumber, basvuru.CitizenRequestNumberYear);
+        }
+
+        var notice = await _dbContext.BilgilendirmeIstekleri
+            .AsNoTracking()
+            .Where(entity => entity.TenantId == tenantId
+                && entity.CitizenRequestNumber != null
+                && (entity.JobId == job.JobId
+                    || (job.SourceRefId.HasValue && entity.BilgilendirmeIstegiId == job.SourceRefId.Value)))
+            .Select(entity => new { entity.CitizenRequestNumber, entity.CitizenRequestNumberYear })
+            .FirstOrDefaultAsync(cancellationToken);
+        return notice is null
+            ? (null, null)
+            : (notice.CitizenRequestNumber, notice.CitizenRequestNumberYear);
     }
 
     /// <returns>SMS gerçekten gönderildiyse <c>true</c>.</returns>

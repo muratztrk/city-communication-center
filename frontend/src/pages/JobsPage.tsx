@@ -811,6 +811,8 @@ interface JobsPageProps {
   }
   /** Mesaj Onayı Bekleyen detay popup — onaylayan satırlarını gizle (#3519). */
   hideMessageApprovalPendingFields?: boolean
+  /** Onay Bekleyen SMS / e-Devlet detayında Görev Ekleri ve Ekle gizlenir. */
+  hideTaskAttachments?: boolean
   /** Artınca açık detay yeniden çekilir (Mesaj Onayı Notu Düzenle, #3975). */
   detailRefreshToken?: number
   /** Mesaj Onayı detayı: Talep Bilgileri'nde Vatandaşa Giden Mesaj (#3563/#3565). */
@@ -831,7 +833,7 @@ interface JobsPageProps {
   }
 }
 
-export function JobsPage({ fixedScope, mode = 'external', notificationJobId, detailOnly = false, detailContextOverride, detailTitle, onNotificationDetailClose, onDetailMutated, onReturnedForwardSuccess, onReturnedCancelSuccess, onChangeStatusToInProgress, messageApprovalActions, hideMessageApprovalPendingFields = false, detailRefreshToken = 0, showRequestInfoCitizenOutbound = false, socialActions }: JobsPageProps) {
+export function JobsPage({ fixedScope, mode = 'external', notificationJobId, detailOnly = false, detailContextOverride, detailTitle, onNotificationDetailClose, onDetailMutated, onReturnedForwardSuccess, onReturnedCancelSuccess, onChangeStatusToInProgress, messageApprovalActions, hideMessageApprovalPendingFields = false, hideTaskAttachments = false, detailRefreshToken = 0, showRequestInfoCitizenOutbound = false, socialActions }: JobsPageProps) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const { user } = useAuth()
@@ -4025,6 +4027,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                 citizenApprovalReleasedNote={detail.citizenApprovalReleasedNote}
                 citizenMessageApproverDisplayName={detail.citizenMessageApproverDisplayName}
                 hideMessageApprovalPendingFields={hideMessageApprovalPendingFields}
+                hideTaskAttachments={hideTaskAttachments}
                 canEditUnapprovedTaskAttachments={Boolean(messageApprovalActions?.onEditNote)}
                 taskAttachmentEditorDisplayName={detail.citizenTaskAttachmentEditorDisplayName}
                 onUploadTaskAttachment={async (taskId, file) => {

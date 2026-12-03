@@ -37,6 +37,8 @@ interface MyRequestTaskDetailsSectionProps {
   citizenOutboundRelayerDisplayName?: string | null
   /** Mesaj Onayı Bekleyen detay popup — onaylayan/outbound satırları gizle (#3519). */
   hideMessageApprovalPendingFields?: boolean
+  /** Sms Onayı / e-Devlet Cevap Onayı, Onay Bekleyen: Görev Ekleri ve Ekle yok. */
+  hideTaskAttachments?: boolean
   /** İade edilen iptal detayında vatandaş mesaj satırları yok (#3956). */
   hideCitizenOutboundFields?: boolean
   // Taleplerim'de standart kullanıcı için Adres Bilgileri, Süreç'in önünde ikinci kolon
@@ -169,6 +171,7 @@ export function MyRequestTaskDetailsSection({
   citizenOutboundEditorDisplayName,
   citizenOutboundRelayerDisplayName,
   hideMessageApprovalPendingFields = false,
+  hideTaskAttachments = false,
   hideCitizenOutboundFields = false,
   addressColumnContent,
   canEditUnapprovedTaskAttachments = false,
@@ -484,6 +487,7 @@ export function MyRequestTaskDetailsSection({
                     // kart yok — rutin dışlaması burada uygulanmaz, aksi halde tamamlanmış/iptal rutin
                     // görevin ekleri hiçbir yerde görünmez olurdu (codex review, card #1548 regresyonu).
                     ...(() => {
+                      if (hideTaskAttachments) return []
                       const taskAttachments = task.attachments ?? []
                       const canEditAttachments = canEditUnapprovedTaskAttachments
                         && Boolean(onUploadTaskAttachment && onDeleteTaskAttachment)

@@ -613,6 +613,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
               : undefined}
           onNotificationDetailClose={() => setDetailJobId(null)}
           hideMessageApprovalPendingFields={scope === 'toSend' && !isSms}
+          hideTaskAttachments={scope === 'toSend' && (isSms || isEdevlet)}
           showRequestInfoCitizenOutbound
           detailRefreshToken={detailRefreshToken}
           messageApprovalActions={scope === 'toSend'

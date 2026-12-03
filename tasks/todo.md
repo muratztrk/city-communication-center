@@ -1,3 +1,7 @@
+## Round 1532 — onay bekleyen görev eki
+
+- [x] Sms Onayı ve e-Devlet Cevap Onayı Onay Bekleyen detayında Görev Ekleri ve Ekle yoktur.
+
 ## Round 1531 — ad, rozet, başlık, giden not
 
 - [x] Vatandaş Bilgi Listesi düzenlemede ad değişir; WhatsApp ve bağlı taleplere yazılır.

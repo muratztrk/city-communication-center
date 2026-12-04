@@ -226,4 +226,7 @@ public sealed record JobDetailResponse(
     DateTimeOffset? PlannedAtUtc = null,
     DateTimeOffset? PlanRecordedAtUtc = null,
     string? PlannedByDisplayName = null,
-    string? CitizenEmail = null);
+    string? CitizenEmail = null,
+    string? CitizenHomePhone = null,
+    string? CitizenWorkPhone = null,
+    string? CitizenFax = null);

@@ -32,7 +32,7 @@ import { AddressDetailFields } from '../components/ui/AddressDetailFields'
 import { ManagerNoteCombinedView } from '../components/jobs/ManagerNotesSection'
 import { displayMapsLink } from '../utils/coordinates'
 import { SingleSelectDropdown } from '../components/ui/single-select-dropdown'
-import { getNeighborhoodsForDistrict } from '../data/izmir-locations'
+import { formatInformationNeighborhoods, getNeighborhoodsForDistrict } from '../data/izmir-locations'
 import { useMunicipalityDistrictId } from '../hooks/useMunicipalityDistrictId'
 import { stringListSelectOptions } from '../utils/formDropdownOptions'
 import { ADDRESS_OPEN_ADDRESS_MAX_LENGTH, ADDRESS_STREET_MAX_LENGTH, ADDRESS_STREET_NO_MAX_LENGTH, normalizeStreetNo } from '../utils/addressLimits'
@@ -57,6 +57,7 @@ import { printHtmlDocument } from '../utils/printDocument'
 import { CITIZEN_OUTBOUND_PENDING_VALUE_CLASS, buildCitizenOutboundEditorField, citizenOutboundOrPending, notesDiffer, omitCourtesyClosing, resolveCitizenCancelOutboundDisplay, resolveCitizenOutboundDisplay, resolveCompletionNoteEditSplit, stripAutoMessageNoteLabel } from '../utils/citizenOutboundDisplay'
 import { richTextToPlainText } from '../utils/richText'
 import { toDateTimePickerValue } from '../utils/dateTimePicker'
+import { toTitleCaseTr } from '../utils/textNormalization'
 import { formatJobDisplayNumberText } from '../utils/requestNumberText'
 import { lowercaseFileExtension } from '../utils/fileNameDisplay'
 import {
@@ -2497,6 +2498,19 @@ const pageKicker = isMyTasksView
                               ),
                             },
                             ...((parentJobDetail?.title ?? taskDetail.jobTitle ?? '').toLocaleLowerCase('tr').includes('bilgilendirilme')
+                              && !(parentJobDetail?.title ?? taskDetail.jobTitle ?? '').toLocaleLowerCase('tr').includes('iptal')
+                              && (parentJobDetail?.sourceType === 'EDevlet' || taskDetail.jobSourceType === 'EDevlet')
+                              && formatInformationNeighborhoods(parentJobDetail?.neighborhood)
+                              ? [{
+                                  label: t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler'),
+                                  value: (
+                                    <span className="block max-h-[10lh] overflow-y-auto font-semibold text-orange-600">
+                                      {toTitleCaseTr(formatInformationNeighborhoods(parentJobDetail?.neighborhood) ?? '')}
+                                    </span>
+                                  ),
+                                }]
+                              : []),
+                            ...((parentJobDetail?.title ?? taskDetail.jobTitle ?? '').toLocaleLowerCase('tr').includes('bilgilendirilme')
                               && (parentJobDetail?.sourceType === 'EDevlet' || taskDetail.jobSourceType === 'EDevlet')
                               ? [{
                                   label: t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon'),
@@ -3485,6 +3499,7 @@ const pageKicker = isMyTasksView
                           hideTitleText
                           forceShowOwnerApproval
                           middleColumnOverride={parentAddressColumnContent}
+                          hideMiddleColumn={(parentJobDetail.title ?? '').toLocaleLowerCase('tr').includes('bilgilendirilme') && parentJobDetail.sourceType === 'EDevlet'}
                           leftColumnBelowHeading={parentInfoCardContent}
                           boxedColumns
                           canChangeDueDate={false}

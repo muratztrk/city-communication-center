@@ -822,6 +822,9 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
         var citizenRequestNumber = citizenRequest?.CitizenRequestNumber;
         var citizenRequestYear = citizenRequest?.CitizenRequestNumberYear;
         string? citizenEmail = null;
+        string? citizenHomePhone = null;
+        string? citizenWorkPhone = null;
+        string? citizenFax = null;
         if (job.SourceType == JobSourceType.EDevlet)
         {
             sourceChannel = "EDevlet";
@@ -830,13 +833,16 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
                 .Where(entity => entity.TenantId == tenantId
                     && (entity.JobId == job.JobId
                         || (job.SourceRefId.HasValue && entity.BasvuruId == job.SourceRefId.Value)))
-                .Select(entity => new { entity.CitizenRequestNumber, entity.CitizenRequestNumberYear, entity.Email })
+                .Select(entity => new { entity.CitizenRequestNumber, entity.CitizenRequestNumberYear, entity.Email, entity.PhoneNumbersJson })
                 .FirstOrDefaultAsync(cancellationToken);
             if (edevletRequest is not null)
             {
                 citizenRequestNumber ??= edevletRequest.CitizenRequestNumber;
                 citizenRequestYear ??= edevletRequest.CitizenRequestNumberYear;
                 citizenEmail = string.IsNullOrWhiteSpace(edevletRequest.Email) ? null : edevletRequest.Email.Trim();
+                citizenHomePhone = EDevletPhoneList.First(edevletRequest.PhoneNumbersJson, "EV");
+                citizenWorkPhone = EDevletPhoneList.First(edevletRequest.PhoneNumbersJson, "IS");
+                citizenFax = EDevletPhoneList.First(edevletRequest.PhoneNumbersJson, "FAKS");
             }
             else
             {
@@ -1081,7 +1087,10 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
             job.PlannedAtUtc,
             job.PlanRecordedAtUtc,
             job.PlannedByDisplayName,
-            citizenEmail);
+            citizenEmail,
+            citizenHomePhone,
+            citizenWorkPhone,
+            citizenFax);
     }
 
     /// <summary>"From=&lt;guid&gt; To=&lt;guid&gt;" biçimindeki yönlendirme denetim detayından kaynak birim kimliği.</summary>

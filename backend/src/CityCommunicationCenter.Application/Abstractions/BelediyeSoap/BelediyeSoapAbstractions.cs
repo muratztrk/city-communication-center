@@ -174,7 +174,7 @@ public sealed record BelediyeSoapBasvuruYapRequest(
     string BasvuruTipi,
     string BasvuruDetay,
     string? Eposta,
-    IReadOnlyList<string> TelefonListesi,
+    IReadOnlyList<BelediyeSoapTelefonItem> TelefonListesi,
     string? IlceKodu,
     string? MahalleKodu,
     string? SokakCaddeKodu,

@@ -219,6 +219,8 @@ interface MyRequestDetailMainCardProps {
   // Görevlerim popup'ında (İlgili Talep Detayları) orta sütuna Talep Bilgileri yerine
   // Adres Bilgileri gösterilir (card #1449).
   middleColumnOverride?: ReactNode
+  /** Bilgilendirme talebinde Adres Bilgileri sütunu yoktur. */
+  hideMiddleColumn?: boolean
   // Görevlerim popup'ında (İlgili Talep Detayları) sol sütunda açıklama yerine Talep Bilgileri
   // gösterilir (card #1444 tekrarı).
   leftColumnBelowHeading?: ReactNode
@@ -274,6 +276,7 @@ export function MyRequestDetailMainCard({
   useMyRequestsFieldLayout = false,
   hideTitleText = false,
   middleColumnOverride,
+  hideMiddleColumn = false,
   leftColumnBelowHeading,
   boxedColumns = false,
   canChangeDueDate,
@@ -526,8 +529,12 @@ export function MyRequestDetailMainCard({
   // Yönetici Notu ile aynı kutucuk görünümü için 3 sütun bağımsız kartlara ayrılır; varsayılanda
   // tek çerçeve içinde iç bölücülerle gösterilir (card #1475).
   const gridContainerClass = boxedColumns
-    ? 'my-request-detail-main__grid grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,1fr)]'
-    : 'my-request-detail-main__grid overflow-hidden rounded-xl border border-slate-200 bg-white lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,1fr)]'
+    ? hideMiddleColumn
+      ? 'my-request-detail-main__grid grid gap-4 lg:grid-cols-2'
+      : 'my-request-detail-main__grid grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,1fr)]'
+    : hideMiddleColumn
+      ? 'my-request-detail-main__grid overflow-hidden rounded-xl border border-slate-200 bg-white lg:grid lg:grid-cols-2'
+      : 'my-request-detail-main__grid overflow-hidden rounded-xl border border-slate-200 bg-white lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,1fr)]'
   const boxedColumnClass = 'min-w-0 rounded-xl border border-slate-200 bg-white p-4'
   const firstColumnClass = boxedColumns ? boxedColumnClass : 'min-w-0 border-b border-slate-200 p-4 lg:border-b-0 lg:border-r'
   const secondColumnClass = boxedColumns ? boxedColumnClass : 'min-w-0 border-b border-slate-200 p-4 lg:border-b-0 lg:border-r'
@@ -580,7 +587,7 @@ export function MyRequestDetailMainCard({
               )
           )}
         </div>
-        <div className={secondColumnClass}>
+        {!hideMiddleColumn ? <div className={secondColumnClass}>
           {middleColumnOverride ?? (
             <>
               <MyRequestSectionHeading icon={Info} className="job-detail-card-title--spread">
@@ -637,7 +644,7 @@ export function MyRequestDetailMainCard({
               />
             </>
           )}
-        </div>
+        </div> : null}
         <div className={thirdColumnClass}>
           <JobProcessTimeline
             steps={steps}

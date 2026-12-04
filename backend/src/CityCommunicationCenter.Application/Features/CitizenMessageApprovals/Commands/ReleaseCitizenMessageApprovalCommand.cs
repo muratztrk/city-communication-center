@@ -61,21 +61,25 @@ public sealed class ReleaseCitizenMessageApprovalCommandHandler : ICommandHandle
                 entity => entity.JobId == job.JobId && entity.TenantId == tenantId,
                 cancellationToken);
             var alreadySent = tracked.CitizenTerminalMessageReleasedAtUtc is not null;
-            var smsSent = await _citizenJobStatusNotifier.SendEDevletCitizenSmsAsync(
-                tenantId,
-                job.JobId,
-                terminal: true,
-                edevletNote,
-                cancellationToken);
-            if (!smsSent)
+            // Son durum SMS'i yalnız Cevabı Gönder onayında gider. İlk Mesajı Onayla göndermez.
+            if (alreadySent)
             {
-                throw new ValidationException([
-                    new FluentValidation.Results.ValidationFailure(
-                        nameof(request.JobId),
-                        "Vatandaşa SMS gönderilemedi. Ayarlar > SMS API (gönderim açık, sağlayıcı, alıcı telefon) ve sunucu loglarını kontrol edin.")
-                ]);
+                var smsSent = await _citizenJobStatusNotifier.SendEDevletCitizenSmsAsync(
+                    tenantId,
+                    job.JobId,
+                    terminal: true,
+                    edevletNote,
+                    cancellationToken);
+                if (!smsSent)
+                {
+                    throw new ValidationException([
+                        new FluentValidation.Results.ValidationFailure(
+                            nameof(request.JobId),
+                            "Vatandaşa SMS gönderilemedi. Ayarlar > SMS API (gönderim açık, sağlayıcı, alıcı telefon) ve sunucu loglarını kontrol edin.")
+                    ]);
+                }
             }
-            if (!alreadySent)
+            else
             {
                 tracked.CitizenTerminalMessageReleasedAtUtc = DateTimeOffset.UtcNow;
             }

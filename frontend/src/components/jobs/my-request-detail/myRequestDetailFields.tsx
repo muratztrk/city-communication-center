@@ -24,6 +24,25 @@ export interface MyRequestDetailField {
   rowClass?: string
 }
 
+export function edevletExtraPhoneFields(detail: JobDetail, t: TFunction): MyRequestDetailField[] {
+  if (detail.sourceType !== 'EDevlet') return []
+  if ((detail.title ?? '').toLocaleLowerCase('tr').includes('bilgilendirilme')) return []
+  const rows: MyRequestDetailField[] = []
+  const add = (label: string, value?: string | null) => {
+    const text = value?.trim()
+    if (!text) return
+    rows.push({
+      label,
+      value: formatCitizenPhoneDisplay(text),
+      rowClass: 'job-detail-field-row--citizen-contact',
+    })
+  }
+  add(t('jobs.detail.homePhone', 'Ev Telefonu'), detail.citizenHomePhone)
+  add(t('jobs.detail.workPhone', 'İş Telefonu'), detail.citizenWorkPhone)
+  add(t('jobs.detail.fax', 'Faks'), detail.citizenFax)
+  return rows
+}
+
 function destinationFieldLabel(
   detail: JobDetail,
   t: TFunction,
@@ -174,6 +193,7 @@ export function buildMyRequestDetailFields(
         ),
         rowClass: 'job-detail-field-row--citizen-contact',
       },
+      ...edevletExtraPhoneFields(detail, t),
       ...(hasCitizenAddress(detail)
         ? [{
             label: t('jobs.detail.citizenAddressInfo', 'Vatandaş Adres Bilgisi'),

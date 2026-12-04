@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 using CityCommunicationCenter.Application.Abstractions.BelediyeSoap;
+using CityCommunicationCenter.Application.Common;
 
 namespace CityCommunicationCenter.Api.BelediyeSoap;
 
@@ -313,7 +314,7 @@ public sealed class BelediyeSoapMiddleware
         foreach (var item in result.Data.BasvuruDurumListesi)
         {
             list.Add(new XElement(Tns + "basvuruDurum",
-                new XElement(Tns + "basvuruTarihi", item.BasvuruTarihi.ToString("o", CultureInfo.InvariantCulture)),
+                new XElement(Tns + "basvuruTarihi", TurkeyTime.FormatSoap(item.BasvuruTarihi)),
                 new XElement(Tns + "basvuruNumarasi", item.BasvuruNumarasi),
                 new XElement(Tns + "basvuruPlatform", item.BasvuruPlatform),
                 new XElement(Tns + "basvuruDurumu", item.BasvuruDurumu),
@@ -355,10 +356,10 @@ public sealed class BelediyeSoapMiddleware
         {
             surecListesi.Add(new XElement(Tns + "surecBilgisi",
                 new XElement(Tns + "atananBirim", surec.AtananBirim),
-                new XElement(Tns + "atanmaTarihi", surec.AtanmaTarihi.ToString("o", CultureInfo.InvariantCulture)),
+                new XElement(Tns + "atanmaTarihi", TurkeyTime.FormatSoap(surec.AtanmaTarihi)),
                 surec.BirimCevapTarihi is null
                     ? new XElement(Tns + "birimcevapTarihi", new XAttribute(Xsi + "nil", "true"))
-                    : new XElement(Tns + "birimcevapTarihi", surec.BirimCevapTarihi.Value.ToString("o", CultureInfo.InvariantCulture)),
+                    : new XElement(Tns + "birimcevapTarihi", TurkeyTime.FormatSoap(surec.BirimCevapTarihi.Value)),
                 new XElement(Tns + "durumu", surec.Durumu),
                 new XElement(Tns + "aciklama", surec.Aciklama)));
         }
@@ -368,7 +369,7 @@ public sealed class BelediyeSoapMiddleware
         {
             notListesi.Add(new XElement(Tns + "basvuruNot",
                 new XElement(Tns + "notSiraNumarasi", note.NotSiraNumarasi),
-                new XElement(Tns + "notTarihi", note.NotTarihi.ToString("o", CultureInfo.InvariantCulture)),
+                new XElement(Tns + "notTarihi", TurkeyTime.FormatSoap(note.NotTarihi)),
                 new XElement(Tns + "notMetin", note.NotMetin)));
         }
 
@@ -382,7 +383,7 @@ public sealed class BelediyeSoapMiddleware
         return new XElement(Tns + "basvuruDetaySorgulamaC",
             BuildIslemSonucChildren(belediyeKodu, BelediyeSoapResultCodes.Success, BelediyeSoapResultCodes.SuccessMessage),
             new XElement(Tns + "basvuruNumarasi", data.BasvuruNumarasi),
-            new XElement(Tns + "basvuruTarihi", data.BasvuruTarihi.ToString("o", CultureInfo.InvariantCulture)),
+            new XElement(Tns + "basvuruTarihi", TurkeyTime.FormatSoap(data.BasvuruTarihi)),
             new XElement(Tns + "aboneNo", data.AboneNo),
             new XElement(Tns + "basvuruTipi", data.BasvuruTipi),
             new XElement(Tns + "ilceAdi", data.IlceAdi),
@@ -399,7 +400,7 @@ public sealed class BelediyeSoapMiddleware
             new XElement(Tns + "basvuruDurumu", data.BasvuruDurumu),
             data.BasvuruCevapTarihi is null
                 ? new XElement(Tns + "basvuruCevapTarihi", new XAttribute(Xsi + "nil", "true"))
-                : new XElement(Tns + "basvuruCevapTarihi", data.BasvuruCevapTarihi.Value.ToString("o", CultureInfo.InvariantCulture)),
+                : new XElement(Tns + "basvuruCevapTarihi", TurkeyTime.FormatSoap(data.BasvuruCevapTarihi.Value)),
             new XElement(Tns + "basvuruCevapMetin", data.BasvuruCevapMetin),
             notListesi,
             new XElement(Tns + "detayListesi"));
@@ -797,7 +798,7 @@ public sealed class BelediyeSoapMiddleware
     private static XElement BuildBasvuruNot(int number, DateTimeOffset date, string text)
         => new(Tns + "basvuruNot",
             new XElement(Tns + "notSiraNumarasi", number),
-            new XElement(Tns + "notTarihi", date.ToString("o", CultureInfo.InvariantCulture)),
+            new XElement(Tns + "notTarihi", TurkeyTime.FormatSoap(date)),
             new XElement(Tns + "notMetin", text));
 
     private static object[] BuildIslemSonucChildren(string belediyeKodu, string sonucKodu, string sonucAciklamasi)
@@ -830,18 +831,20 @@ public sealed class BelediyeSoapMiddleware
     private static bool ParseBoolean(string value)
         => value.Equals("true", StringComparison.OrdinalIgnoreCase) || value == "1";
 
-    private static IReadOnlyList<string> ParseTelefonListesi(XElement basvuruBilgileri)
+    private static IReadOnlyList<BelediyeSoapTelefonItem> ParseTelefonListesi(XElement basvuruBilgileri)
     {
         var list = Child(basvuruBilgileri, "telefonListesi");
         if (list is null)
         {
-            return Array.Empty<string>();
+            return Array.Empty<BelediyeSoapTelefonItem>();
         }
 
-        // Standart adlar telefonBilgisiType/telefonNo; eski CCC istemcilerinin adlarini da kabul et.
+        // Standart adlar telefonBilgisiType/telefonTuru/telefonNo; eski CCC istemcilerinin adlarini da kabul et.
         return list.Elements().Where(element => element.Name.LocalName is "telefonBilgisiType" or "telefonBilgisi")
-            .Select(element => Child(element, "telefonNo")?.Value.Trim() ?? GetValue(element, "telefonNumarasi"))
-            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(element => new BelediyeSoapTelefonItem(
+                GetValue(element, "telefonTuru"),
+                Child(element, "telefonNo")?.Value.Trim() ?? GetValue(element, "telefonNumarasi")))
+            .Where(phone => !string.IsNullOrWhiteSpace(phone.TelefonNumarasi))
             .ToList();
     }
 

@@ -85,7 +85,7 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
                     .Select(note => new EDevletBasvuruNoteResponse(note.At, note.Kind, note.Text))
                     .ToList(),
                 EDevletCitizenRequestSources.Request,
-                DeserializePhones(entity.PhoneNumbersJson).FirstOrDefault(),
+                EDevletPhoneList.Primary(entity.PhoneNumbersJson),
                 entity.CitizenRequestNumber,
                 entity.CitizenRequestNumberYear,
                 entity.DisKapiNo,
@@ -229,30 +229,12 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
-
-    private static IReadOnlyList<string> DeserializePhones(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return Array.Empty<string>();
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<string>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
-        }
-        catch (JsonException)
-        {
-            return Array.Empty<string>();
-        }
-    }
 }
 
 public sealed record GetEDevletBasvuruByIdQuery(Guid BasvuruId) : IQuery<EDevletBasvuruDetailResponse?>;
 
 public sealed class GetEDevletBasvuruByIdQueryHandler : IQueryHandler<GetEDevletBasvuruByIdQuery, EDevletBasvuruDetailResponse?>
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IApplicationDbContext _dbContext;
     private readonly ITenantContextAccessor _tenantContextAccessor;
 
@@ -286,7 +268,7 @@ public sealed class GetEDevletBasvuruByIdQueryHandler : IQueryHandler<GetEDevlet
             basvuru.BasvuruTipi,
             basvuru.Description,
             basvuru.Email,
-            DeserializePhones(basvuru.PhoneNumbersJson),
+            EDevletPhoneList.Numbers(basvuru.PhoneNumbersJson),
             basvuru.IlceAdi,
             basvuru.MahalleAdi,
             basvuru.SokakCaddeAdi,
@@ -309,23 +291,6 @@ public sealed class GetEDevletBasvuruByIdQueryHandler : IQueryHandler<GetEDevlet
                 .Select(note => new EDevletBasvuruNoteResponse(note.At, note.Kind, note.Text))
                 .ToList(),
             basvuru.ReopenedAtUtc);
-    }
-
-    private static IReadOnlyList<string> DeserializePhones(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return Array.Empty<string>();
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<string>>(json, JsonOptions) ?? [];
-        }
-        catch (JsonException)
-        {
-            return Array.Empty<string>();
-        }
     }
 }
 
@@ -357,7 +322,6 @@ public sealed class ConvertEDevletBasvuruToJobCommandValidator : AbstractValidat
 
 public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<ConvertEDevletBasvuruToJobCommand, JobSummaryResponse?>
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IApplicationDbContext _dbContext;
     private readonly ITenantContextAccessor _tenantContextAccessor;
     private readonly IMediator _sender;
@@ -411,7 +375,7 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
             ? $"{basvuru.CitizenFirstName} {basvuru.CitizenLastName}".Trim()
             : request.CitizenName.Trim());
         var citizenPhone = string.IsNullOrWhiteSpace(request.CitizenPhone)
-            ? DeserializePhones(basvuru.PhoneNumbersJson).FirstOrDefault()
+            ? EDevletPhoneList.Primary(basvuru.PhoneNumbersJson)
             : request.CitizenPhone.Trim();
 
         var description = string.IsNullOrWhiteSpace(request.Description)
@@ -581,23 +545,6 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
 
     private static string? FirstText(params string?[] values) =>
         values.Select(value => value?.Trim()).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-
-    private static IReadOnlyList<string> DeserializePhones(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return Array.Empty<string>();
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<string>>(json, JsonOptions) ?? [];
-        }
-        catch (JsonException)
-        {
-            return Array.Empty<string>();
-        }
-    }
 }
 
 public sealed record RejectEDevletBasvuruCommand(Guid BasvuruId, Guid? ActorUserId) : ICommand<bool>;

@@ -1,3 +1,12 @@
+## Round 1534 — e-Devlet mahalle, telefon, SMS ve saat
+
+- [x] Bilgilendirme görev ve gelen detayında Adres Bilgileri yok.
+- [x] İptal olmayan bilgilendirmede Bilgi İstenen Mahalleler, Alınacak Aksiyon'ın üstünde.
+- [x] Talep/öneri detayında dolu Ev Telefonu, İş Telefonu ve Faks görünür.
+- [x] Son durum SMS'i yalnız Cevabı Gönder'de gider.
+- [x] e-Devlet TAMAMLANDI / IPTAL, Cevabı Gönder kaydına kadar ISLEMDE kalır.
+- [x] SOAP tarihleri Türkiye saatiyle (`+03:00`) gider.
+
 ## Round 1533 — ad kutusu punto, e-Devlet başlık harfi
 
 - [x] Vatandaş Bilgi Listesi düzenlemede ad kutusu `0.9rem`.

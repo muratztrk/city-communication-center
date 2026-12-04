@@ -98,6 +98,7 @@ import { printHtmlDocument } from '../utils/printDocument'
 import { isReporterCreated, reporterGridValueClass, hasConcreteNumberDisplay } from '../utils/reporterHighlight'
 import { CITIZEN_OUTBOUND_PENDING_VALUE_CLASS, buildCitizenOutboundEditorField, citizenOutboundOrPending, resolveCitizenCancelOutboundDisplay } from '../utils/citizenOutboundDisplay'
 import { richTextToPlainText } from '../utils/richText'
+import { edevletExtraPhoneFields } from '../components/jobs/my-request-detail/myRequestDetailFields'
 import { formatEdevletStoredAddressNote, normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
 import { toDateTimePickerValue, earliestDueDatePickerValue, clampDueDatePickerValue, isJobDueDateOverdue, shouldShowJobOverdueLabel, toLocalDateKey } from '../utils/dateTimePicker'
 
@@ -3371,6 +3372,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         ),
                         rowClass: 'job-detail-field-row--citizen-contact',
                       },
+                      ...edevletExtraPhoneFields(detail, t),
                       ...(isEdevletDetail && detail.citizenEmail?.trim() ? [{
                         label: t('jobs.detail.citizenEmail', 'Vatandaş / e-Posta'),
                         value: detail.citizenEmail.trim(),
@@ -3553,6 +3555,16 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         </div>
                       ))
                     })() : null}
+                    {isIncomingRequestDetail && detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') && !detail.title.toLocaleLowerCase('tr').includes('iptal') && formatInformationNeighborhoods(detail.neighborhood) ? (
+                      <div className="job-detail-field-row job-detail-field-row--request-info">
+                        <div className="job-detail-field-row__label">{t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler')}</div>
+                        <div className="job-detail-field-row__value">
+                          <span className="block max-h-[10lh] overflow-y-auto font-semibold text-orange-600">
+                            {toTitleCaseTr(formatInformationNeighborhoods(detail.neighborhood) ?? '')}
+                          </span>
+                        </div>
+                      </div>
+                    ) : null}
                     {isIncomingRequestDetail && detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') ? (
                       <div className="job-detail-field-row job-detail-field-row--request-info">
                         <div className="job-detail-field-row__label">{t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon')}</div>

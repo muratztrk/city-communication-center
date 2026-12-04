@@ -5,7 +5,7 @@ namespace CityCommunicationCenter.Infrastructure.BelediyeSoap;
 
 internal static class BelediyeBasvuruStatusMapper
 {
-    public static string Map(EDevletBasvuru basvuru)
+    public static string Map(EDevletBasvuru basvuru, bool terminalStatusVisible = true)
     {
         if (basvuru.Status == EDevletBasvuruStatus.PendingReview)
         {
@@ -26,9 +26,9 @@ internal static class BelediyeBasvuruStatusMapper
         {
             JobStatus.PendingOwnerApproval or JobStatus.PendingExternalApproval => "DEGERLENDIRME ASAMASINDA",
             JobStatus.Active => "ISLEMDE",
-            JobStatus.Completed => "TAMAMLANDI",
+            JobStatus.Completed => terminalStatusVisible ? "TAMAMLANDI" : "ISLEMDE",
             JobStatus.Rejected => "REDDEDILDI",
-            JobStatus.Cancelled => "IPTAL EDILDI",
+            JobStatus.Cancelled => terminalStatusVisible ? "IPTAL EDILDI" : "ISLEMDE",
             JobStatus.RevisionRequested => "REVIZYON BEKLENIYOR",
             _ => "ISLEMDE",
         };

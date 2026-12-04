@@ -467,6 +467,9 @@ export interface JobDetail {
   citizenName: string | null;
   citizenPhone: string | null;
   citizenEmail?: string | null;
+  citizenHomePhone?: string | null;
+  citizenWorkPhone?: string | null;
+  citizenFax?: string | null;
   ownerDepartmentId: string;
   ownerDepartmentName: string | null;
   startDateUtc: string | null;

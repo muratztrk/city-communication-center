@@ -226,9 +226,12 @@ public sealed partial class BelediyeSoapOperations : IBelediyeSoapOperations
             BasvuruTipi = NormalizeBasvuruTipi(request.BasvuruTipi),
             Description = request.BasvuruDetay.Trim(),
             Email = NullIfWhiteSpace(request.Eposta),
-            PhoneNumbersJson = request.TelefonListesi.Count > 0
-                ? JsonSerializer.Serialize(request.TelefonListesi, JsonOptions)
-                : null,
+            PhoneNumbersJson = EDevletPhoneList.Serialize(request.TelefonListesi
+                .Where(phone => !string.IsNullOrWhiteSpace(phone.TelefonNumarasi))
+                .Select(phone => new EDevletPhoneList.Item(
+                    EDevletPhoneList.CanonicalKind(phone.TelefonTipi),
+                    phone.TelefonNumarasi.Trim()))
+                .ToList()),
             IlceKodu = NullIfWhiteSpace(request.IlceKodu),
             IlceAdi = settings.IlceAdi,
             MahalleKodu = NullIfWhiteSpace(request.MahalleKodu),
@@ -278,12 +281,16 @@ public sealed partial class BelediyeSoapOperations : IBelediyeSoapOperations
             .OrderByDescending(entity => entity.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
+        var terminalVisibleJobIds = await LoadTerminalReplySentJobIdsAsync(
+            tenantId,
+            basvurular.Select(entity => entity.JobId),
+            cancellationToken);
         var items = basvurular
             .Select(entity => new BelediyeSoapBasvuruDurumItem(
                 entity.CreatedAtUtc,
                 entity.TakipNo,
                 "e-Devlet Kapisi",
-                BelediyeBasvuruStatusMapper.Map(entity),
+                BelediyeBasvuruStatusMapper.Map(entity, IsTerminalStatusVisible(entity, terminalVisibleJobIds)),
                 entity.Description,
                 entity.BasvuruTipi))
             .ToList();
@@ -329,9 +336,13 @@ public sealed partial class BelediyeSoapOperations : IBelediyeSoapOperations
                 settings.BelediyeKodu);
         }
 
-        var phones = DeserializePhones(basvuru.PhoneNumbersJson)
-            .Select(phone => new BelediyeSoapTelefonItem("CEP", phone))
+        var phones = EDevletPhoneList.Deserialize(basvuru.PhoneNumbersJson)
+            .Select(phone => new BelediyeSoapTelefonItem(phone.Tur, phone.No))
             .ToList();
+        var terminalVisible = IsTerminalStatusVisible(
+            basvuru,
+            await LoadTerminalReplySentJobIdsAsync(tenantId, [basvuru.JobId], cancellationToken));
+        var completedVisible = terminalVisible && basvuru.Job?.Status == JobStatus.Completed;
 
         var surecListesi = BuildSurecListesi(basvuru);
         var notListesi = BuildNotListesi(basvuru);
@@ -353,9 +364,9 @@ public sealed partial class BelediyeSoapOperations : IBelediyeSoapOperations
                 basvuru.Description,
                 basvuru.CevapSekli ?? string.Empty,
                 surecListesi,
-                BelediyeBasvuruStatusMapper.Map(basvuru),
-                basvuru.Job?.CompletedAtUtc,
-                basvuru.Job?.Status == JobStatus.Completed ? "Basvurunuz tamamlanmistir." : string.Empty,
+                BelediyeBasvuruStatusMapper.Map(basvuru, terminalVisible),
+                completedVisible ? basvuru.Job?.CompletedAtUtc : null,
+                completedVisible ? "Basvurunuz tamamlanmistir." : string.Empty,
                 notListesi),
             settings.BelediyeKodu!);
     }
@@ -845,21 +856,41 @@ public sealed partial class BelediyeSoapOperations : IBelediyeSoapOperations
             .ToList();
     }
 
-    private static IReadOnlyList<string> DeserializePhones(string? json)
+    private async Task<HashSet<Guid>> LoadTerminalReplySentJobIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid?> jobIds,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(json))
+        var ids = jobIds.Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+        if (ids.Count == 0)
         {
-            return Array.Empty<string>();
+            return [];
         }
 
-        try
+        var keys = ids.Select(id => id.ToString()).ToList();
+        var sent = await _dbContext.AuditLogs
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(log => log.TenantId == tenantId
+                && log.EntityType == nameof(Job)
+                && log.Action == "CitizenTerminalEdevletReplySent"
+                && keys.Contains(log.EntityId))
+            .Select(log => log.EntityId)
+            .ToListAsync(cancellationToken);
+        return sent
+            .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty)
+            .Where(id => id != Guid.Empty)
+            .ToHashSet();
+    }
+
+    private static bool IsTerminalStatusVisible(EDevletBasvuru basvuru, IReadOnlySet<Guid> terminalReplySentJobIds)
+    {
+        if (basvuru.Job?.Status is not (JobStatus.Completed or JobStatus.Cancelled))
         {
-            return JsonSerializer.Deserialize<List<string>>(json, JsonOptions) ?? [];
+            return true;
         }
-        catch (JsonException)
-        {
-            return Array.Empty<string>();
-        }
+
+        return basvuru.JobId is Guid jobId && terminalReplySentJobIds.Contains(jobId);
     }
 
     private static string FormatTakipNo(int year, int number) => $"ED-{year}-{number}";

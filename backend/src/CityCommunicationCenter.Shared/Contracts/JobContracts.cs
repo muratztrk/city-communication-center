@@ -229,4 +229,8 @@ public sealed record JobDetailResponse(
     string? CitizenEmail = null,
     string? CitizenHomePhone = null,
     string? CitizenWorkPhone = null,
-    string? CitizenFax = null);
+    string? CitizenFax = null,
+    /// <summary>Son birimler arası yönlendirmeyi yapan kişi.</summary>
+    string? ForwardedByDisplayName = null,
+    /// <summary>Son birimler arası yönlendirmenin zamanı.</summary>
+    DateTimeOffset? ForwardedAtUtc = null);

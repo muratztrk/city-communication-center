@@ -61,6 +61,8 @@ export function CitizenChannelMessagesModal({
   const { t, i18n } = useTranslation()
   const locale = getLocale(i18n.language)
   const sliceLabel = resolveSliceLabel(sliceKey, t)
+  const hideRequestTag = sliceKey === 'sourceType.EDevlet'
+  const columnCount = hideRequestTag ? 6 : 7
 
   const [rows, setRows] = useState<DashboardChartDrilldownRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -203,13 +205,13 @@ export function CitizenChannelMessagesModal({
                           </th>
                           <th>{t('jobs.columns.requestDate', 'Talep Tarihi')}</th>
                           <th>{t('jobs.columns.unitShort', 'Birim')}</th>
-                          <th>{t('whatsapp.label', 'Talep Etiketi')}</th>
+                          {hideRequestTag ? null : <th>{t('whatsapp.label', 'Talep Etiketi')}</th>}
                           <th>{t('common.actions')}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {paged.length === 0 ? (
-                          <TableEmptyStateRows columnCount={7} message={t('social.empty')} />
+                          <TableEmptyStateRows columnCount={columnCount} message={t('social.empty')} />
                         ) : paged.map((row, index) => (
                           <tr key={row.jobId}>
                             <td className="text-center text-xs font-bold text-slate-400 tabular-nums">
@@ -242,11 +244,13 @@ export function CitizenChannelMessagesModal({
                                 {row.departmentName ?? t('common.none')}
                               </span>
                             </td>
+                            {hideRequestTag ? null : (
                             <td className="text-center">
                               <span className="inline-flex min-h-8 items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700">
                                   {row.title?.trim() || t('whatsapp.requestTagsShort', 'Etiket seçiniz')}
                               </span>
                             </td>
+                            )}
                             <td className="actions-cell">
                               <div className="request-actions justify-center">
                                 <Button

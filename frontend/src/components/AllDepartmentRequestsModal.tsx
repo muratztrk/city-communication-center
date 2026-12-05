@@ -4,6 +4,7 @@ import { Info, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { api } from '../api/client'
+import { InternalRequestNumberMark } from './branding/InternalRequestNumberMark'
 import type { JobDetail, JobSummary } from '../types/platform'
 import { Button } from './ui/button'
 import { DateCell } from './ui/date-cell'
@@ -272,7 +273,10 @@ export function AllDepartmentRequestsModal({ onClose, wasOverdueFilter = false }
                               </td>
                               <td className="table-number-cell font-mono text-xs text-slate-600">
                                 <div className="table-number-cell__value whitespace-nowrap">
-                                  {formatJobDisplayNumberText(job, locale)}
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <InternalRequestNumberMark number={formatJobDisplayNumberText(job, locale)} />
+                                    {formatJobDisplayNumberText(job, locale)}
+                                  </span>
                                 </div>
                                 {shouldShowGridPrioritySubline(job.priority) ? (
                                   <div className={`table-number-cell__priority font-sans font-bold ${getPriorityColorClass(job.priority)}`}>

@@ -149,9 +149,9 @@ public sealed class CitizenConversationsController : ApiControllerBase
     [HttpPost("{conversationId:guid}/block")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Block(Guid conversationId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Block(Guid conversationId, [FromBody] BlockConversationRequest? request, CancellationToken cancellationToken)
     {
-        var ok = await _sender.Send(new SetConversationBlockedCommand(conversationId, true), cancellationToken);
+        var ok = await _sender.Send(new SetConversationBlockedCommand(conversationId, true, request?.Reason), cancellationToken);
         if (!ok) return NotFound();
         return NoContent();
     }

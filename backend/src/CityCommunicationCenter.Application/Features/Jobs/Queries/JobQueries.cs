@@ -1024,18 +1024,19 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
                 note.NoteId, note.AuthorUserId, note.AuthorDisplayName, note.Text, note.CreatedAtUtc, note.UpdatedAtUtc))
             .ToListAsync(cancellationToken);
 
-        var forwardLogDetails = await _dbContext.AuditLogs
+        var forwardLogs = await _dbContext.AuditLogs
             .AsNoTracking()
             .Where(log => log.TenantId == tenantId
                 && log.EntityType == nameof(Job)
                 && log.EntityId == job.JobId.ToString()
                 && log.Action == "JobTargetForwarded")
             .OrderBy(log => log.EventTimeUtc)
-            .Select(log => log.Details)
+            .Select(log => new { log.Details, log.ActorDisplayName, log.EventTimeUtc })
             .ToListAsync(cancellationToken);
+        var latestForward = forwardLogs.Count > 0 ? forwardLogs[^1] : null;
         string? forwardedFromDepartmentName = null;
-        if (forwardLogDetails.Count > 0
-            && ParseForwardFromDepartmentId(forwardLogDetails[^1]) is Guid forwardedFromDepartmentId)
+        if (latestForward is not null
+            && ParseForwardFromDepartmentId(latestForward.Details) is Guid forwardedFromDepartmentId)
         {
             forwardedFromDepartmentName = await _dbContext.Departments
                 .AsNoTracking()
@@ -1082,7 +1083,7 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
             citizenOriginalCompletionNote,
             citizenTaskAttachmentEditorDisplayName,
             managerNotes,
-            forwardLogDetails.Count,
+            forwardLogs.Count,
             forwardedFromDepartmentName,
             job.PlannedAtUtc,
             job.PlanRecordedAtUtc,
@@ -1090,7 +1091,9 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
             citizenEmail,
             citizenHomePhone,
             citizenWorkPhone,
-            citizenFax);
+            citizenFax,
+            latestForward?.ActorDisplayName,
+            latestForward?.EventTimeUtc);
     }
 
     /// <summary>"From=&lt;guid&gt; To=&lt;guid&gt;" biçimindeki yönlendirme denetim detayından kaynak birim kimliği.</summary>

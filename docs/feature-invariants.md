@@ -243,7 +243,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
 - **Görevlerim/Birimdeki Görevler banner araması, gridde görünen "Bağlı Olduğu Talep No" değerini
   (`formatTaskJobDisplayNumber`, ör. `T-2026-328`) de tarar.**
 - **Yönlendirilmiş dış birim talebinden oluşturulan görevlerde**, görev gridindeki `Bağlı Olduğu Talep No`
-  değerinin alt satırında koyu turkuaz `(Yönlendirilen Talep)` etiketi görünür ve bu hücre ortalı kalır; görev
+  değerinin alt satırında koyu turkuaz `(Yönlendirilen Talep)` etiketi görünür ve bu hücre ortalı kalır. Rozet tıklanınca son yönlendiren birim, kişi ve saat popup'ta açılır. Vatandaş talebi detayında `Talebi Yönlendiren` satırının hemen altında `Birimler Arası Talebi Yönlendiren` vardır: üstte birim, altta kişi ve   saat. Görev
   detayındaki `İlgili Talep Detayları > Talep No` satırında `Birim Dışı` etiketinden sonra aynı
   rozet görünür. Aynı kartta hedef departman `Notes` değeri `Talebin Yönlenme Sebebi` olarak koyu
   turkuaz `Talebi Yönlendiren Birim • sebep` formatında gösterilir.
@@ -573,6 +573,9 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   doluysa Birime Gelen detayında `Talebi Yönlendir` butonu çıkmaz; grid Talep No yanında koyu
   turkuaz `(Yönlendirilen Talep)` rozeti görünür. Detay `Talebin Yönlenme Sebebi` değerinde
   yönlendiren birim + yönlenme sebebi koyu turkuaz ama bold olmayan metinle gösterilir.
+- **Kurum içi T- numarası:** kurum içi modül açıkken gridlerde `T-` ile başlayan talep numarasının solunda kurum logosu görünür. `VT-` numaralarında görünmez.
+- **e-Devlet sayfası:** ilgili görev detayında Açıklama kutusu yoktur. Tümü gridinde Son Tarih'ten sonra Durum kolonu vardır (Onay Bekleyen, İşleme Alındı, Yapılmakta, Plana Alındı, Tamamlanan, İptal).
+- **Vatandaş Talep Kanalları e-Devlet dilimi** e-Devlet taleplerini listeler ve Talep Etiketi kolonu yoktur.
 - **Talep yönlendirme butonu (#4206):** detay popup yazısı tek satır `Talebi Yönlendir`'dir;
   diğer başlık butonlarıyla aynı punto ve yükseklik. İki satırlık `Farklı Birime` etiketi yoktur.
   Modal başlığı `Talebi Yönlendir` kalır.
@@ -633,6 +636,8 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
 - **WA Mesaj Onayı Bekleyen liste/header (#6ab13aac/#6ab13e72, #4204/#4205):** Liste satırında hem **Yanıt bekliyor** hem `hasPendingMessageApproval` varsa ifade ve avatar noktası **Yanıt bekliyor** (turuncu) olur. **Mesaj Onayı Bekleyen** chip'i seçiliyken aynı satır kırmızı **Mesaj Onayı Bekleyen** yazar. Yalnız onay kuyruğu varsa her listede kırmızı durur.
   Header'da `Mesaj Onayı/Cevabı Verildi Yap` yalnız bu kuyruk aktifken görünür (24s penceresi engeli yok) ve yanıt bekleme butonundan önce gelir.
 
+- **WhatsApp medya sınırı:** aynı numaradan aynı Türkiye dakikasında gelen 10'dan sonraki fotoğraf/video iletilmez; metin sınırı yoktur. Fazlası konuşma kaydı, okunmamış sayacı ve bildirim oluşturmaz.
+- **Numara engeli sebebi:** Numarayı Engelle penceresinde isteğe bağlı Engelleme Sebebi vardır (en fazla 400 karakter). Engel kalkınca sebep silinir. Engellenenler listesinde başlıklar Engellenen kullanıcı, Engelleyen Personel ve Engelleme Sebebi'dir; sebep personelin sağında görünür ve arama sebebe de bakar.
 - **Operatör WhatsApp yanıtları "Beklemede" kuyruğa girer; iletme yetkisi yalnızca operatördedir (card #1091 / #2600).**
   `ReplyToSocialMessageCommand` WhatsApp kanalında mesajı GÖNDERMEZ (`SendImmediately` yok sayılır), `DeliveryStatus=Pending` entry
   oluşturur (diğer kanallar eskisi gibi anında gider). Yazışmaya Git / `/whatsapp` yazımı da doğrudan vatandaşa gitmez. `ICitizenJobStatusNotifier` tarafından

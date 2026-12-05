@@ -102,6 +102,8 @@ import { ModalBackdrop } from '../components/ui/modal-backdrop'
 import { parseRoutineTaskEditHistory, getRoutineEditFieldChanges, snapshotAttachmentsToAttachmentList, buildRoutineSnapshotFromTaskDetail, type RoutineTaskEditHistoryEntry } from '../utils/routineTaskEditHistory'
 import { isDepartmentStaffUser, userWorksInAnyDepartment } from '../utils/userDepartments'
 import { ChannelIcon } from '../components/ui/channel-icon'
+import { InternalRequestNumberMark } from '../components/branding/InternalRequestNumberMark'
+import { ForwardedRequestBadge } from '../components/jobs/ForwardedRequestBadge'
 import { getChannelLabelColor } from '../utils/channelColors'
 import { WhatsAppConversationModal } from '../components/WhatsAppConversationModal'
 import { MyRequestSectionHeading } from '../components/jobs/my-request-detail/MyRequestSectionHeading'
@@ -3764,15 +3766,16 @@ const pageKicker = isMyTasksView
                                 <ChannelIcon channel={getCitizenTaskChannel(task, socialByJobId)} className="size-3.5 shrink-0" />
                                 <span className={reporterLinkedRequestClass}>{linkedRequestNumber}</span>
                               </span>
-                              {task.forwardReason ? <span className="table-number-cell__forward-badge font-sans font-bold text-teal-800">({t('jobs.forward.badge', 'Yönlendirilen Talep')})</span> : null}
+                              {task.forwardReason ? <ForwardedRequestBadge jobId={task.jobId} /> : null}
                             </div>
                           )
                           : (
                             <div className="table-number-cell__value font-mono flex w-full flex-col items-center justify-center gap-0.5 text-center">
                               <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                                <InternalRequestNumberMark number={linkedRequestNumber} />
                                 <span className={reporterLinkedRequestClass}>{linkedRequestNumber}</span>
                               </span>
-                              {task.forwardReason ? <span className="table-number-cell__forward-badge font-sans font-bold text-teal-800">({t('jobs.forward.badge', 'Yönlendirilen Talep')})</span> : null}
+                              {task.forwardReason ? <ForwardedRequestBadge jobId={task.jobId} /> : null}
                             </div>
                           )}
                     </td>

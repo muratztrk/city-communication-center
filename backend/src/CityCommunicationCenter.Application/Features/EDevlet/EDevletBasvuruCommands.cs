@@ -62,7 +62,7 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             .ToListAsync(cancellationToken);
         var jobIds = entities.Select(entity => entity.JobId).Concat(notices.Select(entity => entity.JobId));
         var destinations = await LoadDestinationNamesAsync(tenantId, jobIds, cancellationToken);
-        var dueDates = await LoadDueDatesAsync(tenantId, jobIds, cancellationToken);
+        var jobFacts = await LoadJobGridFactsAsync(tenantId, jobIds, cancellationToken);
 
         var rows = entities
             .Select(entity => new EDevletBasvuruSummaryResponse(
@@ -91,7 +91,10 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
                 entity.DisKapiNo,
                 entity.Email,
                 entity.JobId.HasValue ? destinations.GetValueOrDefault(entity.JobId.Value) : null,
-                entity.JobId.HasValue ? dueDates.GetValueOrDefault(entity.JobId.Value) : entity.Job?.DueDateUtc))
+                entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestFact)
+                    ? requestFact.DueDateUtc
+                    : entity.Job?.DueDateUtc,
+                DisplayStatus: EDevletGridStatus(entity.Status.ToString(), entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestStatus) ? requestStatus : null)))
             .ToList();
 
         rows.AddRange(notices.Select(entity => new EDevletBasvuruSummaryResponse(
@@ -120,16 +123,56 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             null,
             entity.Eposta,
             entity.JobId.HasValue ? destinations.GetValueOrDefault(entity.JobId.Value) : null,
-            entity.JobId.HasValue ? dueDates.GetValueOrDefault(entity.JobId.Value) : null,
+            entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var noticeFact) ? noticeFact.DueDateUtc : null,
             IsCancellation: entity.CancelledAtUtc.HasValue,
-            InformationNeighborhoods: string.Join(", ", entity.GetMahalleler().Select(item => item.Ad)))));
+            InformationNeighborhoods: string.Join(", ", entity.GetMahalleler().Select(item => item.Ad)),
+            DisplayStatus: EDevletGridStatus(
+                entity.JobId.HasValue ? nameof(EDevletBasvuruStatus.ConvertedToJob) : nameof(EDevletBasvuruStatus.PendingReview),
+                entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var noticeStatus) ? noticeStatus : null))));
 
         return rows
             .OrderByDescending(row => row.CreatedAtUtc)
             .ToList();
     }
 
-    private async Task<Dictionary<Guid, DateTimeOffset?>> LoadDueDatesAsync(
+    private sealed record JobGridFact(DateTimeOffset? DueDateUtc, string Status, bool HasOpenTask, DateTimeOffset? PlannedAtUtc);
+
+    private static string EDevletGridStatus(string basvuruStatus, JobGridFact? fact)
+    {
+        if (basvuruStatus == nameof(EDevletBasvuruStatus.Rejected))
+        {
+            return "Cancelled";
+        }
+
+        if (fact is null || basvuruStatus == nameof(EDevletBasvuruStatus.PendingReview))
+        {
+            return "PendingApproval";
+        }
+
+        if (fact.Status is nameof(JobStatus.Completed))
+        {
+            return "Completed";
+        }
+
+        if (fact.Status is nameof(JobStatus.Cancelled) or nameof(JobStatus.Rejected) or nameof(JobStatus.RevisionRequested))
+        {
+            return "Cancelled";
+        }
+
+        if (fact.PlannedAtUtc.HasValue && fact.Status == nameof(JobStatus.Active) && !fact.HasOpenTask)
+        {
+            return "Planned";
+        }
+
+        if (fact.HasOpenTask && fact.Status == nameof(JobStatus.Active))
+        {
+            return "InProgress";
+        }
+
+        return "ProcessingReceived";
+    }
+
+    private async Task<Dictionary<Guid, JobGridFact>> LoadJobGridFactsAsync(
         Guid tenantId,
         IEnumerable<Guid?> jobIds,
         CancellationToken cancellationToken)
@@ -140,10 +183,25 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             return [];
         }
 
-        return await _dbContext.Jobs
+        var jobs = await _dbContext.Jobs
             .AsNoTracking()
             .Where(job => job.TenantId == tenantId && ids.Contains(job.JobId))
-            .ToDictionaryAsync(job => job.JobId, job => job.DueDateUtc, cancellationToken);
+            .Select(job => new { job.JobId, job.DueDateUtc, Status = job.Status.ToString(), job.PlannedAtUtc })
+            .ToListAsync(cancellationToken);
+        var openJobIds = await _dbContext.Tasks
+            .AsNoTracking()
+            .Where(task => task.TenantId == tenantId
+                && ids.Contains(task.JobId)
+                && task.CurrentStatus != Domain.Enums.TaskStatus.Completed
+                && task.CurrentStatus != Domain.Enums.TaskStatus.Cancelled
+                && task.CurrentStatus != Domain.Enums.TaskStatus.Rejected)
+            .Select(task => task.JobId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var open = openJobIds.ToHashSet();
+        return jobs.ToDictionary(
+            job => job.JobId,
+            job => new JobGridFact(job.DueDateUtc, job.Status, open.Contains(job.JobId), job.PlannedAtUtc));
     }
 
     private async Task<Dictionary<Guid, string>> LoadDestinationNamesAsync(

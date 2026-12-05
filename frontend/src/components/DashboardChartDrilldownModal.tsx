@@ -4,6 +4,7 @@ import { Info, Printer, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { api } from '../api/client'
+import { InternalRequestNumberMark } from './branding/InternalRequestNumberMark'
 import type { DashboardChartDrilldownRow, JobDetail, SocialMessage } from '../types/platform'
 import { DateCell } from './ui/date-cell'
 import { Button } from './ui/button'
@@ -740,6 +741,7 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
                             {row.citizenRequestNumber != null && row.sourceChannel ? (
                               <ChannelIcon channel={row.sourceChannel} className="size-4 shrink-0" />
                             ) : null}
+                            <InternalRequestNumberMark number={formatDrilldownNumber(row, locale)} />
                             {formatDrilldownNumber(row, locale)}
                           </div>
                           {shouldShowGridPrioritySubline(row.priority) ? (

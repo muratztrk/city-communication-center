@@ -25,6 +25,7 @@ public static class WhatsAppWebhookSkipReason
     public const string AlreadyStored = "AlreadyStored";
     public const string UnsupportedWithoutMedia = "UnsupportedWithoutMedia";
     public const string ConversationBlocked = "ConversationBlocked";
+    public const string MediaBurst = "MediaBurst";
     public const string NoActionableEvents = "NoActionableEvents";
     public const string EntryNotFound = "EntryNotFound";
     public const string UnrecognizedStatus = "UnrecognizedStatus";

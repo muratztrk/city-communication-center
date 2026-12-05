@@ -1,3 +1,13 @@
+## Round 1535 — yönlendirme, logo, e-Devlet durum, medya sınırı, engel sebebi
+
+- [x] Vatandaş talebi detayında Birimler Arası Talebi Yönlendiren; grid rozeti aynı bilgiyi açar.
+- [x] Kurum içi T- numaralarının solunda kurum logosu.
+- [x] e-Devlet ilgili görev detayında Açıklama yok.
+- [x] e-Devlet Tümü gridinde Son Tarih'ten sonra Durum.
+- [x] Vatandaş Talep Kanalları e-Devlet dilimi talepleri listeler; Talep Etiketi kolonu yok.
+- [x] Aynı Türkiye dakikasında 10'dan sonraki WhatsApp medyası iletilmez.
+- [x] Engelleme Sebebi kaydedilir; Engellenenler listesinde görünür.
+
 ## Round 1534 — e-Devlet mahalle, telefon, SMS ve saat
 
 - [x] Bilgilendirme görev ve gelen detayında Adres Bilgileri yok.

@@ -134,7 +134,11 @@ function matchesBlockedListSearch(conv: CitizenConversationSummary, query: strin
   const phoneDigits = toLocalPhoneFilterDigits(conv.citizenPhone)
   if (queryDigits && phoneDigits.includes(queryDigits)) return true
   const formatted = formatPhone(citizenPhoneOrEmpty(conv.citizenPhone)).toLocaleLowerCase('tr')
-  return formatted.includes(qLower)
+  if (formatted.includes(qLower)) return true
+  const staff = (conv.blockedByDisplayName ?? '').trim().toLocaleLowerCase('tr')
+  if (staff.includes(qLower)) return true
+  const reason = (conv.blockedReason ?? '').trim().toLocaleLowerCase('tr')
+  return reason.includes(qLower)
 }
 
 /** İsimden baş harfleri çıkarır (en fazla 2). Harf yoksa null döner. */
@@ -1135,7 +1139,7 @@ function ConversationDetail({
     socialMessageId?: string,
     options?: { hasExistingRequest?: boolean; citizenName?: string | null; citizenPhone?: string | null },
   ) => void
-  onToggleBlocked?: (nextBlocked: boolean) => void
+  onToggleBlocked?: (nextBlocked: boolean, reason?: string | null) => void
   onOpenViewRequests: (citizenPhone: string) => void
   onProfileSaved: () => void
   /** Vatandaşa giden yanıt sonrası liste/rozet anında güncellenir (card #6a6b6ec6). */
@@ -1153,6 +1157,7 @@ function ConversationDetail({
 }) {
   const { t, i18n } = useTranslation()
   const { user } = useAuth()
+  const blockReasonRef = useRef('')
   const locale = getLocale(i18n.language)
   const dayLabel = (iso: string) => formatConversationDayDivider(iso, locale, t)
   // Beklemedeki mesajı yalnızca Vatandaş Operatörü (veya SystemAdmin) iletebilir — card #1091.
@@ -1911,17 +1916,30 @@ function ConversationDetail({
                     onClick={() => {
                       setMenuOpen(false)
                       const blocked = Boolean(activeDetail?.isBlocked)
+                      blockReasonRef.current = ''
                       setConfirmDialog({
                         title: blocked
                           ? t('whatsapp.unblockNumber', 'Numara Engelini Kaldır')
                           : t('whatsapp.blockNumber', 'Numarayı Engelle'),
                         titleDivider: true,
+                        wide: !blocked,
                         message: blocked
                           ? t('whatsapp.unblockNumberConfirm', 'Bu numaranın engeli kaldırılsın mı?')
                           : t('whatsapp.blockNumberConfirm', 'Bu numara engellenince vatandaş WhatsApp ile mesaj gönderemez. Devam edilsin mi?'),
+                        details: blocked ? undefined : (
+                          <label className="block text-sm">
+                            <span className="mb-1 block font-semibold text-slate-800">{t('whatsapp.blockReason', 'Engelleme Sebebi')}</span>
+                            <textarea
+                              rows={3}
+                              maxLength={400}
+                              className="field-input w-full resize-y"
+                              onChange={event => { blockReasonRef.current = event.target.value }}
+                            />
+                          </label>
+                        ),
                         confirmLabel: blocked ? t('common.confirm', 'Onayla') : t('whatsapp.blockNumber', 'Numarayı Engelle'),
                         variant: blocked ? 'primary' : 'destructive',
-                        onConfirm: () => onToggleBlocked(!blocked),
+                        onConfirm: () => onToggleBlocked(!blocked, blocked ? null : blockReasonRef.current),
                       })
                     }}
                   >
@@ -2679,9 +2697,9 @@ export function WhatsAppConversationsPage() {
     navigate(`/social?phone=${encodeURIComponent(digits)}`)
   }, [navigate])
 
-  const handleSetBlocked = useCallback(async (conversationId: string, nextBlocked: boolean) => {
+  const handleSetBlocked = useCallback(async (conversationId: string, nextBlocked: boolean, reason?: string | null) => {
     try {
-      await api.setCitizenConversationBlocked(conversationId, nextBlocked)
+      await api.setCitizenConversationBlocked(conversationId, nextBlocked, reason)
       setConversations(prev => prev.map(item =>
         item.citizenConversationId === conversationId
           ? {
@@ -2691,8 +2709,9 @@ export function WhatsAppConversationsPage() {
                 ? {
                     blockedByDisplayName: user?.displayName ?? null,
                     blockedAtUtc: new Date().toISOString(),
+                    blockedReason: reason?.trim() || null,
                   }
-                : {}),
+                : { blockedReason: null }),
             }
           : item,
       ))
@@ -2704,9 +2723,9 @@ export function WhatsAppConversationsPage() {
       emitPageToast(error instanceof Error ? error.message : t('common.error'), 'error')
     }
   }, [selectedId, t, user?.displayName])
-  const handleToggleBlocked = useCallback(async (nextBlocked: boolean) => {
+  const handleToggleBlocked = useCallback(async (nextBlocked: boolean, reason?: string | null) => {
     if (!selectedId) return
-    await handleSetBlocked(selectedId, nextBlocked)
+    await handleSetBlocked(selectedId, nextBlocked, reason)
   }, [handleSetBlocked, selectedId])
 
   const handleToggleOperatorLock = useCallback(async (nextLocked: boolean) => {
@@ -2819,7 +2838,7 @@ export function WhatsAppConversationsPage() {
               refreshSignal={detailRefreshKey}
               onReadMarked={handleReadMarked}
               onOpenCreateRequest={(socialMessageId, options) => { void handleOpenCreateRequest(socialMessageId, options) }}
-              onToggleBlocked={nextBlocked => { void handleToggleBlocked(nextBlocked) }}
+              onToggleBlocked={(nextBlocked, reason) => { void handleToggleBlocked(nextBlocked, reason) }}
               onToggleOperatorLock={handleToggleOperatorLock}
               lockedByUserId={selectedConv?.operatorLockedByUserId ?? null}
               lockedByDisplayName={selectedConv?.operatorLockedByDisplayName ?? null}
@@ -2853,7 +2872,7 @@ export function WhatsAppConversationsPage() {
 
       {blockedListOpen ? createPortal(
         <ModalBackdrop onEscapeClose={closeBlockedList}>
-          <div className="whatsapp-blocked-list-modal relative w-full max-w-md rounded-[var(--radius-2xl)] bg-white px-6 py-5 shadow-2xl">
+          <div className="whatsapp-blocked-list-modal relative w-full max-w-3xl rounded-[var(--radius-2xl)] bg-white px-6 py-5 shadow-2xl">
             <button
               type="button"
               onClick={closeBlockedList}
@@ -2894,6 +2913,13 @@ export function WhatsAppConversationsPage() {
             ) : filteredBlockedConversations.length === 0 ? (
               <p className="text-sm text-slate-600">{t('common.noResults', 'Sonuç bulunamadı.')}</p>
             ) : (
+              <>
+              <div className="mb-1 grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] gap-3 px-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                <span>{t('whatsapp.blockedUser', 'Engellenen kullanıcı')}</span>
+                <span>{t('whatsapp.blockedByStaff', 'Engelleyen Personel')}</span>
+                <span>{t('whatsapp.blockReason', 'Engelleme Sebebi')}</span>
+                <span className="w-[7.25rem]" aria-hidden="true" />
+              </div>
               <ul className={`divide-y divide-slate-100 pr-1${filteredBlockedConversations.length > 5 ? ' max-h-[16.25rem] overflow-y-auto' : ''}`}>
                 {filteredBlockedConversations.map(item => {
                   const phone = citizenPhoneOrEmpty(item.citizenPhone)
@@ -2906,7 +2932,7 @@ export function WhatsAppConversationsPage() {
                     ? formatDateTime(item.blockedAtUtc, locale)
                     : ''
                   return (
-                  <li key={item.citizenConversationId} className="flex items-start justify-between gap-3 py-2 pr-1">
+                  <li key={item.citizenConversationId} className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] items-start gap-3 py-2 pr-1">
                     <div className="min-w-0">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <Ban className="size-3 shrink-0 text-red-600" aria-hidden="true" />
@@ -2918,33 +2944,34 @@ export function WhatsAppConversationsPage() {
                         <div className="whatsapp-blocked-list-citizen-phone truncate pl-5 pt-1 text-[0.75rem] font-semibold leading-snug text-slate-900">{phoneLabel}</div>
                       ) : null}
                     </div>
-                    <div className="whatsapp-blocked-list-actions flex shrink-0 items-start gap-2">
-                      {blockerName || blockerWhen ? (
-                        <div className="whatsapp-blocked-list-blocker-meta flex min-w-[5.25rem] max-w-[7.5rem] flex-col items-center rounded-full bg-sky-100 px-2 py-1 text-sky-700 ring-1 ring-sky-200">
-                          {blockerName ? (
-                            <div className="w-full truncate text-center text-[0.6875rem] font-medium leading-snug">{blockerName}</div>
-                          ) : null}
-                          {blockerWhen ? (
-                            <div className="grid-status-datetime w-full pt-0.5 text-center text-[0.5625rem] font-medium leading-tight">{blockerWhen}</div>
-                          ) : null}
-                        </div>
-                      ) : null}
-                      {user?.role === 'Operator' || user?.role === 'SystemAdmin' ? (
+                    {blockerName || blockerWhen ? (
+                      <div className="whatsapp-blocked-list-blocker-meta flex min-w-0 flex-col items-center rounded-full bg-sky-100 px-2 py-1 text-sky-700 ring-1 ring-sky-200">
+                        {blockerName ? (
+                          <div className="w-full truncate text-center text-[0.6875rem] font-medium leading-snug">{blockerName}</div>
+                        ) : null}
+                        {blockerWhen ? (
+                          <div className="grid-status-datetime w-full pt-0.5 text-center text-[0.5625rem] font-medium leading-tight">{blockerWhen}</div>
+                        ) : null}
+                      </div>
+                    ) : <span />}
+                    <span className="min-w-0 whitespace-pre-wrap break-words pt-1 text-sm text-slate-700">{item.blockedReason?.trim() || '—'}</span>
+                    {user?.role === 'Operator' || user?.role === 'SystemAdmin' ? (
+                      <span className="whatsapp-blocked-list-actions shrink-0">
                         <Button
                           type="button"
                           size="sm"
                           variant="secondary"
-                          className="mr-1 shrink-0"
                           onClick={() => { void handleSetBlocked(item.citizenConversationId, false) }}
                         >
                           {t('whatsapp.unblockAction', 'Engeli Kaldır')}
                         </Button>
-                      ) : null}
-                    </div>
+                      </span>
+                    ) : <span />}
                   </li>
                   )
                 })}
               </ul>
+              </>
             )}
           </div>
         </ModalBackdrop>,

@@ -214,6 +214,28 @@ export function buildMyRequestDetailFields(
         value: locationCreatorValue,
         rowClass: 'job-detail-field-row--location-creator',
       },
+      ...(detail.forwardedFromDepartmentName?.trim()
+        ? [{
+            label: t('jobs.forward.interDepartmentRouter', 'Birimler Arası Talebi Yönlendiren'),
+            value: (
+              <StackedFieldValue
+                top={detail.forwardedFromDepartmentName}
+                bottom={[
+                  detail.forwardedByDisplayName?.trim(),
+                  detail.forwardedAtUtc
+                    ? new Date(detail.forwardedAtUtc).toLocaleString(locale, {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '',
+                ].filter(Boolean).join(' ') || '—'}
+              />
+            ),
+          }]
+        : []),
       ...(returnedRequestDetail && citizenSourceMessage?.category?.trim() ? [returnedRequestTagField] : []),
       ...destinationFields,
       ...(detail.plannedByDisplayName?.trim()

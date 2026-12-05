@@ -498,6 +498,8 @@ export interface JobDetail {
   forwardCount?: number;
   /** Son yönlendirmeyi yapan (önceki hedef) birim adı. */
   forwardedFromDepartmentName?: string | null;
+  forwardedByDisplayName?: string | null;
+  forwardedAtUtc?: string | null;
   departments: JobDepartmentInfo[];
   tasks: Task[];
   approvals: JobApprovalStep[];
@@ -632,6 +634,7 @@ export interface CitizenConversationSummary {
   /** Engellenenler: engelleyen görünen ad + zaman (#3560). */
   blockedByDisplayName?: string | null;
   blockedAtUtc?: string | null;
+  blockedReason?: string | null;
   /** Konuşmada görünen son balonun saati (gelen veya giden) — liste sırası ve saati. */
   lastVisibleMessageAt?: string | null;
   lastMessageDeliveryStatus?: string | null;
@@ -1442,6 +1445,7 @@ export interface EDevletBasvuruSummary {
   dueDateUtc?: string | null
   isCancellation?: boolean
   informationNeighborhoods?: string | null
+  displayStatus?: string | null
 }
 
 export interface EDevletBasvuruDetail {

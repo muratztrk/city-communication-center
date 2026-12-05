@@ -146,6 +146,28 @@ function isInformationRequest(row: EDevletBasvuruSummary) {
   return row.source === 'Bilgilendirme'
 }
 
+function edevletGridStatusLabel(
+  row: { status: string; displayStatus?: string | null },
+  t: (key: string, fallback: string) => string,
+) {
+  const code = row.displayStatus
+    ?? (row.status === 'PendingReview' ? 'PendingApproval' : row.status === 'Rejected' || row.status === 'Cancelled' ? 'Cancelled' : 'ProcessingReceived')
+  switch (code) {
+    case 'Completed':
+      return t('jobs.statusLabel.completed', 'Tamamlanan')
+    case 'Cancelled':
+      return t('jobs.statusLabel.cancelled', 'İptal')
+    case 'InProgress':
+      return t('jobs.statusLabel.inProgress', 'Yapılmakta')
+    case 'Planned':
+      return t('jobs.statusLabel.planned', 'Plana Alındı')
+    case 'PendingApproval':
+      return t('jobs.statusLabel.pendingApproval', 'Onay Bekleyen')
+    default:
+      return t('jobs.statusLabel.processingReceived', 'İşleme Alındı')
+  }
+}
+
 function formatDateTime(value: string | null | undefined, locale: string) {
   if (!value) return ''
   return new Date(value).toLocaleString(locale, {
@@ -226,9 +248,10 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
     if (key === 'destination') return row.targetDepartmentName ?? ''
     if (key === 'createdAtUtc') return formatDateTime(row.createdAtUtc, locale)
     if (key === 'dueDate') return formatDateTime(row.dueDateUtc, locale)
+    if (key === 'displayStatus') return edevletGridStatusLabel(row, t)
     if (key === 'basvuruTipi') return formatBasvuruTipi(row.basvuruTipi)
     return String((row as unknown as Record<string, unknown>)[key] ?? '')
-  }, [locale])
+  }, [locale, t])
 
   const scopedRows = useMemo(
     () => rows
@@ -516,6 +539,9 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                     <FilterableTh filterKey="destination" filterValue={filters.destination ?? ''} onFilter={setFilter} sortKey="destination" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.destination', 'Gittiği Yer')}</FilterableTh>
                   ) : null}
                   <FilterableTh filterKey="dueDate" filterValue={filters.dueDate ?? ''} onFilter={setFilter} sortKey="dueDate" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.dueDate', 'Son Tarih')}</FilterableTh>
+                  {scope === 'all' ? (
+                    <FilterableTh filterKey="displayStatus" filterValue={filters.displayStatus ?? ''} onFilter={setFilter} sortKey="displayStatus" currentSortKey={sortKey} sortDir={sortDir} onSort={toggleRowSort}>{t('jobs.columns.status', 'Durum')}</FilterableTh>
+                  ) : null}
                   <th>{t('jobs.columns.actions', 'İşlemler')}</th>
                 </tr>
               </thead>
@@ -541,6 +567,9 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                         ? <DueDatePill value={null} locale={locale} />
                         : <DateCell value={row.dueDateUtc} locale={locale} />}
                     </td>
+                    {scope === 'all' ? (
+                      <td className="text-center font-semibold">{edevletGridStatusLabel(row, t)}</td>
+                    ) : null}
                     <td className="actions-cell">
                       <div className="request-actions">
                         <Button size="sm" variant="secondary" className="inline-flex items-center gap-1.5" onClick={() => openDetails(row)}>
@@ -559,7 +588,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                 ))}
                 {sortedRows.length === 0 ? (
                   <TableEmptyStateRows
-                    columnCount={scope === 'approved' ? 8 : 7}
+                    columnCount={scope === 'approved' ? 8 : scope === 'all' ? 8 : 7}
                     message={
                       scope === 'pending'
                         ? t('edevletBasvurular.empty', 'Onay bekleyen e-Devlet başvurusu yok.')

@@ -59,6 +59,8 @@ import { formatCitizenRequestNumber, getCitizenGridStatusDateFooterClass, getCit
 import { getExternalUnitTargetDisplayStatus } from '../utils/externalUnitRequests'
 import { isAssignableDepartmentUser } from '../utils/userDepartments'
 import { ChannelIcon } from '../components/ui/channel-icon'
+import { InternalRequestNumberMark } from '../components/branding/InternalRequestNumberMark'
+import { ForwardedRequestBadge } from '../components/jobs/ForwardedRequestBadge'
 import { ReporterDepartmentCell } from '../components/ui/ReporterDepartmentCell'
 import { FramedDepartmentStack } from '../components/jobs/my-request-detail/FramedDepartmentStack'
 import { isReporterCreated, reporterGridValueClass, hasConcreteNumberDisplay } from '../utils/reporterHighlight'
@@ -1137,11 +1139,12 @@ export function IncomingRequestsPage() {
                       <div className="table-number-cell__value flex w-full flex-col items-center justify-center gap-0.5 text-center">
                         <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
                           {row.sourceChannel ? <ChannelIcon channel={row.sourceChannel} className="size-3.5 shrink-0" /> : null}
+                          <InternalRequestNumberMark number={row.displayNumber} />
                           <span className={reporterNumberClass}>{row.displayNumber}</span>
                         </span>
                         {/* Yönlendirilen talepte rozet Talep No alt satırında (cards #1406/#1412/#3632). */}
                         {row.forwardReason ? (
-                          <span className="table-number-cell__forward-badge font-sans font-bold text-teal-800">({t('jobs.forward.badge', 'Yönlendirilen Talep')})</span>
+                          <ForwardedRequestBadge jobId={row.jobId} />
                         ) : null}
                       </div>
                       {shouldShowGridPrioritySubline(row.priority) ? (

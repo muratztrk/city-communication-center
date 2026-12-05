@@ -2,7 +2,8 @@ namespace CityCommunicationCenter.Application.Features.Social;
 
 public sealed record SetConversationBlockedCommand(
     Guid CitizenConversationId,
-    bool IsBlocked) : ICommand<bool>;
+    bool IsBlocked,
+    string? Reason = null) : ICommand<bool>;
 
 public sealed class SetConversationBlockedCommandHandler : ICommandHandler<SetConversationBlockedCommand, bool>
 {
@@ -44,16 +45,28 @@ public sealed class SetConversationBlockedCommandHandler : ICommandHandler<SetCo
         var now = DateTimeOffset.UtcNow;
         if (request.IsBlocked)
         {
+            var reason = request.Reason?.Trim();
+            if (reason is { Length: > 400 })
+            {
+                throw new ValidationException([
+                    new FluentValidation.Results.ValidationFailure(
+                        nameof(request.Reason),
+                        "Engelleme sebebi en fazla 400 karakter olabilir.")
+                ]);
+            }
+
             conversation.UnreadCount = 0;
             conversation.BlockedByUserId = context.UserId;
             conversation.BlockedByDisplayName = actorName;
             conversation.BlockedAtUtc = now;
+            conversation.BlockedReason = string.IsNullOrWhiteSpace(reason) ? null : reason;
         }
         else
         {
             conversation.UnblockedByUserId = context.UserId;
             conversation.UnblockedByDisplayName = actorName;
             conversation.UnblockedAtUtc = now;
+            conversation.BlockedReason = null;
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);

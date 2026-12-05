@@ -42,6 +42,9 @@ public sealed class CitizenConversation : AuditableTenantEntity, IHasDatabaseInd
 
     public DateTimeOffset? BlockedAtUtc { get; set; }
 
+    /// <summary>Operatörün Numarayı Engelle penceresine yazdığı sebep.</summary>
+    public string? BlockedReason { get; set; }
+
     /// <summary>Last operator who unblocked this number (#3561).</summary>
     public Guid? UnblockedByUserId { get; set; }
 

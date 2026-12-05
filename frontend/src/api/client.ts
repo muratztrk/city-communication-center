@@ -1778,12 +1778,14 @@ export const api = {
     return response.json() as Promise<CitizenConversationDetail>
   },
 
-  async setCitizenConversationBlocked(conversationId: string, isBlocked: boolean): Promise<void> {
+  async setCitizenConversationBlocked(conversationId: string, isBlocked: boolean, reason?: string | null): Promise<void> {
+    const headers = await getAuthHeaders()
     const response = await fetchWithCredentials(
       `${API_BASE}/citizen-conversations/${conversationId}/${isBlocked ? 'block' : 'unblock'}`,
       {
         method: 'POST',
-        headers: await getAuthHeaders(),
+        headers: isBlocked ? { ...headers, 'Content-Type': 'application/json' } : headers,
+        body: isBlocked ? JSON.stringify({ reason: reason?.trim() || null }) : undefined,
       },
     )
     await ensureOk(response, i18n.t('errors.socialRouteFailed'))

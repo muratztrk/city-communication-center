@@ -24,7 +24,9 @@ public sealed record EDevletBasvuruSummaryResponse(
     string? TargetDepartmentName = null,
     DateTimeOffset? DueDateUtc = null,
     bool IsCancellation = false,
-    string? InformationNeighborhoods = null);
+    string? InformationNeighborhoods = null,
+    /// <summary>Tümü gridindeki Durum: PendingApproval, ProcessingReceived, InProgress, Planned, Completed, Cancelled.</summary>
+    string? DisplayStatus = null);
 
 public static class EDevletCitizenRequestSources
 {

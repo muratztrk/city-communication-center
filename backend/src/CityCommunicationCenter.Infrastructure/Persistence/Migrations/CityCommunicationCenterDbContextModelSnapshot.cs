@@ -492,6 +492,10 @@ namespace CityCommunicationCenter.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("blockedbyuserid");
 
+                    b.Property<string>("BlockedReason")
+                        .HasColumnType("text")
+                        .HasColumnName("blockedreason");
+
                     b.Property<string>("CitizenName")
                         .HasColumnType("text")
                         .HasColumnName("citizenname");

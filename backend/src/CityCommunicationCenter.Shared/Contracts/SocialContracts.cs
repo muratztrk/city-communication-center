@@ -193,6 +193,8 @@ public sealed record SocialConversationEntryDto(
     /// <summary>Zaman ayarlı şablon otomatik yanıtı (card #2545).</summary>
     bool IsAutomaticMessage = false);
 
+public sealed record BlockConversationRequest(string? Reason);
+
 public sealed record SocialReplyRequest(
     string Content,
     bool SendImmediately = false,
@@ -250,6 +252,7 @@ public sealed record CitizenConversationSummaryDto(
     // Engellenenler listesi: engelleyen adı + zaman (#3560).
     string? BlockedByDisplayName = null,
     DateTimeOffset? BlockedAtUtc = null,
+    string? BlockedReason = null,
     /// <summary>Konuşmada görünen son balonun saati (gelen veya giden; gizli terminal onay balonu hariç) — liste sırası ve saati.</summary>
     DateTimeOffset? LastVisibleMessageAt = null,
     string? LastMessageDeliveryStatus = null,

@@ -62,6 +62,7 @@ public sealed class GetCitizenConversationsQueryHandler
                 c.IsBlocked,
                 c.BlockedByDisplayName,
                 c.BlockedAtUtc,
+                c.BlockedReason,
                 c.WaitingReplyClearedAtUtc,
                 c.PendingApprovalClearedAtUtc,
                 c.OperatorLockedByUserId,
@@ -530,6 +531,7 @@ public sealed class GetCitizenConversationsQueryHandler
                     c.PendingApprovalClearedAtUtc,
                     c.BlockedByDisplayName,
                     c.BlockedAtUtc,
+                    c.BlockedReason,
                     lastVisibleAtByConversation.TryGetValue(c.CitizenConversationId, out var lastVisibleAt)
                         ? lastVisibleAt
                         : null,

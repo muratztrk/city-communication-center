@@ -1090,6 +1090,11 @@ public sealed class GetDashboardChartDrilldownQueryHandler
             citizenJobs = citizenJobs.Where(job => overdueJobIds.Contains(job.JobId));
         }
 
+        if (request.SliceKey.Equals("sourceType.EDevlet", StringComparison.OrdinalIgnoreCase))
+        {
+            return await BuildEDevletChannelRowsAsync(tenantId, request, citizenJobs, cancellationToken);
+        }
+
         var socialRows = await linkedCitizenMessages
             .Where(message => message.Channel == channel)
             .Join(
@@ -1195,6 +1200,109 @@ public sealed class GetDashboardChartDrilldownQueryHandler
                 ResolveTerminalDate(row.Status, row.CompletedAtUtc, row.UpdatedAtUtc), row.DueDateUtc,
                 row.CitizenRequestNumber, row.CitizenRequestNumberYear, row.SourceChannel,
                 row.Priority, row.CitizenName, row.CitizenPhone))
+            .ToList());
+    }
+
+    private async Task<DashboardChartDrilldownResponse> BuildEDevletChannelRowsAsync(
+        Guid tenantId,
+        GetDashboardChartDrilldownQuery request,
+        IQueryable<Job> citizenJobs,
+        CancellationToken cancellationToken)
+    {
+        var jobs = citizenJobs.Where(job => job.SourceType == JobSourceType.EDevlet);
+        var context = _tenantContextAccessor.GetCurrent();
+        if (context.RoleCode == "Manager" && context.UserId.HasValue)
+        {
+            var actor = await _dbContext.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(user => user.UserId == context.UserId.Value && user.TenantId == tenantId && user.IsActive, cancellationToken);
+            var seesTenantWide = request.ReporterOverview
+                && actor is not null
+                && UserRoleAccess.HasRole(actor, RoleCode.Reporter);
+            if (!seesTenantWide)
+            {
+                var scopedDepartmentIds = actor is null
+                    ? Array.Empty<Guid>()
+                    : await UserDepartmentAccess.GetScopedDepartmentIdsAsync(
+                        _dbContext,
+                        tenantId,
+                        actor,
+                        context.ActiveDepartmentId,
+                        cancellationToken);
+                if (scopedDepartmentIds.Length == 0)
+                {
+                    return new DashboardChartDrilldownResponse([]);
+                }
+
+                jobs = jobs.Where(job => scopedDepartmentIds.Contains(job.OwnerDepartmentId)
+                    || _dbContext.JobDepartments.Any(link => link.JobId == job.JobId
+                        && link.Role == JobDepartmentRole.Target
+                        && scopedDepartmentIds.Contains(link.DepartmentId)));
+            }
+        }
+
+        var rows = await jobs
+            .OrderByDescending(job => job.CreatedAtUtc)
+            .Take(MaxRows)
+            .Select(job => new
+            {
+                job.JobId,
+                job.JobNumber,
+                job.JobNumberYear,
+                job.Title,
+                job.CreatedAtUtc,
+                job.Status,
+                job.Priority,
+                job.DueDateUtc,
+                job.CompletedAtUtc,
+                job.UpdatedAtUtc,
+                job.Neighborhood,
+                job.CitizenName,
+                job.CitizenPhone,
+                BasvuruNumber = _dbContext.EDevletBasvurular
+                    .Where(item => item.JobId == job.JobId)
+                    .Select(item => item.CitizenRequestNumber)
+                    .FirstOrDefault(),
+                BasvuruYear = _dbContext.EDevletBasvurular
+                    .Where(item => item.JobId == job.JobId)
+                    .Select(item => item.CitizenRequestNumberYear)
+                    .FirstOrDefault(),
+                NoticeNumber = _dbContext.BilgilendirmeIstekleri
+                    .Where(item => item.JobId == job.JobId)
+                    .Select(item => item.CitizenRequestNumber)
+                    .FirstOrDefault(),
+                NoticeYear = _dbContext.BilgilendirmeIstekleri
+                    .Where(item => item.JobId == job.JobId)
+                    .Select(item => item.CitizenRequestNumberYear)
+                    .FirstOrDefault(),
+                TargetDepartmentName = _dbContext.JobDepartments
+                    .Where(link => link.JobId == job.JobId && link.Role == JobDepartmentRole.Target)
+                    .Join(_dbContext.Departments,
+                        link => link.DepartmentId,
+                        department => department.DepartmentId,
+                        (_, department) => (string?)department.Name)
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        return new DashboardChartDrilldownResponse(rows
+            .Select(row => new DashboardChartDrilldownRow(
+                row.JobId,
+                row.JobNumber,
+                row.JobNumberYear,
+                row.Title,
+                row.CreatedAtUtc,
+                row.Status.ToString(),
+                row.TargetDepartmentName,
+                row.Neighborhood,
+                ResolveTerminalDate(row.Status, row.CompletedAtUtc, row.UpdatedAtUtc),
+                row.DueDateUtc,
+                row.BasvuruNumber ?? row.NoticeNumber,
+                row.BasvuruYear ?? row.NoticeYear,
+                SocialChannel.EDevlet.ToString(),
+                row.Priority,
+                row.CitizenName,
+                row.CitizenPhone))
             .ToList());
     }
 

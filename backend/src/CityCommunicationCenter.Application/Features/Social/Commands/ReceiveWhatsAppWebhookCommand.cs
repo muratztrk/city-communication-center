@@ -208,8 +208,11 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
 
             var latestAt = persistableMsgs[^1].ReceivedAtUtc;
 
+            var createdConversation = false;
+            DateTimeOffset? previousLastMessageAt = null;
             if (!existingConversations.TryGetValue(citizenHandle, out var conversation))
             {
+                createdConversation = true;
                 conversation = new CitizenConversation
                 {
                     CitizenConversationId = Guid.NewGuid(),
@@ -220,6 +223,10 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
                 };
                 _dbContext.CitizenConversations.Add(conversation);
                 RememberConversation(existingConversations, citizenHandle, conversation);
+            }
+            else
+            {
+                previousLastMessageAt = conversation.LastMessageAt;
             }
 
             foreach (var message in persistableMsgs)
@@ -256,7 +263,57 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
                 conversation.LastMessageAt = latestAt;
             }
 
-            conversation.UnreadCount += persistableMsgs.Count;
+            var acceptedMsgs = new List<WhatsAppIncomingMessage>(persistableMsgs.Count);
+            var mediaAcceptedInMinute = new Dictionary<long, int>();
+            foreach (var candidate in persistableMsgs)
+            {
+                if (!await TryAcceptInboundMediaAsync(
+                        request.TenantId,
+                        conversation.CitizenConversationId,
+                        candidate.ReceivedAtUtc,
+                        candidate.MediaId,
+                        mediaAcceptedInMinute,
+                        cancellationToken))
+                {
+                    LogProcessed(
+                        trace,
+                        candidate.WabaId,
+                        candidate.PhoneNumberId,
+                        candidate.ExternalMessageId,
+                        candidate.CitizenHandle,
+                        "message",
+                        candidate.MessageType,
+                        WhatsAppWebhookProcessingResult.IgnoredNoise,
+                        WhatsAppWebhookSkipReason.MediaBurst);
+                    continue;
+                }
+
+                acceptedMsgs.Add(candidate);
+            }
+
+            if (acceptedMsgs.Count == 0)
+            {
+                if (createdConversation)
+                {
+                    _dbContext.CitizenConversations.Remove(conversation);
+                    ForgetConversation(existingConversations, conversation, citizenHandle);
+                }
+                else if (previousLastMessageAt.HasValue)
+                {
+                    conversation.LastMessageAt = previousLastMessageAt.Value;
+                }
+
+                continue;
+            }
+
+            var acceptedLatest = acceptedMsgs.Max(message => message.ReceivedAtUtc);
+            if (conversation.LastMessageAt == latestAt || acceptedLatest > conversation.LastMessageAt)
+            {
+                conversation.LastMessageAt = acceptedLatest;
+                latestAt = acceptedLatest;
+            }
+
+            conversation.UnreadCount += acceptedMsgs.Count;
             // Yeni inbound → manuel "Yanıt Verildi İşaretle" sıfırlanır (#6a6bab12).
             conversation.WaitingReplyClearedAtUtc = null;
 
@@ -270,7 +327,7 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
                 .OrderByDescending(m => m.ReceivedAtUtc)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            foreach (var msg in persistableMsgs)
+            foreach (var msg in acceptedMsgs)
             {
                 if (thread is null)
                 {
@@ -350,7 +407,7 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
 
             // Aynı webhook batch'inde görsel+metin gibi çoklu inbound yalnız bir auto-reply tetikler (#3361).
             var autoReplyInbound = WhatsAppInboundAutoReplyContent.PickFromBatch(
-                persistableMsgs.Select(msg => msg.Content));
+                acceptedMsgs.Select(msg => msg.Content));
             pendingAutoReplies.Add(new PendingWhatsAppAutoReply(
                 request.TenantId,
                 thread!.SocialMessageId,
@@ -358,7 +415,7 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
                 autoReplyInbound,
                 latestAt));
 
-            var latestMessage = persistableMsgs[^1];
+            var latestMessage = acceptedMsgs[^1];
             pendingConversationPushes.Add(new WhatsAppMessagePayload(
                 conversation.CitizenConversationId,
                 conversation.CitizenPhone,
@@ -611,8 +668,53 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
         return savedCount;
     }
 
+    private const int MaxInboundMediaPerMinute = 10;
+
+    /// <summary>Aynı Türkiye dakikasında bir numaradan en fazla 10 medya iletilir.</summary>
+    private async Task<bool> TryAcceptInboundMediaAsync(
+        Guid tenantId,
+        Guid conversationId,
+        DateTimeOffset receivedAtUtc,
+        string? mediaId,
+        Dictionary<long, int> acceptedInMinute,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(mediaId))
+        {
+            return true;
+        }
+
+        var minute = TurkeyTime.StartOfMinute(receivedAtUtc);
+        var key = minute.UtcTicks;
+        if (!acceptedInMinute.TryGetValue(key, out var count))
+        {
+            var end = minute.AddMinutes(1);
+            count = await _dbContext.ConversationEntries
+                .AsNoTracking()
+                .CountAsync(entry =>
+                    entry.MediaId != null
+                    && entry.Direction == ConversationEntryDirection.Inbound
+                    && entry.SentAt >= minute
+                    && entry.SentAt < end
+                    && _dbContext.SocialMessages.Any(message =>
+                        message.SocialMessageId == entry.SocialMessageId
+                        && message.TenantId == tenantId
+                        && message.CitizenConversationId == conversationId),
+                    cancellationToken);
+        }
+
+        if (count >= MaxInboundMediaPerMinute)
+        {
+            acceptedInMinute[key] = count;
+            return false;
+        }
+
+        acceptedInMinute[key] = count + 1;
+        return true;
+    }
+
     /// <summary>
-    /// Meta media ID'leri yaklaşık bir hafta sonra 404 döndüğü için içerik webhook anında arşivlenir;
+    /// Meta media ID'leri yaklaşık bir hafta sonra 404 döndüğü için içerik webhook anında arşivlenir.
     /// `MediaId` korunur (#6aac5ca5). NAS/FTP doluysa yerel yazım yalnız geçici evredir; başarılı
     /// uzak yüklemeden sonra silinir (#3953). İndirme/uzak hata webhook'u bozmaz.
     /// </summary>
@@ -1308,6 +1410,31 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
         }
 
         return existing;
+    }
+
+    private static void ForgetConversation(
+        Dictionary<string, CitizenConversation> existing,
+        CitizenConversation conversation,
+        string handle)
+    {
+        if (existing.TryGetValue(handle, out var current) && ReferenceEquals(current, conversation))
+        {
+            existing.Remove(handle);
+        }
+
+        if (!string.IsNullOrWhiteSpace(conversation.CitizenPhone)
+            && existing.TryGetValue(conversation.CitizenPhone, out current)
+            && ReferenceEquals(current, conversation))
+        {
+            existing.Remove(conversation.CitizenPhone);
+        }
+
+        if (WhatsAppBusinessScopedUserId.IsValid(conversation.WhatsAppUserId)
+            && existing.TryGetValue(conversation.WhatsAppUserId!, out current)
+            && ReferenceEquals(current, conversation))
+        {
+            existing.Remove(conversation.WhatsAppUserId!);
+        }
     }
 
     private static void RememberConversation(

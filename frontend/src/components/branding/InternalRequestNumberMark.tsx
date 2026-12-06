@@ -12,7 +12,7 @@ export function InternalRequestNumberMark({ number }: { number: string }) {
       bare
       src={appearance.logoUrl}
       alt=""
-      className="size-3.5 shrink-0 rounded-[2px] object-contain"
+      className="internal-request-number-mark size-[1.2rem] shrink-0 rounded-[2px] object-contain"
     />
   )
 }

@@ -94,7 +94,12 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
                 entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestFact)
                     ? requestFact.DueDateUtc
                     : entity.Job?.DueDateUtc,
-                DisplayStatus: EDevletGridStatus(entity.Status.ToString(), entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestStatus) ? requestStatus : null)))
+                DisplayStatus: EDevletGridStatus(entity.Status.ToString(), entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestStatus) ? requestStatus : null),
+                JobStatus: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestJob) ? requestJob.Status : null,
+                JobCompletedAtUtc: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestCompleted) ? requestCompleted.CompletedAtUtc : null,
+                JobUpdatedAtUtc: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestUpdated) ? requestUpdated.UpdatedAtUtc : null,
+                OpenTaskCount: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestOpen) && requestOpen.HasOpenTask ? 1 : 0,
+                JobPlannedAtUtc: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var requestPlanned) ? requestPlanned.PlannedAtUtc : null))
             .ToList();
 
         rows.AddRange(notices.Select(entity => new EDevletBasvuruSummaryResponse(
@@ -128,14 +133,25 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
             InformationNeighborhoods: string.Join(", ", entity.GetMahalleler().Select(item => item.Ad)),
             DisplayStatus: EDevletGridStatus(
                 entity.JobId.HasValue ? nameof(EDevletBasvuruStatus.ConvertedToJob) : nameof(EDevletBasvuruStatus.PendingReview),
-                entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var noticeStatus) ? noticeStatus : null))));
+                entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var noticeStatus) ? noticeStatus : null),
+            JobStatus: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var noticeJob) ? noticeJob.Status : null,
+            JobCompletedAtUtc: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var noticeCompleted) ? noticeCompleted.CompletedAtUtc : null,
+            JobUpdatedAtUtc: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var noticeUpdated) ? noticeUpdated.UpdatedAtUtc : null,
+            OpenTaskCount: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var noticeOpen) && noticeOpen.HasOpenTask ? 1 : 0,
+            JobPlannedAtUtc: entity.JobId.HasValue && jobFacts.TryGetValue(entity.JobId.Value, out var noticePlanned) ? noticePlanned.PlannedAtUtc : null)));
 
         return rows
             .OrderByDescending(row => row.CreatedAtUtc)
             .ToList();
     }
 
-    private sealed record JobGridFact(DateTimeOffset? DueDateUtc, string Status, bool HasOpenTask, DateTimeOffset? PlannedAtUtc);
+    private sealed record JobGridFact(
+        DateTimeOffset? DueDateUtc,
+        string Status,
+        bool HasOpenTask,
+        DateTimeOffset? PlannedAtUtc,
+        DateTimeOffset? CompletedAtUtc,
+        DateTimeOffset? UpdatedAtUtc);
 
     private static string EDevletGridStatus(string basvuruStatus, JobGridFact? fact)
     {
@@ -186,7 +202,15 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
         var jobs = await _dbContext.Jobs
             .AsNoTracking()
             .Where(job => job.TenantId == tenantId && ids.Contains(job.JobId))
-            .Select(job => new { job.JobId, job.DueDateUtc, Status = job.Status.ToString(), job.PlannedAtUtc })
+            .Select(job => new
+            {
+                job.JobId,
+                job.DueDateUtc,
+                Status = job.Status.ToString(),
+                job.PlannedAtUtc,
+                job.CompletedAtUtc,
+                job.UpdatedAtUtc,
+            })
             .ToListAsync(cancellationToken);
         var openJobIds = await _dbContext.Tasks
             .AsNoTracking()
@@ -201,7 +225,13 @@ public sealed class GetEDevletBasvurularQueryHandler : IQueryHandler<GetEDevletB
         var open = openJobIds.ToHashSet();
         return jobs.ToDictionary(
             job => job.JobId,
-            job => new JobGridFact(job.DueDateUtc, job.Status, open.Contains(job.JobId), job.PlannedAtUtc));
+            job => new JobGridFact(
+                job.DueDateUtc,
+                job.Status,
+                open.Contains(job.JobId),
+                job.PlannedAtUtc,
+                job.CompletedAtUtc,
+                job.UpdatedAtUtc));
     }
 
     private async Task<Dictionary<Guid, string>> LoadDestinationNamesAsync(

@@ -4723,6 +4723,13 @@
     height: 0.8rem;
   }
 
+  /* Kurum içi T- logosu kanal ikonu kuralına takılıp yeşil noktaya dönmesin. */
+  .table-number-cell__value img.internal-request-number-mark {
+    width: 1.2rem;
+    height: 1.2rem;
+    object-fit: contain;
+  }
+
   .table-number-cell__priority {
     font-size: 0.78rem;
     line-height: 1.3;

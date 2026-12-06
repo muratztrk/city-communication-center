@@ -472,6 +472,8 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   Tamamlanan, İptal) varsayılan sırası işlem zamanıdır; en son işlem ilk satırdadır.
   Anasayfa - Birimler «Mahallelerdeki Tüm Talepler» dilim popup'ı pastayla aynı kümeyi açar:
   vatandaş talebi ve birim içi/dışı birlikte. Vatandaş panosu dilimi yalnız vatandaş talebidir.
+  Mahalle sayıları büyük/küçük harfi yok sayarak gruplanır (`4 EYLÜL` ile `4 Eylül` aynı anahtar);
+  aksi halde Anasayfa mahalle grafiği 500 döner.
 - **Taleplerim detay ana kartı:** `Açıklama` kolonunun arka planı ekran görselindeki soluk
   nötr yüzeyle aynı kalır; yalnız başlık değil, açıklama panelinin tamamı bu yüzeyi taşır
   (card #1217). Detay popup üstündeki `Taleplerim` başlığı Görevlerim detay popup sol üst
@@ -573,9 +575,9 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   doluysa Birime Gelen detayında `Talebi Yönlendir` butonu çıkmaz; grid Talep No yanında koyu
   turkuaz `(Yönlendirilen Talep)` rozeti görünür. Detay `Talebin Yönlenme Sebebi` değerinde
   yönlendiren birim + yönlenme sebebi koyu turkuaz ama bold olmayan metinle gösterilir.
-- **Kurum içi T- numarası:** kurum içi modül açıkken gridlerde `T-` ile başlayan talep numarasının solunda kurum logosu görünür. `VT-` numaralarında görünmez.
-- **e-Devlet sayfası:** ilgili görev detayında Açıklama kutusu yoktur. Tümü gridinde Son Tarih'ten sonra Durum kolonu vardır (Onay Bekleyen, İşleme Alındı, Yapılmakta, Plana Alındı, Tamamlanan, İptal).
-- **Vatandaş Talep Kanalları e-Devlet dilimi** e-Devlet taleplerini listeler ve Talep Etiketi kolonu yoktur.
+- **Kurum içi T- numarası:** kurum içi modül açıkken gridlerde `T-` ile başlayan talep numarasının solunda kurum logosu görünür. `VT-` numaralarında görünmez. Logo `.table-number-cell__value img` kuralındaki `0.8rem` yeşil noktaya düşmez; `img.internal-request-number-mark` ile yaklaşık `1.2rem` ve tanınır kalır.
+- **e-Devlet sayfası:** ilgili görev detayında Açıklama kutusu yoktur. Tümü gridinde Son Tarih'ten sonra Durum kolonu Vatandaş Talepleri ile aynıdır: renkli `StatusPill`, etiketin altında tarih, gecikende `(Geciken)`. Onay bekleyen başvuruda tarih yoktur.
+- **Vatandaş Talep Kanalları e-Devlet dilimi** e-Devlet taleplerini listeler ve Talep Etiketi kolonu yoktur. Dilim anahtarı `sourceType.EDevlet` kanal çözümünden önce ele alınır; aksi halde liste boş döner. Birime Gelen'e giden rolde aynı dilim `channel=EDevlet` ile yalnız e-Devlet taleplerini açar.
 - **Talep yönlendirme butonu (#4206):** detay popup yazısı tek satır `Talebi Yönlendir`'dir;
   diğer başlık butonlarıyla aynı punto ve yükseklik. İki satırlık `Farklı Birime` etiketi yoktur.
   Modal başlığı `Talebi Yönlendir` kalır.
@@ -637,7 +639,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   Header'da `Mesaj Onayı/Cevabı Verildi Yap` yalnız bu kuyruk aktifken görünür (24s penceresi engeli yok) ve yanıt bekleme butonundan önce gelir.
 
 - **WhatsApp medya sınırı:** aynı numaradan aynı Türkiye dakikasında gelen 10'dan sonraki fotoğraf/video iletilmez; metin sınırı yoktur. Fazlası konuşma kaydı, okunmamış sayacı ve bildirim oluşturmaz.
-- **Numara engeli sebebi:** Numarayı Engelle penceresinde isteğe bağlı Engelleme Sebebi vardır (en fazla 400 karakter). Engel kalkınca sebep silinir. Engellenenler listesinde başlıklar Engellenen kullanıcı, Engelleyen Personel ve Engelleme Sebebi'dir; sebep personelin sağında görünür ve arama sebebe de bakar.
+- **Numara engeli sebebi:** Numarayı Engelle penceresinde Engelleme Sebebi zorunludur (en fazla 100 karakter); etiketin sağında kırmızı yıldız vardır. Boş sebep kaydı kapatmaz. Engel kalkınca sebep silinir. Başarı metinleri `Numara engellendi.` ve `Numara engeli kaldırıldı.` olur. Engellenenler listesi biraz daha dardır; başlık aralığı sıkıdır; kayıtlı ad yoksa telefon ad olarak görünür; Engelleyen Personel solda kullanıcı ikonuyla, ad ve zaman alt alta durur. Arama sebebe de bakar.
 - **Operatör WhatsApp yanıtları "Beklemede" kuyruğa girer; iletme yetkisi yalnızca operatördedir (card #1091 / #2600).**
   `ReplyToSocialMessageCommand` WhatsApp kanalında mesajı GÖNDERMEZ (`SendImmediately` yok sayılır), `DeliveryStatus=Pending` entry
   oluşturur (diğer kanallar eskisi gibi anında gider). Yazışmaya Git / `/whatsapp` yazımı da doğrudan vatandaşa gitmez. `ICitizenJobStatusNotifier` tarafından

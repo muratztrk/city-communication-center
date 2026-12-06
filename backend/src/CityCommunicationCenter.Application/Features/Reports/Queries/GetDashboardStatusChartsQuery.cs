@@ -836,7 +836,7 @@ public sealed class GetDashboardStatusChartsQueryHandler
 
                 return display is CitizenJobDisplayStatus.InProgress or CitizenJobDisplayStatus.Overdue;
             })
-            .GroupBy(row => row.Neighborhood)
+            .GroupBy(row => NeighborhoodChartKey(row.Neighborhood), StringComparer.OrdinalIgnoreCase)
             .Select(group => new { Neighborhood = group.Key, Count = group.Count() })
             .ToList();
 
@@ -892,7 +892,7 @@ public sealed class GetDashboardStatusChartsQueryHandler
                 return !request.OverdueOnly
                     || ClassifyCitizenRequestsPieStatus(statusItem, now) == CitizenJobDisplayStatus.Overdue;
             })
-            .GroupBy(row => row.Neighborhood)
+            .GroupBy(row => NeighborhoodChartKey(row.Neighborhood), StringComparer.OrdinalIgnoreCase)
             .Select(group => new { Neighborhood = group.Key, Count = group.Count() })
             .ToList();
 
@@ -973,6 +973,13 @@ public sealed class GetDashboardStatusChartsQueryHandler
         DateTimeOffset? DueDateUtc,
         int TaskCount);
 
+    /// <summary>
+    /// "4 EYLÜL" ile "4 Eylül" aynı mahalledir. Gruplama büyük/küçük harfe duyarlı kalırsa
+    /// sonraki sözlük OrdinalIgnoreCase ile aynı anahtarı iki kez ekleyip 500 verir.
+    /// </summary>
+    private static string NeighborhoodChartKey(string? neighborhood) =>
+        string.IsNullOrWhiteSpace(neighborhood) ? string.Empty : neighborhood.Trim();
+
     private static DashboardChartResponse BuildNeighborhoodAllRequestsChartFromRows(
         IReadOnlyList<NeighborhoodAllRequestChartRow> rows,
         GetDashboardStatusChartsQuery request,
@@ -991,7 +998,7 @@ public sealed class GetDashboardStatusChartsQueryHandler
                     new CitizenVtDashboardClassification.JobSlice(row.Status, row.DueDateUtc, row.TaskCount),
                     now) != CitizenVtDashboardClassification.DisplayStatus.Cancelled;
             })
-            .GroupBy(row => row.Neighborhood)
+            .GroupBy(row => NeighborhoodChartKey(row.Neighborhood), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
 
         return BuildNeighborhoodChartWithZeros("dashboard.charts.neighborhoodAllRequests", counts);

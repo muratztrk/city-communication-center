@@ -1,3 +1,14 @@
+## Round 1536 — logo boyu, e-Devlet dilimi, durum pill, engel sebebi
+
+- [x] Kurum içi T- logosu `0.8rem` yeşil nokta değil, yaklaşık `1.2rem` mühür.
+- [x] e-Devlet pie dilimi `sourceType.EDevlet` kanal çözümünden önce listelenir.
+- [x] Birime Gelen'e giden rolde e-Devlet dilimi yalnız e-Devlet taleplerini açar.
+- [x] Mahalle grafiklerinde büyük/küçük harf aynı anahtar 500 vermez.
+- [x] e-Devlet Tümü Durum kolonu Vatandaş Talepleri pill, tarih ve `(Geciken)` düzenidir.
+- [x] Engelleme Sebebi zorunlu, en fazla 100 karakter, kırmızı yıldız.
+- [x] Engel toast'ları `Numara engellendi.` ve `Numara engeli kaldırıldı.`.
+- [x] Engellenenler biraz daha dar; adsız satırda telefon; personel solda kullanıcı ikonu.
+
 ## Round 1535 — yönlendirme, logo, e-Devlet durum, medya sınırı, engel sebebi
 
 - [x] Vatandaş talebi detayında Birimler Arası Talebi Yönlendiren; grid rozeti aynı bilgiyi açar.

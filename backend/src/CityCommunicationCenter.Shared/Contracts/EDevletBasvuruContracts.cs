@@ -26,7 +26,13 @@ public sealed record EDevletBasvuruSummaryResponse(
     bool IsCancellation = false,
     string? InformationNeighborhoods = null,
     /// <summary>Tümü gridindeki Durum: PendingApproval, ProcessingReceived, InProgress, Planned, Completed, Cancelled.</summary>
-    string? DisplayStatus = null);
+    string? DisplayStatus = null,
+    /// <summary>Bağlı talebin durumu. Onay bekleyen başvuruda yoktur.</summary>
+    string? JobStatus = null,
+    DateTimeOffset? JobCompletedAtUtc = null,
+    DateTimeOffset? JobUpdatedAtUtc = null,
+    int OpenTaskCount = 0,
+    DateTimeOffset? JobPlannedAtUtc = null);
 
 public static class EDevletCitizenRequestSources
 {

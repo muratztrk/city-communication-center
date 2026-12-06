@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback, Fragment, useMemo, lazy, Suspense, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
-import { Ban, Check, ClipboardList, ClipboardPlus, Eye, Loader2, Lock, MoreVertical, Paperclip, PenLine, Save, Search, Send, X } from 'lucide-react'
+import { Ban, Check, ClipboardList, ClipboardPlus, Eye, Loader2, Lock, MoreVertical, Paperclip, PenLine, Save, Search, Send, User, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams, useNavigate } from 'react-router-dom'
@@ -1928,10 +1928,14 @@ function ConversationDetail({
                           : t('whatsapp.blockNumberConfirm', 'Bu numara engellenince vatandaş WhatsApp ile mesaj gönderemez. Devam edilsin mi?'),
                         details: blocked ? undefined : (
                           <label className="block text-sm">
-                            <span className="mb-1 block font-semibold text-slate-800">{t('whatsapp.blockReason', 'Engelleme Sebebi')}</span>
+                            <span className="mb-1 flex items-center gap-1 font-semibold text-slate-800">
+                              {t('whatsapp.blockReason', 'Engelleme Sebebi')}
+                              <span className="text-red-600" aria-hidden="true">*</span>
+                            </span>
                             <textarea
                               rows={3}
-                              maxLength={400}
+                              maxLength={100}
+                              required
                               className="field-input w-full resize-y"
                               onChange={event => { blockReasonRef.current = event.target.value }}
                             />
@@ -1939,7 +1943,18 @@ function ConversationDetail({
                         ),
                         confirmLabel: blocked ? t('common.confirm', 'Onayla') : t('whatsapp.blockNumber', 'Numarayı Engelle'),
                         variant: blocked ? 'primary' : 'destructive',
-                        onConfirm: () => onToggleBlocked(!blocked, blocked ? null : blockReasonRef.current),
+                        closeOnConfirm: false,
+                        onConfirm: () => {
+                          if (!blocked) {
+                            const reason = blockReasonRef.current.trim()
+                            if (!reason) {
+                              emitPageToast(t('whatsapp.blockReasonRequired', 'Engelleme sebebi zorunludur.'), 'error')
+                              return
+                            }
+                          }
+                          setConfirmDialog(null)
+                          void onToggleBlocked(!blocked, blocked ? null : blockReasonRef.current)
+                        },
                       })
                     }}
                   >
@@ -2717,8 +2732,8 @@ export function WhatsAppConversationsPage() {
       ))
       if (conversationId === selectedId) setDetailRefreshKey(key => key + 1)
       emitPageToast(nextBlocked
-        ? t('whatsapp.blockNumber', 'Numarayı Engelle')
-        : t('whatsapp.unblockNumber', 'Numara Engelini Kaldır'))
+        ? t('whatsapp.numberBlocked', 'Numara engellendi.')
+        : t('whatsapp.numberUnblocked', 'Numara engeli kaldırıldı.'))
     } catch (error) {
       emitPageToast(error instanceof Error ? error.message : t('common.error'), 'error')
     }
@@ -2872,7 +2887,7 @@ export function WhatsAppConversationsPage() {
 
       {blockedListOpen ? createPortal(
         <ModalBackdrop onEscapeClose={closeBlockedList}>
-          <div className="whatsapp-blocked-list-modal relative w-full max-w-3xl rounded-[var(--radius-2xl)] bg-white px-6 py-5 shadow-2xl">
+          <div className="whatsapp-blocked-list-modal relative w-full max-w-[44rem] rounded-[var(--radius-2xl)] bg-white px-6 py-5 shadow-2xl">
             <button
               type="button"
               onClick={closeBlockedList}
@@ -2885,7 +2900,7 @@ export function WhatsAppConversationsPage() {
               <h2 className="shrink-0 text-lg font-bold text-slate-950">
                 {t('whatsapp.blockedList', 'Engellenenler')}
               </h2>
-              <div className="whatsapp-blocked-list-search-wrap relative w-[13.75rem] shrink-0">
+              <div className="whatsapp-blocked-list-search-wrap relative ml-3 w-[13.75rem] shrink-0">
                 <Search className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                 <input
                   type="text"
@@ -2914,7 +2929,7 @@ export function WhatsAppConversationsPage() {
               <p className="text-sm text-slate-600">{t('common.noResults', 'Sonuç bulunamadı.')}</p>
             ) : (
               <>
-              <div className="mb-1 grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] gap-3 px-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              <div className="mb-1 grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] gap-2 px-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                 <span>{t('whatsapp.blockedUser', 'Engellenen kullanıcı')}</span>
                 <span>{t('whatsapp.blockedByStaff', 'Engelleyen Personel')}</span>
                 <span>{t('whatsapp.blockReason', 'Engelleme Sebebi')}</span>
@@ -2926,31 +2941,34 @@ export function WhatsAppConversationsPage() {
                   const citizenName = phone
                     ? (item.citizenName?.trim() ?? '')
                     : conversationUsername(item)
-                  const phoneLabel = phone && citizenName ? formatPhone(phone) : ''
+                  const formattedPhone = phone ? formatPhone(phone) : ''
+                  const phoneLabel = citizenName && formattedPhone ? formattedPhone : ''
+                  const primaryName = citizenName || formattedPhone || conversationUsername(item)
                   const blockerName = item.blockedByDisplayName?.trim() ?? ''
                   const blockerWhen = item.blockedAtUtc
                     ? formatDateTime(item.blockedAtUtc, locale)
                     : ''
                   return (
-                  <li key={item.citizenConversationId} className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] items-start gap-3 py-2 pr-1">
+                  <li key={item.citizenConversationId} className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] items-start gap-2 py-2 pr-1">
                     <div className="min-w-0">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <Ban className="size-3 shrink-0 text-red-600" aria-hidden="true" />
-                        <span className={`whatsapp-blocked-list-citizen-name truncate font-semibold leading-snug text-slate-900 ${citizenName ? 'text-sm' : 'text-[0.75rem]'}`}>
-                          {citizenName || phoneLabel}
+                        <span className="whatsapp-blocked-list-citizen-name truncate text-sm font-semibold leading-snug text-slate-900">
+                          {primaryName}
                         </span>
                       </div>
-                      {citizenName ? (
+                      {phoneLabel ? (
                         <div className="whatsapp-blocked-list-citizen-phone truncate pl-5 pt-1 text-[0.75rem] font-semibold leading-snug text-slate-900">{phoneLabel}</div>
                       ) : null}
                     </div>
                     {blockerName || blockerWhen ? (
-                      <div className="whatsapp-blocked-list-blocker-meta flex min-w-0 flex-col items-center rounded-full bg-sky-100 px-2 py-1 text-sky-700 ring-1 ring-sky-200">
-                        {blockerName ? (
-                          <div className="w-full truncate text-center text-[0.6875rem] font-medium leading-snug">{blockerName}</div>
-                        ) : null}
+                      <div className="whatsapp-blocked-list-blocker-meta min-w-0">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <User className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span className="truncate text-sm font-semibold leading-snug text-slate-900">{blockerName || '—'}</span>
+                        </div>
                         {blockerWhen ? (
-                          <div className="grid-status-datetime w-full pt-0.5 text-center text-[0.5625rem] font-medium leading-tight">{blockerWhen}</div>
+                          <div className="truncate pl-5 pt-1 text-[0.75rem] font-semibold leading-snug text-slate-500">{blockerWhen}</div>
                         ) : null}
                       </div>
                     ) : <span />}

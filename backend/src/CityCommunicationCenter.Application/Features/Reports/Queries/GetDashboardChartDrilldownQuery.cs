@@ -1039,15 +1039,6 @@ public sealed class GetDashboardChartDrilldownQueryHandler
         GetDashboardChartDrilldownQuery request,
         CancellationToken cancellationToken)
     {
-        var channelName = request.SliceKey.StartsWith("channel.", StringComparison.Ordinal)
-            ? request.SliceKey["channel.".Length..]
-            : null;
-        if (string.IsNullOrWhiteSpace(channelName)
-            || !Enum.TryParse<SocialChannel>(channelName, ignoreCase: true, out var channel))
-        {
-            return new DashboardChartDrilldownResponse([]);
-        }
-
         var linkedCitizenMessages = _dbContext.SocialMessages
             .AsNoTracking()
             .Where(message => message.TenantId == tenantId
@@ -1093,6 +1084,17 @@ public sealed class GetDashboardChartDrilldownQueryHandler
         if (request.SliceKey.Equals("sourceType.EDevlet", StringComparison.OrdinalIgnoreCase))
         {
             return await BuildEDevletChannelRowsAsync(tenantId, request, citizenJobs, cancellationToken);
+        }
+
+        // sourceType.EDevlet yukarıda ele alınır. Kanal adı çözülemezse boş dönmek
+        // o kontrolden önce olursa e-Devlet dilimi hiç listelenmez.
+        var channelName = request.SliceKey.StartsWith("channel.", StringComparison.Ordinal)
+            ? request.SliceKey["channel.".Length..]
+            : null;
+        if (string.IsNullOrWhiteSpace(channelName)
+            || !Enum.TryParse<SocialChannel>(channelName, ignoreCase: true, out var channel))
+        {
+            return new DashboardChartDrilldownResponse([]);
         }
 
         var socialRows = await linkedCitizenMessages

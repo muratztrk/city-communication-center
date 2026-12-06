@@ -1446,6 +1446,11 @@ export interface EDevletBasvuruSummary {
   isCancellation?: boolean
   informationNeighborhoods?: string | null
   displayStatus?: string | null
+  jobStatus?: string | null
+  jobCompletedAtUtc?: string | null
+  jobUpdatedAtUtc?: string | null
+  openTaskCount?: number
+  jobPlannedAtUtc?: string | null
 }
 
 export interface EDevletBasvuruDetail {

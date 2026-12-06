@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { Check, ClipboardList, FileText, Info, MapPin, Paperclip, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -20,6 +21,8 @@ import { JobProcessTimeline } from '../components/jobs/my-request-detail/JobProc
 import type { JobProcessStep } from '../components/jobs/my-request-detail/buildJobProcessSteps'
 import { JobsPage } from './JobsPage'
 import { DateCell } from '../components/ui/date-cell'
+import { GridStatusLabel } from '../components/ui/GridStatusLabel'
+import { StatusPill } from '../components/ui/status-pill'
 import { DueDatePill } from '../components/ui/due-date-pill'
 import { ClearPieFilterLink } from '../components/ui/ClearPieFilterLink'
 import { FilterableTh } from '../components/ui/FilterableTh'
@@ -30,10 +33,10 @@ import { useColumnFilters } from '../hooks/useColumnFilters'
 import { useSortable } from '../hooks/useSortable'
 import type { Department, EDevletBasvuruDetail, EDevletBasvuruSummary } from '../types/platform'
 import { matchesAddressSearch } from '../utils/bannerSearch'
-import { formatCitizenPhoneDisplay } from '../utils/citizenRequests'
+import { formatCitizenPhoneDisplay, getCitizenGridStatusDateFooterClass, getCitizenGridStatusDateUtc, getCitizenRequestStatusLabel, getCitizenRequestStatusTone, isCitizenProcessingReceivedOverdue } from '../utils/citizenRequests'
 import { DetailModalTitle } from '../utils/detailModalTitle'
 import { getChannelLabelColor } from '../utils/channelColors'
-import { getLocale, getPriorityColorClass, getPriorityLabel, getSocialChannelLabel } from '../utils/localization'
+import { getLocale, getPriorityColorClass, getPriorityLabel, getSocialChannelLabel, getStatusPillClass } from '../utils/localization'
 import { formatInformationNeighborhoods } from '../data/izmir-locations'
 import { formatEdevletAddressNote, normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
 
@@ -166,6 +169,63 @@ function edevletGridStatusLabel(
     default:
       return t('jobs.statusLabel.processingReceived', 'İşleme Alındı')
   }
+}
+
+function EdevletAllStatusCell({
+  row,
+  t,
+  locale,
+}: {
+  row: EDevletBasvuruSummary
+  t: TFunction
+  locale: string
+}) {
+  const pending = row.displayStatus === 'PendingApproval' || (row.status === 'PendingReview' && !row.jobStatus)
+  if (pending) {
+    return (
+      <StatusPill className={getStatusPillClass('pendingApproval')}>
+        <GridStatusLabel t={t} label={t('jobs.statusLabel.pendingApproval', 'Onay Bekleyen')} />
+      </StatusPill>
+    )
+  }
+
+  const source = {
+    status: row.jobStatus ?? (row.displayStatus === 'Cancelled' ? 'Cancelled' : 'Active'),
+    dueDateUtc: row.dueDateUtc,
+    completedAtUtc: row.jobCompletedAtUtc,
+    updatedAtUtc: row.jobUpdatedAtUtc,
+    createdAtUtc: row.createdAtUtc,
+    taskCount: row.openTaskCount ?? 0,
+    plannedAtUtc: row.jobPlannedAtUtc,
+  }
+  const statusDate = getCitizenGridStatusDateUtc(source)
+  const statusDateText = statusDate
+    ? new Date(statusDate).toLocaleString(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    : null
+
+  return (
+    <StatusPill className={getStatusPillClass(getCitizenRequestStatusTone(source))}>
+      <GridStatusLabel
+        t={t}
+        label={getCitizenRequestStatusLabel(t, source)}
+        overdueSubline={isCitizenProcessingReceivedOverdue(source)}
+        hideInProgressOverdueSubline={false}
+        footer={statusDateText
+          ? (
+            <span className={`text-[0.68rem] font-bold ${getCitizenGridStatusDateFooterClass(source.status)}`}>
+              {statusDateText}
+            </span>
+          )
+          : undefined}
+      />
+    </StatusPill>
+  )
 }
 
 function formatDateTime(value: string | null | undefined, locale: string) {
@@ -568,7 +628,9 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                         : <DateCell value={row.dueDateUtc} locale={locale} />}
                     </td>
                     {scope === 'all' ? (
-                      <td className="text-center font-semibold">{edevletGridStatusLabel(row, t)}</td>
+                      <td className="grid-col-status text-center">
+                        <EdevletAllStatusCell row={row} t={t} locale={locale} />
+                      </td>
                     ) : null}
                     <td className="actions-cell">
                       <div className="request-actions">

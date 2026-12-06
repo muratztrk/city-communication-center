@@ -46,12 +46,21 @@ public sealed class SetConversationBlockedCommandHandler : ICommandHandler<SetCo
         if (request.IsBlocked)
         {
             var reason = request.Reason?.Trim();
-            if (reason is { Length: > 400 })
+            if (string.IsNullOrWhiteSpace(reason))
             {
                 throw new ValidationException([
                     new FluentValidation.Results.ValidationFailure(
                         nameof(request.Reason),
-                        "Engelleme sebebi en fazla 400 karakter olabilir.")
+                        "Engelleme sebebi zorunludur.")
+                ]);
+            }
+
+            if (reason.Length > 100)
+            {
+                throw new ValidationException([
+                    new FluentValidation.Results.ValidationFailure(
+                        nameof(request.Reason),
+                        "Engelleme sebebi en fazla 100 karakter olabilir.")
                 ]);
             }
 

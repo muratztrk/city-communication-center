@@ -351,7 +351,9 @@ function getSliceRoute(
   if (titleKey === 'dashboard.citizenChannels.title') {
     const channel = sliceLabel.startsWith('channel.')
       ? sliceLabel.slice('channel.'.length)
-      : undefined
+      : sliceLabel === 'sourceType.EDevlet'
+        ? 'EDevlet'
+        : undefined
     if (options?.citizenChannelsToIncoming) {
       return withQueryParams('/incoming-requests', pieQueryParams({
         status: 'all',

@@ -3053,26 +3053,26 @@ export function WhatsAppConversationsPage() {
                         <td className="text-center text-xs font-bold text-slate-400 tabular-nums">
                           {(blockedListCurrentPage - 1) * blockedListPageSize + index + 1}
                         </td>
-                        <td>
-                          <div className="flex min-w-0 items-center gap-1.5">
+                        <td className="text-center">
+                          <div className="flex min-w-0 items-center justify-center gap-1.5">
                             <Ban className="size-3 shrink-0 text-red-600" aria-hidden="true" />
                             <span className="whatsapp-blocked-list-citizen-name truncate text-sm font-semibold leading-snug text-slate-900">
                               {row.primaryName}
                             </span>
                           </div>
                           {row.phoneLabel ? (
-                            <div className="whatsapp-blocked-list-citizen-phone truncate pl-5 pt-1 text-[0.75rem] font-semibold leading-snug text-slate-900">{row.phoneLabel}</div>
+                            <div className="whatsapp-blocked-list-citizen-phone truncate pt-1 text-center text-[0.75rem] font-semibold leading-snug text-slate-900">{row.phoneLabel}</div>
                           ) : null}
                         </td>
-                        <td>
+                        <td className="text-center">
                           {row.blockerName || row.blockerWhen ? (
                             <div className="whatsapp-blocked-list-blocker-meta min-w-0">
-                              <div className="flex min-w-0 items-center gap-1.5">
+                              <div className="flex min-w-0 items-center justify-center gap-1.5">
                                 <User className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
                                 <span className="truncate text-sm font-semibold leading-snug text-slate-900">{row.blockerName || '—'}</span>
                               </div>
                               {row.blockerWhen ? (
-                                <div className="truncate pl-5 pt-1 text-[0.75rem] font-semibold leading-snug text-slate-500">{row.blockerWhen}</div>
+                                <div className="truncate pt-1 text-center text-[0.75rem] font-semibold leading-snug text-slate-500">{row.blockerWhen}</div>
                               ) : null}
                             </div>
                           ) : '—'}

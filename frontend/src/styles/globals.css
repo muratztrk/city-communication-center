@@ -3308,6 +3308,7 @@
   .whatsapp-message-logs-table thead th,
   .role-matrix-table thead th,
   .edevlet-plans-table thead th,
+  .whatsapp-blocked-list-table thead th,
   .lumespec-support-table thead th {
     background-color: var(--color-header-from);
     background-image: linear-gradient(135deg, var(--color-header-from), var(--color-header-to));
@@ -3334,6 +3335,7 @@
   .whatsapp-message-logs-table thead,
   .role-matrix-table thead,
   .edevlet-plans-table thead,
+  .whatsapp-blocked-list-table thead,
   .lumespec-support-table thead {
     background: linear-gradient(135deg, var(--color-header-from), var(--color-header-to));
   }
@@ -3378,7 +3380,9 @@
   .audit-logs-table thead th.sortable-th:hover,
   .audit-logs-table thead th.sort-active,
   .whatsapp-message-logs-table thead th.sortable-th:hover,
-  .whatsapp-message-logs-table thead th.sort-active {
+  .whatsapp-message-logs-table thead th.sort-active,
+  .whatsapp-blocked-list-table thead th.sortable-th:hover,
+  .whatsapp-blocked-list-table thead th.sort-active {
     color: rgba(255, 255, 255, 0.8);
   }
 
@@ -9916,6 +9920,14 @@
 }
 
 /* Engellenenler modal (#3623/#3619/#3621). */
+.whatsapp-blocked-list-modal .whatsapp-blocked-list-table thead th {
+  font-size: 0.86rem;
+  height: calc(var(--table-header-row-height) - 0.25rem);
+  min-height: 0;
+  max-height: none;
+  padding-inline: 0.75rem;
+}
+
 .whatsapp-blocked-list-modal .whatsapp-blocked-list-search-wrap {
   min-width: 0;
 }

@@ -70,8 +70,8 @@ export function ForwardedRequestBadge({ jobId }: { jobId: string }) {
                   </span>
                 </div>
                 <div className="min-w-0 max-w-[55%] whitespace-pre-wrap break-words text-right text-sm text-slate-700">
-                  <span className="font-semibold text-slate-900">{t('jobs.forward.reasonPrefix', 'Yönlendirme sebebi:')}</span>{' '}
-                  {info?.reason || '—'}
+                  <span className="font-semibold text-slate-900">{t('jobs.forward.reasonLabel', 'Yönlendirme Sebebi:')}</span>{' '}
+                  <span className="text-orange-600">{info?.reason || '—'}</span>
                 </div>
               </div>
             )}

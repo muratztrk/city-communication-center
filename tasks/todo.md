@@ -1,3 +1,8 @@
+## Round 1539 — Engellenenler başlık rengi, yönlendirme sebebi turuncu
+
+- [x] Engellenenler grid başlığı Vatandaş Talepleri renginde, yazı ve yükseklik biraz küçük; kullanıcı/personel ortalı.
+- [x] Yönlendiren popup'ı: `Yönlendirme Sebebi:` ve turuncu sebep.
+
 ## Round 1538 — logo kaldırıldı, yönlendiren saat alt satırda, Engellenenler grid
 
 - [x] T- numaralarındaki kurum logosu tamamen kaldırıldı (kart sahibi vazgeçti).

@@ -787,7 +787,7 @@ public sealed class GetDashboardStatusChartsQueryHandler
 
         return BuildNeighborhoodChartWithZeros(
             "dashboard.charts.neighborhoodCompletedRequests",
-            counts.ToDictionary(item => item.Neighborhood, item => item.Count, StringComparer.OrdinalIgnoreCase));
+            MergeNeighborhoodCounts(counts.Select(item => (item.Neighborhood, item.Count))));
     }
 
     /// <summary>
@@ -842,7 +842,7 @@ public sealed class GetDashboardStatusChartsQueryHandler
 
         return BuildNeighborhoodChartWithZeros(
             "dashboard.charts.neighborhoodInProgressRequests",
-            counts.ToDictionary(item => item.Neighborhood, item => item.Count, StringComparer.OrdinalIgnoreCase));
+            MergeNeighborhoodCounts(counts.Select(item => (item.Neighborhood, item.Count))));
     }
 
     /// <summary>
@@ -898,7 +898,7 @@ public sealed class GetDashboardStatusChartsQueryHandler
 
         return BuildNeighborhoodChartWithZeros(
             "dashboard.charts.neighborhoodProcessingRequests",
-            counts.ToDictionary(item => item.Neighborhood, item => item.Count, StringComparer.OrdinalIgnoreCase));
+            MergeNeighborhoodCounts(counts.Select(item => (item.Neighborhood, item.Count))));
     }
 
     /// <summary>
@@ -975,10 +975,29 @@ public sealed class GetDashboardStatusChartsQueryHandler
 
     /// <summary>
     /// "4 EYLÜL" ile "4 Eylül" aynı mahalledir. Gruplama büyük/küçük harfe duyarlı kalırsa
-    /// sonraki sözlük OrdinalIgnoreCase ile aynı anahtarı iki kez ekleyip 500 verir.
+    /// sonraki sözlük OrdinalIgnoreCase ile aynı anahtarı iki kez ekleyip 500 verir ve
+    /// Anasayfa ile Birimler boş kalır.
     /// </summary>
     private static string NeighborhoodChartKey(string? neighborhood) =>
         string.IsNullOrWhiteSpace(neighborhood) ? string.Empty : neighborhood.Trim();
+
+    private static Dictionary<string, int> MergeNeighborhoodCounts(
+        IEnumerable<(string Name, int Count)> rows)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, count) in rows)
+        {
+            var key = NeighborhoodChartKey(name);
+            if (key.Length == 0 || count == 0)
+            {
+                continue;
+            }
+
+            counts[key] = counts.GetValueOrDefault(key) + count;
+        }
+
+        return counts;
+    }
 
     private static DashboardChartResponse BuildNeighborhoodAllRequestsChartFromRows(
         IReadOnlyList<NeighborhoodAllRequestChartRow> rows,

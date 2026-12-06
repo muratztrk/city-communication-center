@@ -309,7 +309,9 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
             var acceptedLatest = acceptedMsgs.Max(message => message.ReceivedAtUtc);
             if (conversation.LastMessageAt == latestAt || acceptedLatest > conversation.LastMessageAt)
             {
-                conversation.LastMessageAt = acceptedLatest;
+                conversation.LastMessageAt = previousLastMessageAt is { } previous && previous > acceptedLatest
+                    ? previous
+                    : acceptedLatest;
                 latestAt = acceptedLatest;
             }
 
@@ -684,7 +686,8 @@ public sealed class ReceiveWhatsAppWebhookCommandHandler
             return true;
         }
 
-        var minute = TurkeyTime.StartOfMinute(receivedAtUtc);
+        // Npgsql timestamptz parametresinde yalnız UTC offset kabul eder.
+        var minute = TurkeyTime.StartOfMinute(receivedAtUtc).ToUniversalTime();
         var key = minute.UtcTicks;
         if (!acceptedInMinute.TryGetValue(key, out var count))
         {

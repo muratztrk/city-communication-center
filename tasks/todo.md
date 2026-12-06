@@ -1,3 +1,9 @@
+## Round 1543 — prod öncesi review düzeltmeleri
+
+- [x] WhatsApp medya sınırı sorgusu UTC (Npgsql `+03:00` offset istisnası, medyalı webhook 500).
+- [x] Reddedilen medya `LastMessageAt`'i geriye çekmez.
+- [x] Tamamlanan/işlemde/işleme alınan mahalle grafikleri `MergeNeighborhoodCounts` (duplicate key 500).
+
 ## Round 1542 — Engellenenler başlık yazısı
 
 - [x] Engellenenler grid başlık yazısı `0.86rem` → `0.8rem`.

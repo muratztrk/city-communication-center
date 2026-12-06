@@ -9921,7 +9921,7 @@
 
 /* Engellenenler modal (#3623/#3619/#3621). */
 .whatsapp-blocked-list-modal .whatsapp-blocked-list-table thead th {
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   height: calc(var(--table-header-row-height) - 0.25rem);
   min-height: 0;
   max-height: none;

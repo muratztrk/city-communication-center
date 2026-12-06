@@ -1,3 +1,7 @@
+## Round 1542 — Engellenenler başlık yazısı
+
+- [x] Engellenenler grid başlık yazısı `0.86rem` → `0.8rem`.
+
 ## Round 1541 — popup sebep etiketi, Engellenenler genişliği
 
 - [x] Yönlendiren popup'ında `Yönlendirme Sebebi:` (yeni anahtar `jobs.forward.popupReasonLabel`; eski anahtar locale'de `Talep Yönlenme Sebebi`).

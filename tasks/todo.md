@@ -1,3 +1,8 @@
+## Round 1540 — iade edilen yönlendirilmiş talep
+
+- [x] İade Edilen Talepler gridinde yönlendirilmiş talepte tıklanabilir `(Yönlendirilen Talep)` rozeti (`hasInterDepartmentForward`).
+- [x] Detayda Yönlendirme Sebebi iade sonrası da görünür: `JobDetailResponse.ForwardReason` son yönlendirme denetim kaydından.
+
 ## Round 1539 — Engellenenler başlık rengi, yönlendirme sebebi turuncu
 
 - [x] Engellenenler grid başlığı Vatandaş Talepleri renginde, yazı ve yükseklik biraz küçük; kullanıcı/personel ortalı.

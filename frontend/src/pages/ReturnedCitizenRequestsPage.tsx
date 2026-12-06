@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { queryKeys } from '../api/queryKeys'
 import { Button } from '../components/ui/button'
+import { ForwardedRequestBadge } from '../components/jobs/ForwardedRequestBadge'
 import { ChannelIcon } from '../components/ui/channel-icon'
 import { DateCell } from '../components/ui/date-cell'
 import { FilterableTh } from '../components/ui/FilterableTh'
@@ -50,6 +51,7 @@ type ReturnedCitizenRequestRow = {
   forwardedDepartmentName: string
   forwardNote: string
   returnedReason: string
+  forwarded: boolean
   channel?: string | null
   neighborhood?: string | null
   street?: string | null
@@ -111,6 +113,7 @@ function toReturnedRow(
     forwardedDepartmentName: forwardedTarget.departmentName,
     forwardNote: forwardedTarget.notes,
     returnedReason: job.returnedToOperatorReason?.trim() || '—',
+    forwarded: Boolean(job.hasInterDepartmentForward),
     neighborhood: job.neighborhood,
     street: job.street,
     streetNo: job.streetNo,
@@ -426,10 +429,13 @@ export function ReturnedCitizenRequestsPage() {
               {pagedRows.map((row, index) => (
                 <tr key={row.jobId}>
                   <td className="text-center text-xs font-bold text-slate-400 tabular-nums">{(safePage - 1) * pageSize + index + 1}</td>
-                  <td className="table-number-cell font-mono text-xs text-slate-500">
-                    <div className="table-number-cell__value inline-flex items-center gap-1.5">
-                      {row.channel ? <ChannelIcon channel={row.channel} className="size-3.5 shrink-0" /> : null}
-                      <span>{row.displayNumber}</span>
+                  <td className={`table-number-cell font-mono text-xs text-slate-500${row.forwarded ? ' table-number-cell--forwarded' : ''}`}>
+                    <div className="table-number-cell__value flex w-full flex-col items-center justify-center gap-0.5 text-center">
+                      <span className="inline-flex items-center justify-center gap-1.5">
+                        {row.channel ? <ChannelIcon channel={row.channel} className="size-3.5 shrink-0" /> : null}
+                        <span>{row.displayNumber}</span>
+                      </span>
+                      {row.forwarded ? <ForwardedRequestBadge jobId={row.jobId} /> : null}
                     </div>
                   </td>
                   <td className="citizen-message-approval-citizen-cell returned-citizen-name-col">

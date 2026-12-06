@@ -10,11 +10,11 @@ export type InterDepartmentForwardInfo = {
   reason: string | null
 }
 
-/** Yönlendirme sebebi hedef birim kaydının Notes alanındadır (card #1406). */
-export function getInterDepartmentForwardInfo(detail: Pick<JobDetail, 'forwardedFromDepartmentName' | 'forwardedByDisplayName' | 'forwardedAtUtc' | 'departments'>): InterDepartmentForwardInfo | null {
+/** Sebep önce denetim kaydından (operatöre iade hedef kaydı siler), yoksa hedef kaydın Notes alanından. */
+export function getInterDepartmentForwardInfo(detail: Pick<JobDetail, 'forwardedFromDepartmentName' | 'forwardedByDisplayName' | 'forwardedAtUtc' | 'forwardReason' | 'departments'>): InterDepartmentForwardInfo | null {
   const department = detail.forwardedFromDepartmentName?.trim() || null
   if (!department) return null
-  const reason = detail.departments
+  const reason = detail.forwardReason?.trim() || detail.departments
     ?.find(item => item.role === 'Target' && Boolean(item.notes?.trim()))
     ?.notes?.trim() || null
   return {

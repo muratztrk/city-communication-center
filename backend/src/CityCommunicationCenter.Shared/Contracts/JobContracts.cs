@@ -126,7 +126,9 @@ public sealed record JobSummaryResponse(
     string? Street = null,
     string? StreetNo = null,
     /// <summary>e-Devlet talebini işe alan vatandaş talep operatörünün birimi.</summary>
-    string? CreatedByDepartmentName = null);
+    string? CreatedByDepartmentName = null,
+    /// <summary>Operatöre iade edilen talep daha önce birimler arası yönlendirildi mi (hedef kaydı iadede silinir).</summary>
+    bool HasInterDepartmentForward = false);
 
 public sealed record JobManagerNoteResponse(
     Guid NoteId,
@@ -233,4 +235,6 @@ public sealed record JobDetailResponse(
     /// <summary>Son birimler arası yönlendirmeyi yapan kişi.</summary>
     string? ForwardedByDisplayName = null,
     /// <summary>Son birimler arası yönlendirmenin zamanı.</summary>
-    DateTimeOffset? ForwardedAtUtc = null);
+    DateTimeOffset? ForwardedAtUtc = null,
+    /// <summary>Son yönlendirmenin sebebi; operatöre iade hedef kaydı silse de denetim kaydından gelir.</summary>
+    string? ForwardReason = null);

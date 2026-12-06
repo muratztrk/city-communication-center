@@ -397,6 +397,19 @@ public sealed class GetJobsQueryHandler : IQueryHandler<GetJobsQuery, IReadOnlyL
                 .GroupBy(log => log.EntityId)
                 .ToDictionary(g => g.Key, g => g.Max(log => log.CreatedAtUtc));
 
+        var forwardedReturnedJobIdTexts = returnedJobIdTexts.Count == 0
+            ? new HashSet<string>()
+            : (await _dbContext.AuditLogs
+                .AsNoTracking()
+                .Where(log => log.TenantId == tenantId
+                    && log.EntityType == nameof(Job)
+                    && log.Action == "JobTargetForwarded"
+                    && returnedJobIdTexts.Contains(log.EntityId))
+                .Select(log => log.EntityId)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
         var cancelledByRoleCodeMap = await JobSummaryResponseFactory.ResolveCancelledByRoleCodeMapAsync(
             _dbContext,
             tenantId,
@@ -463,7 +476,8 @@ public sealed class GetJobsQueryHandler : IQueryHandler<GetJobsQuery, IReadOnlyL
             Neighborhood: r.Job.Neighborhood,
             Street: r.Job.Street,
             StreetNo: r.Job.StreetNo,
-            CreatedByDepartmentName: r.CreatedByDepartmentName)).ToArray();
+            CreatedByDepartmentName: r.CreatedByDepartmentName,
+            HasInterDepartmentForward: forwardedReturnedJobIdTexts.Contains(r.Job.JobId.ToString()))).ToArray();
     }
 }
 
@@ -1031,7 +1045,7 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
                 && log.EntityId == job.JobId.ToString()
                 && log.Action == "JobTargetForwarded")
             .OrderBy(log => log.EventTimeUtc)
-            .Select(log => new { log.Details, log.ActorDisplayName, log.EventTimeUtc })
+            .Select(log => new { log.Details, log.ActorDisplayName, log.EventTimeUtc, log.Notes })
             .ToListAsync(cancellationToken);
         var latestForward = forwardLogs.Count > 0 ? forwardLogs[^1] : null;
         string? forwardedFromDepartmentName = null;
@@ -1093,7 +1107,8 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
             citizenWorkPhone,
             citizenFax,
             latestForward?.ActorDisplayName,
-            latestForward?.EventTimeUtc);
+            latestForward?.EventTimeUtc,
+            string.IsNullOrWhiteSpace(latestForward?.Notes) ? null : latestForward.Notes.Trim());
     }
 
     /// <summary>"From=&lt;guid&gt; To=&lt;guid&gt;" biçimindeki yönlendirme denetim detayından kaynak birim kimliği.</summary>

@@ -404,6 +404,7 @@ export interface JobSummary {
   cancelledByRoleCode?: string | null;
   hadOverdueDueDate?: boolean;
   lastReturnedToOperatorAtUtc?: string | null;
+  hasInterDepartmentForward?: boolean;
   plannedAtUtc?: string | null;
   neighborhood?: string | null;
   street?: string | null;
@@ -500,6 +501,7 @@ export interface JobDetail {
   forwardedFromDepartmentName?: string | null;
   forwardedByDisplayName?: string | null;
   forwardedAtUtc?: string | null;
+  forwardReason?: string | null;
   departments: JobDepartmentInfo[];
   tasks: Task[];
   approvals: JobApprovalStep[];

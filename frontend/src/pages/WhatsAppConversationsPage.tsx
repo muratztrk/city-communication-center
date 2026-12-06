@@ -84,6 +84,9 @@ function scheduleIdleTask(task: () => void) {
 
 const WHATSAPP_META_TEMPLATE_CHANNEL = 'WhatsApp Meta'
 
+const BLOCKED_LIST_DEFAULT_PAGE_SIZE = 5
+const BLOCKED_LIST_PAGE_SIZE_OPTIONS = [5, 10, 25, 50]
+
 function formatPhone(phone: string): string {
   return formatDirectoryPhone(phone) || phone
 }
@@ -318,10 +321,6 @@ function ConversationListItem({
       <Check className="size-3" aria-hidden="true" />
       {t('whatsapp.ticketResolved', 'Çözüldü')}
     </span>
-  ) : conv.isBlocked ? (
-    <span className="inline-flex items-center rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">
-      {t('whatsapp.blocked')}
-    </span>
   ) : null
   const showListMetaRow = Boolean(phoneLabel || responseStatus)
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -367,6 +366,11 @@ function ConversationListItem({
               <p className="min-w-0 truncate text-[13px] font-semibold text-slate-900">
                 {displayName}
               </p>
+              {conv.isBlocked ? (
+                <span className="shrink-0 rounded border border-red-500 px-1.5 py-px text-[10px] font-semibold leading-tight text-red-600">
+                  {t('whatsapp.blockedTag', 'Engellenmiş')}
+                </span>
+              ) : null}
               {isUrgent && (
                 <span className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-extrabold tracking-wide uppercase bg-orange-100 text-orange-700">
                   {t('whatsapp.urgent', 'ACİL')}
@@ -1930,6 +1934,7 @@ function ConversationDetail({
                           <label className="block text-sm">
                             <span className="mb-1 flex items-center gap-1 font-semibold text-slate-800">
                               {t('whatsapp.blockReason', 'Engelleme Sebebi')}
+                              <span className="text-[10px] font-normal text-slate-400">{t('whatsapp.blockReasonMaxHint', '(Max 100 karakter)')}</span>
                               <span className="text-red-600" aria-hidden="true">*</span>
                             </span>
                             <textarea
@@ -2319,6 +2324,8 @@ export function WhatsAppConversationsPage() {
   const [blockedListOpen, setBlockedListOpen] = useState(false)
   const [blockedListSearch, setBlockedListSearch] = useState('')
   const [blockedListSearchCompact, setBlockedListSearchCompact] = useState(false)
+  const [blockedListPage, setBlockedListPage] = useState(1)
+  const [blockedListPageSize, setBlockedListPageSize] = useState(BLOCKED_LIST_DEFAULT_PAGE_SIZE)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detailRefreshKey, setDetailRefreshKey] = useState(0)
   const mountedRef = useRef(true)
@@ -2793,9 +2800,19 @@ export function WhatsAppConversationsPage() {
     () => blockedConversations.filter(item => matchesBlockedListSearch(item, blockedListSearch)),
     [blockedConversations, blockedListSearch],
   )
+  const blockedListTotalPages = Math.max(1, Math.ceil(filteredBlockedConversations.length / blockedListPageSize))
+  const blockedListCurrentPage = Math.min(blockedListPage, blockedListTotalPages)
+  const pagedBlockedConversations = useMemo(
+    () => filteredBlockedConversations.slice(
+      (blockedListCurrentPage - 1) * blockedListPageSize,
+      blockedListCurrentPage * blockedListPageSize,
+    ),
+    [filteredBlockedConversations, blockedListCurrentPage, blockedListPageSize],
+  )
   const closeBlockedList = useCallback(() => {
     setBlockedListOpen(false)
     setBlockedListSearch('')
+    setBlockedListPage(1)
   }, [])
 
   return (
@@ -2905,7 +2922,7 @@ export function WhatsAppConversationsPage() {
                 <input
                   type="text"
                   value={blockedListSearch}
-                  onChange={event => setBlockedListSearch(event.target.value)}
+                  onChange={event => { setBlockedListSearch(event.target.value); setBlockedListPage(1) }}
                   placeholder={blockedListSearchCompact
                     ? t('whatsapp.blockedListSearchMobile', 'Telefon no, isim...')
                     : t('whatsapp.blockedListSearch', 'Telefon No, vatandaş adı...')}
@@ -2935,8 +2952,8 @@ export function WhatsAppConversationsPage() {
                 <span>{t('whatsapp.blockReason', 'Engelleme Sebebi')}</span>
                 <span className="w-[7.25rem]" aria-hidden="true" />
               </div>
-              <ul className={`divide-y divide-slate-100 pr-1${filteredBlockedConversations.length > 5 ? ' max-h-[16.25rem] overflow-y-auto' : ''}`}>
-                {filteredBlockedConversations.map(item => {
+              <ul className={`divide-y divide-slate-100 pr-1${pagedBlockedConversations.length >= 5 ? ' max-h-[16.25rem] overflow-y-scroll' : ''}`}>
+                {pagedBlockedConversations.map(item => {
                   const phone = citizenPhoneOrEmpty(item.citizenPhone)
                   const citizenName = phone
                     ? (item.citizenName?.trim() ?? '')
@@ -2989,6 +3006,15 @@ export function WhatsAppConversationsPage() {
                   )
                 })}
               </ul>
+              <TablePagination
+                className="mt-3 border-t border-slate-200 pt-2"
+                totalCount={filteredBlockedConversations.length}
+                pageSize={blockedListPageSize}
+                currentPage={blockedListCurrentPage}
+                onPageSizeChange={setBlockedListPageSize}
+                onPageChange={setBlockedListPage}
+                pageSizeOptions={BLOCKED_LIST_PAGE_SIZE_OPTIONS}
+              />
               </>
             )}
           </div>

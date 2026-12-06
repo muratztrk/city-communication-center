@@ -1,3 +1,13 @@
+## Round 1537 — mühür kırpma, yönlendiren satırları, engel listesi
+
+- [x] T- logosu popup logosundan, kanal ikonu boyunda; yatay logoda yalnız mühür görünür.
+- [x] Yönlendirilen Talep popup'ı: solda birim/kişi/`tarih • saat`, sağda `Yönlendirme sebebi:`.
+- [x] Detay Talep Bilgileri: Talep Yapılan Birim altında turuncu Birimler Arası Talebi Yönlendiren ve Yönlendirme Sebebi.
+- [x] e-Devlet Tümü'de Onayla yok.
+- [x] Engelleme Sebebi `(Max 100 karakter)` ibaresi.
+- [x] Engellenenler: arama biraz yüksek, 5 kayıtta scroll, altta sayfalama (varsayılan 5).
+- [x] WhatsApp listesinde engelli başlığın sağında kırmızı çerçeveli `Engellenmiş`.
+
 ## Round 1536 — logo boyu, e-Devlet dilimi, durum pill, engel sebebi
 
 - [x] Kurum içi T- logosu `0.8rem` yeşil nokta değil, yaklaşık `1.2rem` mühür.

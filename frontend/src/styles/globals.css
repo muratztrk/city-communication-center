@@ -4723,11 +4723,10 @@
     height: 0.8rem;
   }
 
-  /* Kurum içi T- logosu kanal ikonu kuralına takılıp yeşil noktaya dönmesin. */
+  /* Kurum içi T- logosu kanal ikonlarıyla aynı boyda; yatay logoda yalnız soldaki mühür görünür. */
   .table-number-cell__value img.internal-request-number-mark {
-    width: 1.2rem;
-    height: 1.2rem;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: left center;
   }
 
   .table-number-cell__priority {
@@ -9929,8 +9928,8 @@
 }
 
 .whatsapp-blocked-list-modal .whatsapp-blocked-list-search {
-  height: 1.625rem !important;
-  min-height: 1.625rem !important;
+  height: 1.8125rem !important;
+  min-height: 1.8125rem !important;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
 }

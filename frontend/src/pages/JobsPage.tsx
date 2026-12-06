@@ -79,6 +79,7 @@ import { matchesAddressSearch, matchesBannerSearch } from '../utils/bannerSearch
 import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { ChannelIcon } from '../components/ui/channel-icon'
 import { InternalRequestNumberMark } from '../components/branding/InternalRequestNumberMark'
+import { buildInterDepartmentForwardFields } from '../components/jobs/interDepartmentForward'
 import { getChannelLabelColor } from '../utils/channelColors'
 import { WhatsAppConversationModal } from '../components/WhatsAppConversationModal'
 import { MyRequestDetailModal } from '../components/jobs/my-request-detail/MyRequestDetailModal'
@@ -3449,6 +3450,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                             label: jobDestinationFieldLabel(detail, t, { includeAssignee: false }),
                             value: <ExternalDestinationValue detail={detail} framed={false} />,
                           }]),
+                      ...buildInterDepartmentForwardFields(detail, t, locale),
                       ...(detail.plannedByDisplayName?.trim() ? [{
                         label: t('jobs.detail.plannedBy', 'Plana Alan'),
                         value: detail.plannedByDisplayName.trim(),

@@ -638,7 +638,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                           <FileText className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                           {t('jobs.actions.details', 'Detaylar')}
                         </Button>
-                        {canApprove(row) ? (
+                        {scope !== 'all' && canApprove(row) ? (
                           <Button size="sm" variant="success" className="inline-flex items-center gap-1.5" disabled={submitting} onClick={() => openAssign(row)}>
                             <Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                             {t('jobs.actions.approveOwner', 'Onayla')}

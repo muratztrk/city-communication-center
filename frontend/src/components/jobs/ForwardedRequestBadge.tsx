@@ -3,31 +3,17 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { api } from '../../api/client'
-import { StackedFieldValue } from './my-request-detail/StackedFieldValue'
 import { getLocale } from '../../utils/localization'
 import { emitPageToast } from '../ui/pageToast'
-
-function formatForwardStamp(value: string | null | undefined, locale: string) {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
+import { ForwardStamp } from './ForwardStamp'
+import { getInterDepartmentForwardInfo, type InterDepartmentForwardInfo } from './interDepartmentForward'
 
 export function ForwardedRequestBadge({ jobId }: { jobId: string }) {
   const { t, i18n } = useTranslation()
   const locale = getLocale(i18n.language)
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [department, setDepartment] = useState<string | null>(null)
-  const [person, setPerson] = useState<string | null>(null)
-  const [at, setAt] = useState<string | null>(null)
+  const [info, setInfo] = useState<InterDepartmentForwardInfo | null>(null)
 
   const openPopup = async (event: MouseEvent) => {
     event.stopPropagation()
@@ -35,9 +21,7 @@ export function ForwardedRequestBadge({ jobId }: { jobId: string }) {
     setLoading(true)
     try {
       const detail = await api.getJobById(jobId)
-      setDepartment(detail.forwardedFromDepartmentName?.trim() || null)
-      setPerson(detail.forwardedByDisplayName?.trim() || null)
-      setAt(detail.forwardedAtUtc ?? null)
+      setInfo(getInterDepartmentForwardInfo(detail))
     } catch (error) {
       setOpen(false)
       emitPageToast(error instanceof Error ? error.message : t('common.error'), 'error')
@@ -45,8 +29,6 @@ export function ForwardedRequestBadge({ jobId }: { jobId: string }) {
       setLoading(false)
     }
   }
-
-  const stamp = [person, formatForwardStamp(at, locale)].filter(Boolean).join(' ')
 
   return (
     <>
@@ -63,7 +45,7 @@ export function ForwardedRequestBadge({ jobId }: { jobId: string }) {
           onClick={() => setOpen(false)}
         >
           <div
-            className="relative w-full max-w-sm rounded-[var(--radius-2xl)] bg-white px-6 py-5 shadow-2xl"
+            className="relative w-full max-w-lg rounded-[var(--radius-2xl)] bg-white px-6 py-5 font-sans shadow-2xl"
             onClick={event => event.stopPropagation()}
           >
             <button
@@ -80,7 +62,18 @@ export function ForwardedRequestBadge({ jobId }: { jobId: string }) {
             {loading ? (
               <div className="loading">{t('common.loading')}</div>
             ) : (
-              <StackedFieldValue top={department || '—'} bottom={stamp || '—'} />
+              <div className="flex items-start justify-between gap-6">
+                <div className="flex min-w-0 flex-col items-start gap-1 text-left">
+                  <span className="text-sm font-semibold text-slate-900">{info?.department || '—'}</span>
+                  <span className="text-[0.8125rem] font-semibold text-slate-500">
+                    <ForwardStamp person={info?.person ?? null} at={info?.at ?? null} locale={locale} />
+                  </span>
+                </div>
+                <div className="min-w-0 max-w-[55%] whitespace-pre-wrap break-words text-right text-sm text-slate-700">
+                  <span className="font-semibold text-slate-900">{t('jobs.forward.reasonPrefix', 'Yönlendirme sebebi:')}</span>{' '}
+                  {info?.reason || '—'}
+                </div>
+              </div>
             )}
           </div>
         </div>,

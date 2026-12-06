@@ -1,3 +1,8 @@
+## Round 1541 — popup sebep etiketi, Engellenenler genişliği
+
+- [x] Yönlendiren popup'ında `Yönlendirme Sebebi:` (yeni anahtar `jobs.forward.popupReasonLabel`; eski anahtar locale'de `Talep Yönlenme Sebebi`).
+- [x] Engellenenler penceresi `64rem`; `data-table` min `58rem` olduğundan İşlem kolonu tam görünür.
+
 ## Round 1540 — iade edilen yönlendirilmiş talep
 
 - [x] İade Edilen Talepler gridinde yönlendirilmiş talepte tıklanabilir `(Yönlendirilen Talep)` rozeti (`hasInterDepartmentForward`).

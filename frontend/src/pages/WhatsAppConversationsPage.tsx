@@ -2964,7 +2964,7 @@ export function WhatsAppConversationsPage() {
 
       {blockedListOpen ? createPortal(
         <ModalBackdrop onEscapeClose={closeBlockedList}>
-          <div className="whatsapp-blocked-list-modal relative w-full max-w-[52rem] rounded-[var(--radius-2xl)] bg-white px-6 py-5 shadow-2xl">
+          <div className="whatsapp-blocked-list-modal relative w-full max-w-[64rem] rounded-[var(--radius-2xl)] bg-white px-6 py-5 shadow-2xl">
             <button
               type="button"
               onClick={closeBlockedList}

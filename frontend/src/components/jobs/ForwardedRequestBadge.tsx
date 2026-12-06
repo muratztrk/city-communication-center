@@ -65,7 +65,7 @@ export function ForwardedRequestBadge({ jobId }: { jobId: string }) {
               <div className="flex items-start justify-between gap-6">
                 <div className="flex min-w-0 flex-col items-start gap-1 text-left">
                   <span className="text-sm font-semibold text-slate-900">{info?.department || '—'}</span>
-                  <span className="text-[0.8125rem] font-semibold text-slate-500">
+                  <span className="text-[0.8125rem] font-semibold leading-snug text-slate-500">
                     <ForwardStamp person={info?.person ?? null} at={info?.at ?? null} locale={locale} />
                   </span>
                 </div>

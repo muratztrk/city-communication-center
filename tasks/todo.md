@@ -1,3 +1,11 @@
+## Round 1538 — logo kaldırıldı, yönlendiren saat alt satırda, Engellenenler grid
+
+- [x] T- numaralarındaki kurum logosu tamamen kaldırıldı (kart sahibi vazgeçti).
+- [x] Yönlendiren popup ve detayda tarih/saat kullanıcı adının alt satırında; detay etiketi `Birimler Arası` / `Talebi Yönlendiren` iki satır.
+- [x] Engellenenler zebra grid: Sıra, sıralama + sütun filtresi, İşlem başlığı.
+- [x] Engeli Kaldır onay popup'ı: başlık çizgisi, açıklama, Vazgeç + yeşil Onayla (liste ve detay menüsü).
+- [x] `Engellenmiş` etiketi kırmızı zemin beyaz yazı.
+
 ## Round 1537 — mühür kırpma, yönlendiren satırları, engel listesi
 
 - [x] T- logosu popup logosundan, kanal ikonu boyunda; yatay logoda yalnız mühür görünür.

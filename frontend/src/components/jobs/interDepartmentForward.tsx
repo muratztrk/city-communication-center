@@ -35,7 +35,12 @@ export function buildInterDepartmentForwardFields(
   if (!info) return []
   return [
     {
-      label: <span className="text-orange-600">{t('jobs.forward.interDepartmentRouter', 'Birimler Arası Talebi Yönlendiren')}</span>,
+      label: (
+        <span className="flex flex-col text-orange-600">
+          <span>{t('jobs.forward.interDepartmentPrefix', 'Birimler Arası')}</span>
+          <span>{t('jobs.forward.routerSuffix', 'Talebi Yönlendiren')}</span>
+        </span>
+      ),
       value: (
         <div className="stacked-field-value text-orange-600">
           <span>{info.department}</span>

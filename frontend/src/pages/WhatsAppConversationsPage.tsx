@@ -8,6 +8,10 @@ import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { ScopeChipDateRange } from '../components/ui/scope-chip-date-range'
 import { TablePagination } from '../components/ui/table-pagination'
+import { FilterableTh } from '../components/ui/FilterableTh'
+import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
+import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useSortable } from '../hooks/useSortable'
 import type {
   CitizenConversationSummary,
   CitizenConversationDetail,
@@ -367,7 +371,7 @@ function ConversationListItem({
                 {displayName}
               </p>
               {conv.isBlocked ? (
-                <span className="shrink-0 rounded border border-red-500 px-1.5 py-px text-[10px] font-semibold leading-tight text-red-600">
+                <span className="shrink-0 rounded border border-red-600 bg-red-600 px-1.5 py-px text-[10px] font-semibold leading-tight text-white">
                   {t('whatsapp.blockedTag', 'Engellenmiş')}
                 </span>
               ) : null}
@@ -1928,7 +1932,7 @@ function ConversationDetail({
                         titleDivider: true,
                         wide: !blocked,
                         message: blocked
-                          ? t('whatsapp.unblockNumberConfirm', 'Bu numaranın engeli kaldırılsın mı?')
+                          ? t('whatsapp.unblockNumberConfirmDetail', 'Engel kaldırılınca vatandaş WhatsApp üzerinden yeniden mesaj gönderebilir. Bu numaranın engelini kaldırmak istediğinize emin misiniz?')
                           : t('whatsapp.blockNumberConfirm', 'Bu numara engellenince vatandaş WhatsApp ile mesaj gönderemez. Devam edilsin mi?'),
                         details: blocked ? undefined : (
                           <label className="block text-sm">
@@ -1947,7 +1951,8 @@ function ConversationDetail({
                           </label>
                         ),
                         confirmLabel: blocked ? t('common.confirm', 'Onayla') : t('whatsapp.blockNumber', 'Numarayı Engelle'),
-                        variant: blocked ? 'primary' : 'destructive',
+                        cancelLabel: blocked ? t('common.dismiss', 'Vazgeç') : undefined,
+                        variant: blocked ? 'success' : 'destructive',
                         closeOnConfirm: false,
                         onConfirm: () => {
                           if (!blocked) {
@@ -2326,6 +2331,19 @@ export function WhatsAppConversationsPage() {
   const [blockedListSearchCompact, setBlockedListSearchCompact] = useState(false)
   const [blockedListPage, setBlockedListPage] = useState(1)
   const [blockedListPageSize, setBlockedListPageSize] = useState(BLOCKED_LIST_DEFAULT_PAGE_SIZE)
+  const [unblockConfirm, setUnblockConfirm] = useState<ConfirmDialogState | null>(null)
+  const {
+    filters: blockedListFilters,
+    setFilter: setBlockedListFilter,
+    clearFilters: clearBlockedListFilters,
+    matchesFilters: matchesBlockedListFilters,
+  } = useColumnFilters()
+  const {
+    sortKey: blockedListSortKey,
+    sortDir: blockedListSortDir,
+    toggleSort: toggleBlockedListSort,
+    sortItems: sortBlockedListItems,
+  } = useSortable()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detailRefreshKey, setDetailRefreshKey] = useState(0)
   const mountedRef = useRef(true)
@@ -2796,10 +2814,50 @@ export function WhatsAppConversationsPage() {
     () => conversations.filter(item => item.isBlocked),
     [conversations],
   )
-  const filteredBlockedConversations = useMemo(
-    () => blockedConversations.filter(item => matchesBlockedListSearch(item, blockedListSearch)),
-    [blockedConversations, blockedListSearch],
-  )
+  const filteredBlockedConversations = useMemo(() => {
+    const rows = blockedConversations
+      .filter(item => matchesBlockedListSearch(item, blockedListSearch))
+      .map(item => {
+        const phone = citizenPhoneOrEmpty(item.citizenPhone)
+        const citizenName = phone ? (item.citizenName?.trim() ?? '') : conversationUsername(item)
+        const formattedPhone = phone ? formatPhone(phone) : ''
+        const blockerWhen = item.blockedAtUtc ? formatDateTime(item.blockedAtUtc, locale) : ''
+        return {
+          item,
+          primaryName: citizenName || formattedPhone || conversationUsername(item),
+          phoneLabel: citizenName && formattedPhone ? formattedPhone : '',
+          blockerName: item.blockedByDisplayName?.trim() ?? '',
+          blockerWhen,
+          reasonText: item.blockedReason?.trim() ?? '',
+        }
+      })
+      .filter(row => matchesBlockedListFilters(row, (key, value) => {
+        if (key === 'citizen') return `${value.primaryName} ${value.phoneLabel}`
+        if (key === 'blocker') return `${value.blockerName} ${value.blockerWhen}`
+        if (key === 'reason') return value.reasonText
+        return ''
+      }))
+    return blockedListSortKey ? sortBlockedListItems(rows) : rows
+  }, [blockedConversations, blockedListSearch, blockedListSortKey, locale, matchesBlockedListFilters, sortBlockedListItems])
+  const handleBlockedListFilter = useCallback((key: string, value: string) => {
+    setBlockedListFilter(key, value)
+    setBlockedListPage(1)
+  }, [setBlockedListFilter])
+  const handleBlockedListSort = useCallback((key: string) => {
+    toggleBlockedListSort(key)
+    setBlockedListPage(1)
+  }, [toggleBlockedListSort])
+  const confirmUnblock = useCallback((conversationId: string) => {
+    setUnblockConfirm({
+      title: t('whatsapp.unblockNumber', 'Numara Engelini Kaldır'),
+      titleDivider: true,
+      message: t('whatsapp.unblockNumberConfirmDetail', 'Engel kaldırılınca vatandaş WhatsApp üzerinden yeniden mesaj gönderebilir. Bu numaranın engelini kaldırmak istediğinize emin misiniz?'),
+      cancelLabel: t('common.dismiss', 'Vazgeç'),
+      confirmLabel: t('common.confirm', 'Onayla'),
+      variant: 'success',
+      onConfirm: () => handleSetBlocked(conversationId, false),
+    })
+  }, [handleSetBlocked, t])
   const blockedListTotalPages = Math.max(1, Math.ceil(filteredBlockedConversations.length / blockedListPageSize))
   const blockedListCurrentPage = Math.min(blockedListPage, blockedListTotalPages)
   const pagedBlockedConversations = useMemo(
@@ -2809,11 +2867,13 @@ export function WhatsAppConversationsPage() {
     ),
     [filteredBlockedConversations, blockedListCurrentPage, blockedListPageSize],
   )
+  const canUnblock = user?.role === 'Operator' || user?.role === 'SystemAdmin'
   const closeBlockedList = useCallback(() => {
     setBlockedListOpen(false)
     setBlockedListSearch('')
     setBlockedListPage(1)
-  }, [])
+    clearBlockedListFilters()
+  }, [clearBlockedListFilters])
 
   return (
     <div className="page-stack desktop-page-shell whatsapp-page-shell">
@@ -2904,7 +2964,7 @@ export function WhatsAppConversationsPage() {
 
       {blockedListOpen ? createPortal(
         <ModalBackdrop onEscapeClose={closeBlockedList}>
-          <div className="whatsapp-blocked-list-modal relative w-full max-w-[44rem] rounded-[var(--radius-2xl)] bg-white px-6 py-5 shadow-2xl">
+          <div className="whatsapp-blocked-list-modal relative w-full max-w-[52rem] rounded-[var(--radius-2xl)] bg-white px-6 py-5 shadow-2xl">
             <button
               type="button"
               onClick={closeBlockedList}
@@ -2942,70 +3002,101 @@ export function WhatsAppConversationsPage() {
             </div>
             {blockedConversations.length === 0 ? (
               <p className="text-sm text-slate-600">{t('whatsapp.blockedListEmpty', 'Engellenen numara yok.')}</p>
-            ) : filteredBlockedConversations.length === 0 ? (
-              <p className="text-sm text-slate-600">{t('common.noResults', 'Sonuç bulunamadı.')}</p>
             ) : (
               <>
-              <div className="mb-1 grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] gap-2 px-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                <span>{t('whatsapp.blockedUser', 'Engellenen kullanıcı')}</span>
-                <span>{t('whatsapp.blockedByStaff', 'Engelleyen Personel')}</span>
-                <span>{t('whatsapp.blockReason', 'Engelleme Sebebi')}</span>
-                <span className="w-[7.25rem]" aria-hidden="true" />
-              </div>
-              <ul className={`divide-y divide-slate-100 pr-1${pagedBlockedConversations.length >= 5 ? ' max-h-[16.25rem] overflow-y-scroll' : ''}`}>
-                {pagedBlockedConversations.map(item => {
-                  const phone = citizenPhoneOrEmpty(item.citizenPhone)
-                  const citizenName = phone
-                    ? (item.citizenName?.trim() ?? '')
-                    : conversationUsername(item)
-                  const formattedPhone = phone ? formatPhone(phone) : ''
-                  const phoneLabel = citizenName && formattedPhone ? formattedPhone : ''
-                  const primaryName = citizenName || formattedPhone || conversationUsername(item)
-                  const blockerName = item.blockedByDisplayName?.trim() ?? ''
-                  const blockerWhen = item.blockedAtUtc
-                    ? formatDateTime(item.blockedAtUtc, locale)
-                    : ''
-                  return (
-                  <li key={item.citizenConversationId} className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] items-start gap-2 py-2 pr-1">
-                    <div className="min-w-0">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <Ban className="size-3 shrink-0 text-red-600" aria-hidden="true" />
-                        <span className="whatsapp-blocked-list-citizen-name truncate text-sm font-semibold leading-snug text-slate-900">
-                          {primaryName}
-                        </span>
-                      </div>
-                      {phoneLabel ? (
-                        <div className="whatsapp-blocked-list-citizen-phone truncate pl-5 pt-1 text-[0.75rem] font-semibold leading-snug text-slate-900">{phoneLabel}</div>
-                      ) : null}
-                    </div>
-                    {blockerName || blockerWhen ? (
-                      <div className="whatsapp-blocked-list-blocker-meta min-w-0">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <User className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-                          <span className="truncate text-sm font-semibold leading-snug text-slate-900">{blockerName || '—'}</span>
-                        </div>
-                        {blockerWhen ? (
-                          <div className="truncate pl-5 pt-1 text-[0.75rem] font-semibold leading-snug text-slate-500">{blockerWhen}</div>
+              <div className={`table-wrap whatsapp-blocked-list-table-wrap${pagedBlockedConversations.length >= 5 ? ' max-h-[20rem] overflow-y-scroll' : ''}`}>
+                <table className="data-table data-table--zebra whatsapp-blocked-list-table">
+                  <thead>
+                    <tr>
+                      <th className="w-12 text-center">{t('common.rowNo', 'Sıra')}</th>
+                      <FilterableTh
+                        filterKey="citizen"
+                        filterValue={blockedListFilters['citizen'] ?? ''}
+                        onFilter={handleBlockedListFilter}
+                        sortKey="primaryName"
+                        currentSortKey={blockedListSortKey}
+                        sortDir={blockedListSortDir}
+                        onSort={handleBlockedListSort}
+                      >
+                        {t('whatsapp.blockedUser', 'Engellenen kullanıcı')}
+                      </FilterableTh>
+                      <FilterableTh
+                        filterKey="blocker"
+                        filterValue={blockedListFilters['blocker'] ?? ''}
+                        onFilter={handleBlockedListFilter}
+                        sortKey="blockerName"
+                        currentSortKey={blockedListSortKey}
+                        sortDir={blockedListSortDir}
+                        onSort={handleBlockedListSort}
+                      >
+                        {t('whatsapp.blockedByStaff', 'Engelleyen Personel')}
+                      </FilterableTh>
+                      <FilterableTh
+                        filterKey="reason"
+                        filterValue={blockedListFilters['reason'] ?? ''}
+                        onFilter={handleBlockedListFilter}
+                        sortKey="reasonText"
+                        currentSortKey={blockedListSortKey}
+                        sortDir={blockedListSortDir}
+                        onSort={handleBlockedListSort}
+                      >
+                        {t('whatsapp.blockReason', 'Engelleme Sebebi')}
+                      </FilterableTh>
+                      {canUnblock ? <th className="text-center">{t('whatsapp.blockedListAction', 'İşlem')}</th> : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedBlockedConversations.length === 0 ? (
+                      <TableEmptyStateRows columnCount={canUnblock ? 5 : 4} message={t('common.noResults', 'Sonuç bulunamadı.')} />
+                    ) : pagedBlockedConversations.map((row, index) => (
+                      <tr key={row.item.citizenConversationId}>
+                        <td className="text-center text-xs font-bold text-slate-400 tabular-nums">
+                          {(blockedListCurrentPage - 1) * blockedListPageSize + index + 1}
+                        </td>
+                        <td>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <Ban className="size-3 shrink-0 text-red-600" aria-hidden="true" />
+                            <span className="whatsapp-blocked-list-citizen-name truncate text-sm font-semibold leading-snug text-slate-900">
+                              {row.primaryName}
+                            </span>
+                          </div>
+                          {row.phoneLabel ? (
+                            <div className="whatsapp-blocked-list-citizen-phone truncate pl-5 pt-1 text-[0.75rem] font-semibold leading-snug text-slate-900">{row.phoneLabel}</div>
+                          ) : null}
+                        </td>
+                        <td>
+                          {row.blockerName || row.blockerWhen ? (
+                            <div className="whatsapp-blocked-list-blocker-meta min-w-0">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <User className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                                <span className="truncate text-sm font-semibold leading-snug text-slate-900">{row.blockerName || '—'}</span>
+                              </div>
+                              {row.blockerWhen ? (
+                                <div className="truncate pl-5 pt-1 text-[0.75rem] font-semibold leading-snug text-slate-500">{row.blockerWhen}</div>
+                              ) : null}
+                            </div>
+                          ) : '—'}
+                        </td>
+                        <td className="whitespace-pre-wrap break-words text-sm text-slate-700">{row.reasonText || '—'}</td>
+                        {canUnblock ? (
+                          <td className="actions-cell">
+                            <div className="whatsapp-blocked-list-actions flex justify-center">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => confirmUnblock(row.item.citizenConversationId)}
+                              >
+                                {t('whatsapp.unblockAction', 'Engeli Kaldır')}
+                              </Button>
+                            </div>
+                          </td>
                         ) : null}
-                      </div>
-                    ) : <span />}
-                    <span className="min-w-0 whitespace-pre-wrap break-words pt-1 text-sm text-slate-700">{item.blockedReason?.trim() || '—'}</span>
-                    {user?.role === 'Operator' || user?.role === 'SystemAdmin' ? (
-                      <span className="whatsapp-blocked-list-actions shrink-0">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => { void handleSetBlocked(item.citizenConversationId, false) }}
-                        >
-                          {t('whatsapp.unblockAction', 'Engeli Kaldır')}
-                        </Button>
-                      </span>
-                    ) : <span />}
-                  </li>
-                  )
-                })}
-              </ul>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               <TablePagination
                 className="mt-3 border-t border-slate-200 pt-2"
                 totalCount={filteredBlockedConversations.length}
@@ -3021,6 +3112,7 @@ export function WhatsAppConversationsPage() {
         </ModalBackdrop>,
         document.body,
       ) : null}
+      <ConfirmDialog state={unblockConfirm} onClose={() => setUnblockConfirm(null)} />
 
       {requestModalMessage ? (
         <Suspense fallback={null}>

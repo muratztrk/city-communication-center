@@ -78,7 +78,6 @@ import { hasCitizenRequestManagerRole, canCitizenRequestManagerActOnRow } from '
 import { matchesAddressSearch, matchesBannerSearch } from '../utils/bannerSearch'
 import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { ChannelIcon } from '../components/ui/channel-icon'
-import { InternalRequestNumberMark } from '../components/branding/InternalRequestNumberMark'
 import { buildInterDepartmentForwardFields } from '../components/jobs/interDepartmentForward'
 import { getChannelLabelColor } from '../utils/channelColors'
 import { WhatsAppConversationModal } from '../components/WhatsAppConversationModal'
@@ -2801,10 +2800,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                     <td className="text-center text-xs font-bold text-slate-400 tabular-nums">{(jobsPage - 1) * jobsPageSize + index + 1}</td>
                     {(isMyRequestsView || isDepartmentOutgoingView) && (
                     <td className="table-number-cell font-mono text-xs text-slate-500">
-                      <div className={`table-number-cell__value inline-flex items-center justify-center gap-1.5 ${reporterNumberClass}`}>
-                        <InternalRequestNumberMark number={formatJobDisplayNumber(job)} />
-                        <span>{formatJobDisplayNumber(job)}</span>
-                      </div>
+                      <div className={`table-number-cell__value ${reporterNumberClass}`}>{formatJobDisplayNumber(job)}</div>
                       {shouldShowGridPrioritySubline(job.priority) ? (
                         <div className={`table-number-cell__priority font-sans font-bold ${getPriorityColorClass(job.priority)}`}>Öncelik:{getPriorityLabel(t, job.priority)}</div>
                       ) : null}

@@ -4,7 +4,6 @@ import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { CitizenDashboardMapPin } from '../types/platform'
-import { InternalRequestNumberMark } from './branding/InternalRequestNumberMark'
 import { useColumnFilters } from '../hooks/useColumnFilters'
 import { useSortable } from '../hooks/useSortable'
 import { Button } from './ui/button'
@@ -333,7 +332,6 @@ export function MapPinnedRequestsModal({ pins, variant, located = true, onClose,
                           <td className="table-number-cell font-mono text-xs text-slate-600">
                             <div className="table-number-cell__value inline-flex items-center gap-1.5 whitespace-nowrap">
                               {isCitizen && pin.channel ? <ChannelIcon channel={pin.channel} className="size-4 shrink-0" /> : null}
-                              <InternalRequestNumberMark number={requestNo} />
                               <span>{requestNo}</span>
                             </div>
                             {shouldShowGridPrioritySubline(pin.priority) ? (

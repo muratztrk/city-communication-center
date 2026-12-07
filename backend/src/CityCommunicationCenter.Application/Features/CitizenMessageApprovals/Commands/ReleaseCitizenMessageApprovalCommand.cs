@@ -61,25 +61,7 @@ public sealed class ReleaseCitizenMessageApprovalCommandHandler : ICommandHandle
                 entity => entity.JobId == job.JobId && entity.TenantId == tenantId,
                 cancellationToken);
             var alreadySent = tracked.CitizenTerminalMessageReleasedAtUtc is not null;
-            // Son durum SMS'i yalnız Cevabı Gönder onayında gider. İlk Mesajı Onayla göndermez.
-            if (alreadySent)
-            {
-                var smsSent = await _citizenJobStatusNotifier.SendEDevletCitizenSmsAsync(
-                    tenantId,
-                    job.JobId,
-                    terminal: true,
-                    edevletNote,
-                    cancellationToken);
-                if (!smsSent)
-                {
-                    throw new ValidationException([
-                        new FluentValidation.Results.ValidationFailure(
-                            nameof(request.JobId),
-                            "Vatandaşa SMS gönderilemedi. Ayarlar > SMS API (gönderim açık, sağlayıcı, alıcı telefon) ve sunucu loglarını kontrol edin.")
-                    ]);
-                }
-            }
-            else
+            if (!alreadySent)
             {
                 tracked.CitizenTerminalMessageReleasedAtUtc = DateTimeOffset.UtcNow;
             }
@@ -121,6 +103,17 @@ public sealed class ReleaseCitizenMessageApprovalCommandHandler : ICommandHandle
                 });
             }
             await _dbContext.SaveChangesAsync(cancellationToken);
+            // Cevabı Gönder: e-Devlet durumu denetim kaydından güncellenir. SMS başarısız olsa
+            // da (Türkiye dışı numara, sağlayıcı hatası) başvuru e-Devlet'te tamamlanmış görünür.
+            if (alreadySent)
+            {
+                _ = await _citizenJobStatusNotifier.SendEDevletCitizenSmsAsync(
+                    tenantId,
+                    job.JobId,
+                    terminal: true,
+                    edevletNote,
+                    cancellationToken);
+            }
             return true;
         }
 

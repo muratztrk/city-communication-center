@@ -16,6 +16,7 @@ import { MyRequestSectionHeading } from './MyRequestSectionHeading'
 import { MyRequestAddressEditFields } from './MyRequestAddressEditFields'
 import type { MyRequestEditDraft } from './myRequestEditDraft'
 import { displayMapsLink } from '../../../utils/coordinates'
+import { formatEdevletStoredAddressNote } from '../../../utils/textNormalization'
 import { useEscapeKey } from '../../../hooks/useEscapeKey'
 
 export interface MyRequestDetailModalProps {
@@ -279,8 +280,9 @@ export function MyRequestDetailModal({
                   neighborhood={detail.neighborhood}
                   street={detail.street}
                   streetNo={detail.streetNo}
-                  openAddress={detail.openAddress}
-                  coordinates={displayMapsLink(detail.locationMapsUrl, detail.latitude, detail.longitude)}
+                  openAddress={detail.sourceType === 'EDevlet' ? formatEdevletStoredAddressNote(detail.openAddress) : detail.openAddress}
+                  coordinates={detail.sourceType === 'EDevlet' ? null : displayMapsLink(detail.locationMapsUrl, detail.latitude, detail.longitude)}
+                  hideCoordinates={detail.sourceType === 'EDevlet'}
                 />
               )}
             </section>

@@ -31,6 +31,7 @@ import { SimpleImageAttachmentIcon } from '../components/ui/SimpleImageAttachmen
 import { AddressDetailFields } from '../components/ui/AddressDetailFields'
 import { ManagerNoteCombinedView } from '../components/jobs/ManagerNotesSection'
 import { displayMapsLink } from '../utils/coordinates'
+import { formatEdevletStoredAddressNote } from '../utils/textNormalization'
 import { SingleSelectDropdown } from '../components/ui/single-select-dropdown'
 import { formatInformationNeighborhoods, getNeighborhoodsForDistrict } from '../data/izmir-locations'
 import { useMunicipalityDistrictId } from '../hooks/useMunicipalityDistrictId'
@@ -3269,8 +3270,9 @@ const pageKicker = isMyTasksView
                               neighborhood={parentJobDetail?.neighborhood}
                               street={parentJobDetail?.street}
                               streetNo={parentJobDetail?.streetNo}
-                              openAddress={parentJobDetail?.openAddress}
-                              coordinates={displayMapsLink(parentJobDetail?.locationMapsUrl, parentJobDetail?.latitude, parentJobDetail?.longitude)}
+                              openAddress={parentJobDetail?.sourceType === 'EDevlet' ? formatEdevletStoredAddressNote(parentJobDetail.openAddress) : parentJobDetail?.openAddress}
+                              coordinates={parentJobDetail?.sourceType === 'EDevlet' ? null : displayMapsLink(parentJobDetail?.locationMapsUrl, parentJobDetail?.latitude, parentJobDetail?.longitude)}
+                              hideCoordinates={parentJobDetail?.sourceType === 'EDevlet'}
                             />
                           )}
                         </div>
@@ -3408,8 +3410,9 @@ const pageKicker = isMyTasksView
                           neighborhood={parentJobDetail.neighborhood}
                           street={parentJobDetail.street}
                           streetNo={parentJobDetail.streetNo}
-                          openAddress={parentJobDetail.openAddress}
-                          coordinates={displayMapsLink(parentJobDetail.locationMapsUrl, parentJobDetail.latitude, parentJobDetail.longitude)}
+                          openAddress={parentJobDetail.sourceType === 'EDevlet' ? formatEdevletStoredAddressNote(parentJobDetail.openAddress) : parentJobDetail.openAddress}
+                          coordinates={parentJobDetail.sourceType === 'EDevlet' ? null : displayMapsLink(parentJobDetail.locationMapsUrl, parentJobDetail.latitude, parentJobDetail.longitude)}
+                          hideCoordinates={parentJobDetail.sourceType === 'EDevlet'}
                         />
                     </div>
                       </>

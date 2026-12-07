@@ -32,6 +32,9 @@ public class SmsPhoneNumberTests
     [InlineData("abc")]
     // 12 hane ama Türkiye ülke kodu değil.
     [InlineData("491701234567")]
+    [InlineData("+49 170 1234567")]
+    [InlineData("0015551234567")]
+    [InlineData("15551234567")]
     // 13 hane.
     [InlineData("9055512345678")]
     public void TryNormalize_rejects_unusable_input(string? input)

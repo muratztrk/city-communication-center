@@ -73,7 +73,8 @@ public static class CitizenJobStatusLabelHelper
             message.ReceivedAtUtc);
         var statusLabel = GetCitizenAutoReplyStatusLabel(job, taskCount, utcNow);
         // Vatandaşa giden mesajda talep başlığının her kelimesi büyük harfle başlar (#6ac27c9b).
-        var title = string.IsNullOrWhiteSpace(job.Title) ? "talebiniz" : CapitalizeWordsTr(job.Title.Trim());
+        // e-Devlet: "e-Devlet" küçük e kalır; Talep/Öneri'de "e-Devlet talebiniz" yazılır.
+        var title = ResolveCitizenSmsTitle(job);
         var targetDepartments = string.IsNullOrWhiteSpace(targetDepartmentNames)
             ? "İlgili birim"
             : targetDepartmentNames.Trim();
@@ -103,7 +104,47 @@ public static class CitizenJobStatusLabelHelper
             }
         }
 
+        if (job.SourceType == JobSourceType.EDevlet
+            && job.Title?.Contains("Bilgilendirilme", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            content = content.Replace("e-Devlet talebinizin", "e-Devlet talebiniz", StringComparison.Ordinal);
+            content = content.Replace("E-Devlet talebinizin", "e-Devlet talebiniz", StringComparison.Ordinal);
+        }
+
         return TrimOutboundMessageBody(content);
+    }
+
+    private static string ResolveCitizenSmsTitle(Job job)
+    {
+        if (string.IsNullOrWhiteSpace(job.Title))
+        {
+            return "talebiniz";
+        }
+
+        var raw = job.Title.Trim();
+        if (job.SourceType != JobSourceType.EDevlet)
+        {
+            return CapitalizeWordsTr(raw);
+        }
+
+        if (raw.Contains("Bilgilendirilme", StringComparison.OrdinalIgnoreCase))
+        {
+            return PreserveEDevletPrefix(raw);
+        }
+
+        return "e-Devlet";
+    }
+
+    private static string PreserveEDevletPrefix(string value)
+    {
+        const string prefix = "e-Devlet";
+        if (value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var rest = value[prefix.Length..];
+            return prefix + (rest.Length == 0 ? string.Empty : CapitalizeWordsTr(rest));
+        }
+
+        return CapitalizeWordsTr(value).Replace("E-Devlet", prefix, StringComparison.Ordinal);
     }
 
     /// <summary>WA/SMS gövdesinde satır sonlarını korur; yalnız baş/son boşluk ve tab temizlenir (#3701).</summary>

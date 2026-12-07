@@ -1,3 +1,9 @@
+## Round 1544 — e-Devlet adres, SMS, cevap onayı
+
+- [x] Adres Tarifi iletişim adresi değil; yalnız hane no. Konum Linki tüm e-Devlet detay popup'larında gizli.
+- [x] SMS yalnız TR numaralarına. Talep metni `e-Devlet talebiniz`; Bilgilendirilme `e-Devlet`.
+- [x] Cevabı Gönder: `CitizenTerminalEdevletReplySent` SMS'ten bağımsız yazılır (VT-2026-1441 ISLEMDE kök nedeni).
+
 ## Round 1543 — prod öncesi review düzeltmeleri
 
 - [x] WhatsApp medya sınırı sorgusu UTC (Npgsql `+03:00` offset istisnası, medyalı webhook 500).

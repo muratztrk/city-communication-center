@@ -10,7 +10,7 @@ export function normalizeTitleCaseField(value: string | null | undefined): strin
   return trimmed ? toTitleCaseTr(trimmed) : null
 }
 
-/** e-Devlet Adres Tarifi: hane no `Hane No:{değer}` yazılır. Uzun tarif metnine önek eklenmez. */
+/** e-Devlet Adres Tarifi: yalnız iç kapı / hane no. İletişim adresi (BasvuranAcikAdres) buraya yazılmaz. */
 export function formatEdevletAddressNote(hane: string | null | undefined, fallback?: string | null): string | null {
   const door = hane?.trim()
   if (door) return door.toLocaleLowerCase('tr').startsWith('hane no') ? door : `Hane No:${door}`
@@ -22,7 +22,7 @@ export function formatEdevletStoredAddressNote(value: string | null | undefined)
   if (!text) return null
   if (text.toLocaleLowerCase('tr').startsWith('hane no')) return text
   if (/^\d+[a-zA-ZçğıöşüÇĞİÖŞÜ]?$/u.test(text)) return `Hane No:${text}`
-  return toTitleCaseTr(text)
+  return null
 }
 
 /** Metnin yalnızca ilk harfi büyük, diğer harfler küçük (#6abfad6c). */

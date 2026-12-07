@@ -315,4 +315,52 @@ public sealed class CitizenJobStatusMessageTests
             "VT-2026-42 talebiniz \"Tamamlandı\". Fen İşleri Müdürlüğü\n\nsahada tamamlandı.",
             CitizenJobStatusLabelHelper.ApplyTerminalNote(content, "sahada tamamlandı."));
     }
+
+    [Fact]
+    public void BuildStatusMessage_EDevletRequest_UsesShortTitle()
+    {
+        var receivedAt = new DateTimeOffset(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+        var content = CitizenJobStatusLabelHelper.BuildStatusMessage(
+            new SocialMessage
+            {
+                CitizenRequestNumber = 1441,
+                CitizenRequestNumberYear = 2026,
+                ReceivedAtUtc = receivedAt,
+            },
+            new Job
+            {
+                Title = "e-Devlet Vatandaş Talebi",
+                SourceType = JobSourceType.EDevlet,
+                Status = JobStatus.Active,
+            },
+            0,
+            receivedAt);
+
+        Assert.Contains("e-Devlet talebiniz", content);
+        Assert.DoesNotContain("E-Devlet Vatandaş Talebi talebinizin", content);
+    }
+
+    [Fact]
+    public void BuildStatusMessage_EDevletInformation_KeepsLowercaseE()
+    {
+        var receivedAt = new DateTimeOffset(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+        var content = CitizenJobStatusLabelHelper.BuildStatusMessage(
+            new SocialMessage
+            {
+                CitizenRequestNumber = 10,
+                CitizenRequestNumberYear = 2026,
+                ReceivedAtUtc = receivedAt,
+            },
+            new Job
+            {
+                Title = "e-Devlet Vatandaş Bilgilendirilme İsteği",
+                SourceType = JobSourceType.EDevlet,
+                Status = JobStatus.Active,
+            },
+            0,
+            receivedAt);
+
+        Assert.Contains("e-Devlet Vatandaş Bilgilendirilme İsteği", content);
+        Assert.DoesNotContain("E-Devlet", content);
+    }
 }

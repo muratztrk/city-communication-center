@@ -780,7 +780,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                                 neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi}
                                 street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi}
                                 streetNo={detail?.disKapiNo ?? selected.disKapiNo}
-                                openAddress={detail?.icKapiNo?.trim() || detail?.openAddress}
+                                openAddress={detail?.icKapiNo?.trim() || null}
                                 plainText={detail?.openAddress?.trim()
                                   ? toTitleCaseTr(detail.openAddress.trim())
                                   : undefined}
@@ -816,7 +816,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                     neighborhood={normalizeTitleCaseField(detail?.mahalleAdi ?? selected.mahalleAdi)}
                     street={normalizeTitleCaseField(detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi)}
                     streetNo={detail?.disKapiNo ?? selected.disKapiNo}
-                    openAddress={formatEdevletAddressNote(detail?.icKapiNo, detail?.openAddress)}
+                    openAddress={formatEdevletAddressNote(detail?.icKapiNo)}
                   />
                 </section>
                 <section className="my-request-detail-card my-request-detail-card--attachments overflow-hidden rounded-xl border border-slate-200 bg-white p-4">

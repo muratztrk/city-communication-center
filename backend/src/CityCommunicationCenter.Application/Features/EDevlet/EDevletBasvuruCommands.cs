@@ -478,10 +478,8 @@ public sealed class ConvertEDevletBasvuruToJobCommandHandler : ICommandHandler<C
         var street = FirstText(request.Street, basvuru.SokakCaddeAdi);
         var streetNo = FirstText(basvuru.DisKapiNo);
         var haneNo = FirstText(basvuru.IcKapiNo);
-        var openAddress = haneNo
-            ?? (neighborhood is null && street is null && streetNo is null
-                ? FirstText(request.OpenAddress, basvuru.OpenAddress)
-                : FirstText(request.OpenAddress));
+        // Adres Tarifi yalnız iç kapı (hane). BasvuranAcikAdres iletişim adresidir, olay yerine yazılmaz.
+        var openAddress = haneNo;
 
         var jobSummary = await _sender.Send(new CreateJobCommand(
             request.ActorUserId,

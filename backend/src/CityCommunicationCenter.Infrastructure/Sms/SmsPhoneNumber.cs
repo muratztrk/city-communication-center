@@ -26,13 +26,15 @@ internal static class SmsPhoneNumber
 
         return digits.Length switch
         {
-            // 90 5XX XXX XX XX
-            12 when digits.StartsWith(CountryCode, StringComparison.Ordinal) => digits,
-            // 0 5XX XXX XX XX
-            11 when digits.StartsWith("0", StringComparison.Ordinal) => CountryCode + digits[1..],
-            // 5XX XXX XX XX
-            10 => CountryCode + digits,
+            // 90 + TR sabit (2-4) veya GSM (5). Yabancı ülke kodu 90XXXX reddedilir.
+            12 when digits.StartsWith(CountryCode, StringComparison.Ordinal) && IsTurkeyNsn(digits[2]) => digits,
+            // 0 + TR NSN
+            11 when digits.StartsWith("0", StringComparison.Ordinal) && IsTurkeyNsn(digits[1]) => CountryCode + digits[1..],
+            // TR NSN (sabit veya GSM)
+            10 when IsTurkeyNsn(digits[0]) => CountryCode + digits,
             _ => null,
         };
     }
+
+    private static bool IsTurkeyNsn(char firstDigit) => firstDigit is >= '2' and <= '5';
 }

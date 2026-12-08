@@ -1,3 +1,7 @@
+## Round 1546 — e-Devlet Adres Tarifi 5/A
+
+- [x] Ham `IcKapiNo` (`5/A`) Adres Tarifi'nde kaybolmasın; dönüşüm `Hane No:` öneki yazar.
+
 ## Round 1545 — e-Devlet SOAP saati +3
 
 - [x] SOAP `FormatSoap` Türkiye duvar saatini `Z` ile gönderir; `+03:00` e-Devlet'te 3 saat eksik görünüyordu.

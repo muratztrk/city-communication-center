@@ -21,7 +21,10 @@ export function formatEdevletStoredAddressNote(value: string | null | undefined)
   const text = value?.trim()
   if (!text) return null
   if (text.toLocaleLowerCase('tr').startsWith('hane no')) return text
-  if (/^\d+[a-zA-ZçğıöşüÇĞİÖŞÜ]?$/u.test(text)) return `Hane No:${text}`
+  // Ham IcKapiNo: 5, 5A, 5/A, 5-1, A. Uzun iletişim adresi (boşluklu) gizlenir.
+  if (text.length <= 20 && /^[0-9A-Za-zÇĞİÖŞÜçğıöşü][0-9A-Za-zÇĞİÖŞÜçğıöşü/\-.]*$/u.test(text)) {
+    return `Hane No:${text}`
+  }
   return null
 }
 

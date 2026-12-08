@@ -576,6 +576,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   turkuaz `(Yönlendirilen Talep)` rozeti görünür. Detay `Talebin Yönlenme Sebebi` değerinde
   yönlendiren birim + yönlenme sebebi koyu turkuaz ama bold olmayan metinle gösterilir.
 - **Kurum içi T- numarası:** gridlerde `T-` numarasının solunda kurum logosu yoktur (kart sahibi vazgeçti); numara düz metin kalır.
+- **e-Devlet SOAP saat:** `TurkeyTime.FormatSoap` Türkiye duvar saatini `yyyy-MM-ddTHH:mm:ssZ` yazar. Offset `+03:00` kapı UTC sanıp 3 saat erken gösterir (başvuru ve cevap tarihi).
 - **e-Devlet Adres Tarifi:** olay yeri Mahalle/Cadde/No'dur. Adres Tarifi yalnız iç kapı (`Hane No:`); `BasvuranAcikAdres` / iletişim adresi Adres Tarifi'ne yazılmaz, `Adresi Gör` metninde kalır. Tüm e-Devlet detay popup'larında Adres Bilgileri'nde Konum Linki yoktur.
 - **e-Devlet SMS:** yalnız Türkiye numaralarına gider (`90` + NSN 2–5 ile başlar). Talep/Öneri metninde `e-Devlet talebiniz`; Bilgilendirilme'de `e-Devlet` küçük e. Cevabı Gönder e-Devlet durumunu `CitizenTerminalEdevletReplySent` ile günceller; SMS başarısız olsa da durum TAMAMLANDI olur.
 - **e-Devlet sayfası:** ilgili görev detayında Açıklama kutusu yoktur. Tümü gridinde Son Tarih'ten sonra Durum kolonu Vatandaş Talepleri ile aynıdır: renkli `StatusPill`, etiketin altında tarih, gecikende `(Geciken)`. Onay bekleyen başvuruda tarih yoktur. Tümü gridinde İşlemler'de Onayla yoktur; Onayla yalnız Onay Bekleyen'dedir.

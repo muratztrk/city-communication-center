@@ -6,9 +6,15 @@ public static class TurkeyTime
 {
     private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
-    /// <summary>e-Devlet SOAP tarihleri TİM ile aynı Türkiye duvar saatini taşır.</summary>
+    /// <summary>
+    /// e-Devlet SOAP xsd:dateTime. Kapı offset'i UTC sanıp gösterir; <c>+03:00</c> gönderince
+    /// TİM'den 3 saat erken görünür. Türkiye duvar saati <c>Z</c> ile gider.
+    /// </summary>
     public static string FormatSoap(DateTimeOffset value)
-        => TimeZoneInfo.ConvertTime(value, Zone).ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+    {
+        var local = TimeZoneInfo.ConvertTime(value, Zone);
+        return local.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture) + "Z";
+    }
 
     public static DateTimeOffset StartOfMinute(DateTimeOffset value)
     {

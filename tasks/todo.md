@@ -1,3 +1,8 @@
+## Round 1547 — e-Devlet SMS talebinizin, Vatandaş Adres Bilgisi
+
+- [x] Talep/Öneri SMS: `e-Devlet talebinizin`.
+- [x] Vatandaş Adres Bilgisi / Adresi Gör yalnız İletişim Adresi (`BasvuranAcikAdres`).
+
 ## Round 1546 — e-Devlet Adres Tarifi 5/A
 
 - [x] Ham `IcKapiNo` (`5/A`) Adres Tarifi'nde kaybolmasın; dönüşüm `Hane No:` öneki yazar.

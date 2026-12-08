@@ -73,7 +73,7 @@ public static class CitizenJobStatusLabelHelper
             message.ReceivedAtUtc);
         var statusLabel = GetCitizenAutoReplyStatusLabel(job, taskCount, utcNow);
         // Vatandaşa giden mesajda talep başlığının her kelimesi büyük harfle başlar (#6ac27c9b).
-        // e-Devlet: "e-Devlet" küçük e kalır; Talep/Öneri'de "e-Devlet talebiniz" yazılır.
+        // e-Devlet: "e-Devlet" küçük e kalır; Talep/Öneri'de "e-Devlet talebinizin" yazılır.
         var title = ResolveCitizenSmsTitle(job);
         var targetDepartments = string.IsNullOrWhiteSpace(targetDepartmentNames)
             ? "İlgili birim"
@@ -102,13 +102,6 @@ public static class CitizenJobStatusLabelHelper
             {
                 content = content.TrimEnd('\r', '\n', ' ', '\t');
             }
-        }
-
-        if (job.SourceType == JobSourceType.EDevlet
-            && job.Title?.Contains("Bilgilendirilme", StringComparison.OrdinalIgnoreCase) != true)
-        {
-            content = content.Replace("e-Devlet talebinizin", "e-Devlet talebiniz", StringComparison.Ordinal);
-            content = content.Replace("E-Devlet talebinizin", "e-Devlet talebiniz", StringComparison.Ordinal);
         }
 
         return TrimOutboundMessageBody(content);

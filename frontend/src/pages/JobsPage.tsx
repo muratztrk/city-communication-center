@@ -66,6 +66,7 @@ import {
   countOpenWorkTasks,
   requestLocationFieldLabel,
   hasCitizenAddress,
+  isEdevletTalepOneri,
 } from '../utils/citizenRequests'
 import { formatOpenPlannedStatusLabel, isOpenPlannedJob } from '../utils/plannedJob'
 import { getExternalUnitOwnerDisplayStatus, getExternalUnitTargetDisplayStatus } from '../utils/externalUnitRequests'
@@ -3396,6 +3397,13 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                               : t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}
                           </span>
                         ),
+                      }] : isEdevletTalepOneri(detail) ? [{
+                        label: t('jobs.detail.citizenAddressInfo', 'Vatandaş Adres Bilgisi'),
+                        value: (
+                          <CitizenAddressPeekButton
+                            plainText={toTitleCaseTr(detail.citizenContactAddress?.trim() ?? '') || '—'}
+                          />
+                        ),
                       }] : hasCitizenAddress(detail) ? [{
                         label: t('jobs.detail.citizenAddressInfo', 'Vatandaş Adres Bilgisi'),
                         value: (
@@ -3405,9 +3413,6 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                             streetNo={detail.streetNo}
                             openAddress={detail.openAddress}
                             coordinates={displayMapsLink(detail.locationMapsUrl, detail.latitude, detail.longitude)}
-                            plainText={isEdevletDetail && detail.openAddress?.trim()
-                              ? toTitleCaseTr(detail.openAddress)
-                              : undefined}
                           />
                         ),
                       }] : []),

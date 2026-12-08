@@ -237,4 +237,6 @@ public sealed record JobDetailResponse(
     /// <summary>Son birimler arası yönlendirmenin zamanı.</summary>
     DateTimeOffset? ForwardedAtUtc = null,
     /// <summary>Son yönlendirmenin sebebi; operatöre iade hedef kaydı silse de denetim kaydından gelir.</summary>
-    string? ForwardReason = null);
+    string? ForwardReason = null,
+    /// <summary>e-Devlet İletişim Adresi (BasvuranAcikAdres). Olay yeri Adres Tarifi değildir.</summary>
+    string? CitizenContactAddress = null);

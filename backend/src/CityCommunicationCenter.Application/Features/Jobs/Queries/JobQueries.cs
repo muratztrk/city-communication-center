@@ -839,6 +839,7 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
         string? citizenHomePhone = null;
         string? citizenWorkPhone = null;
         string? citizenFax = null;
+        string? citizenContactAddress = null;
         if (job.SourceType == JobSourceType.EDevlet)
         {
             sourceChannel = "EDevlet";
@@ -847,7 +848,7 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
                 .Where(entity => entity.TenantId == tenantId
                     && (entity.JobId == job.JobId
                         || (job.SourceRefId.HasValue && entity.BasvuruId == job.SourceRefId.Value)))
-                .Select(entity => new { entity.CitizenRequestNumber, entity.CitizenRequestNumberYear, entity.Email, entity.PhoneNumbersJson })
+                .Select(entity => new { entity.CitizenRequestNumber, entity.CitizenRequestNumberYear, entity.Email, entity.PhoneNumbersJson, entity.OpenAddress })
                 .FirstOrDefaultAsync(cancellationToken);
             if (edevletRequest is not null)
             {
@@ -857,6 +858,7 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
                 citizenHomePhone = EDevletPhoneList.First(edevletRequest.PhoneNumbersJson, "EV");
                 citizenWorkPhone = EDevletPhoneList.First(edevletRequest.PhoneNumbersJson, "IS");
                 citizenFax = EDevletPhoneList.First(edevletRequest.PhoneNumbersJson, "FAKS");
+                citizenContactAddress = string.IsNullOrWhiteSpace(edevletRequest.OpenAddress) ? null : edevletRequest.OpenAddress.Trim();
             }
             else
             {
@@ -1108,7 +1110,8 @@ public sealed class GetJobByIdQueryHandler : IQueryHandler<GetJobByIdQuery, JobD
             citizenFax,
             latestForward?.ActorDisplayName,
             latestForward?.EventTimeUtc,
-            string.IsNullOrWhiteSpace(latestForward?.Notes) ? null : latestForward.Notes.Trim());
+            string.IsNullOrWhiteSpace(latestForward?.Notes) ? null : latestForward.Notes.Trim(),
+            citizenContactAddress);
     }
 
     /// <summary>"From=&lt;guid&gt; To=&lt;guid&gt;" biçimindeki yönlendirme denetim detayından kaynak birim kimliği.</summary>

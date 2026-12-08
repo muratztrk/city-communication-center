@@ -26,6 +26,12 @@ export function hasCitizenAddress(fields: {
   return [fields.neighborhood, fields.street, fields.streetNo, fields.openAddress].some(value => Boolean(value?.trim()))
 }
 
+/** e-Devlet Talep/Öneri (Bilgilendirilme değil). */
+export function isEdevletTalepOneri(job: { sourceType?: string | null; title?: string | null }): boolean {
+  return job.sourceType === 'EDevlet'
+    && !(job.title ?? '').toLocaleLowerCase('tr').includes('bilgilendirilme')
+}
+
 /** Vatandaş talebinde konum/oluşturan başlığı (#2627). */
 export function requestLocationFieldLabel(
   job: { requestType?: string | null; sourceType?: string | null },

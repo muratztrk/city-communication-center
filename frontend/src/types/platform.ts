@@ -471,6 +471,8 @@ export interface JobDetail {
   citizenHomePhone?: string | null;
   citizenWorkPhone?: string | null;
   citizenFax?: string | null;
+  /** e-Devlet İletişim Adresi (BasvuranAcikAdres). */
+  citizenContactAddress?: string | null;
   ownerDepartmentId: string;
   ownerDepartmentName: string | null;
   startDateUtc: string | null;

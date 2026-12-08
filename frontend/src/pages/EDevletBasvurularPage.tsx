@@ -777,13 +777,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                             <div className="job-detail-field-row__label">{t('jobs.detail.citizenAddress', 'Vatandaş Adres Bilgisi')}</div>
                             <div className="job-detail-field-row__value">
                               <CitizenAddressPeekButton
-                                neighborhood={detail?.mahalleAdi ?? selected.mahalleAdi}
-                                street={detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi}
-                                streetNo={detail?.disKapiNo ?? selected.disKapiNo}
-                                openAddress={detail?.icKapiNo?.trim() || null}
-                                plainText={detail?.openAddress?.trim()
-                                  ? toTitleCaseTr(detail.openAddress.trim())
-                                  : undefined}
+                                plainText={toTitleCaseTr(detail?.openAddress?.trim() ?? '') || '—'}
                               />
                             </div>
                           </div>

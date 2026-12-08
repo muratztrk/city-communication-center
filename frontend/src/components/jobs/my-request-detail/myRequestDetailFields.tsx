@@ -10,7 +10,9 @@ import {
   formatCitizenRequestNumber,
   isCitizenRequestJob,
   hasCitizenAddress,
+  isEdevletTalepOneri,
 } from '../../../utils/citizenRequests'
+import { toTitleCaseTr } from '../../../utils/textNormalization'
 import { getPriorityLabel, getSocialChannelLabel } from '../../../utils/localization'
 import { RequestNumberWithTypeLabel } from '../../../utils/requestDisplay'
 import { StackedFieldValue, StackedFieldLabel } from './StackedFieldValue'
@@ -195,7 +197,16 @@ export function buildMyRequestDetailFields(
         rowClass: 'job-detail-field-row--citizen-contact',
       },
       ...edevletExtraPhoneFields(detail, t),
-      ...(hasCitizenAddress(detail)
+      ...(isEdevletTalepOneri(detail)
+        ? [{
+            label: t('jobs.detail.citizenAddressInfo', 'Vatandaş Adres Bilgisi'),
+            value: (
+              <CitizenAddressPeekButton
+                plainText={toTitleCaseTr(detail.citizenContactAddress?.trim() ?? '') || '—'}
+              />
+            ),
+          }]
+        : hasCitizenAddress(detail)
         ? [{
             label: t('jobs.detail.citizenAddressInfo', 'Vatandaş Adres Bilgisi'),
             value: (

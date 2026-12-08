@@ -336,7 +336,7 @@ public sealed class CitizenJobStatusMessageTests
             0,
             receivedAt);
 
-        Assert.Contains("e-Devlet talebiniz", content);
+        Assert.Contains("e-Devlet talebinizin", content);
         Assert.DoesNotContain("E-Devlet Vatandaş Talebi talebinizin", content);
     }
 

@@ -9,7 +9,7 @@ import { MyRequestSectionHeading } from './MyRequestSectionHeading'
 import { MyRequestAddressEditFields } from './MyRequestAddressEditFields'
 import type { MyRequestEditDraft } from './myRequestEditDraft'
 import { displayMapsLink } from '../../../utils/coordinates'
-import { formatEdevletStoredAddressNote } from '../../../utils/textNormalization'
+import { formatEdevletIncidentAddress } from '../../../utils/textNormalization'
 
 interface MyRequestDetailBottomCardsProps {
   detail: JobDetail
@@ -102,12 +102,15 @@ export function MyRequestDetailBottomCards({
           ) : (
             <AddressDetailFields
               variant="my-request"
-              neighborhood={detail.neighborhood}
-              street={detail.street}
-              streetNo={detail.streetNo}
-              openAddress={detail.sourceType === 'EDevlet' ? formatEdevletStoredAddressNote(detail.openAddress) : detail.openAddress}
-              coordinates={detail.sourceType === 'EDevlet' ? null : displayMapsLink(detail.locationMapsUrl, detail.latitude, detail.longitude)}
-              hideCoordinates={detail.sourceType === 'EDevlet'}
+              {...(detail.sourceType === 'EDevlet'
+                ? { ...formatEdevletIncidentAddress(detail), coordinates: null, hideCoordinates: true }
+                : {
+                    neighborhood: detail.neighborhood,
+                    street: detail.street,
+                    streetNo: detail.streetNo,
+                    openAddress: detail.openAddress,
+                    coordinates: displayMapsLink(detail.locationMapsUrl, detail.latitude, detail.longitude),
+                  })}
             />
           )}
         </div>

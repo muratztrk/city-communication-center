@@ -1,3 +1,8 @@
+## Round 1548 — e-Devlet adres title case, harita pin
+
+- [x] Talep/Öneri Adres Bilgileri: kelime başı büyük; Konum Linki yok (Cevap Onayı `incoming` context).
+- [x] Vatandaş Talep Haritası e-Devlet işlerini pinler.
+
 ## Round 1547 — e-Devlet SMS talebinizin, Vatandaş Adres Bilgisi
 
 - [x] Talep/Öneri SMS: `e-Devlet talebinizin`.

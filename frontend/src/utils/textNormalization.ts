@@ -2,7 +2,7 @@ export function toTitleCaseTr(value: string): string {
   return value
     .trim()
     .toLocaleLowerCase('tr')
-    .replace(/(^|[\s/('-])(\p{L})/gu, (_, prefix: string, letter: string) => `${prefix}${letter.toLocaleUpperCase('tr')}`)
+    .replace(/(^|[\s/('.0-9-])(\p{L})/gu, (_, prefix: string, letter: string) => `${prefix}${letter.toLocaleUpperCase('tr')}`)
 }
 
 export function normalizeTitleCaseField(value: string | null | undefined): string | null {
@@ -26,6 +26,22 @@ export function formatEdevletStoredAddressNote(value: string | null | undefined)
     return `Hane No:${text}`
   }
   return null
+}
+
+/** e-Devlet olay yeri: her kelimenin ilk harfi büyük. */
+export function formatEdevletIncidentAddress(fields: {
+  neighborhood?: string | null
+  street?: string | null
+  streetNo?: string | null
+  openAddress?: string | null
+}) {
+  const hane = formatEdevletStoredAddressNote(fields.openAddress)
+  return {
+    neighborhood: normalizeTitleCaseField(fields.neighborhood),
+    street: normalizeTitleCaseField(fields.street),
+    streetNo: normalizeTitleCaseField(fields.streetNo),
+    openAddress: hane ? normalizeTitleCaseField(hane) : null,
+  }
 }
 
 /** Metnin yalnızca ilk harfi büyük, diğer harfler küçük (#6abfad6c). */

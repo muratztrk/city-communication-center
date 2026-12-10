@@ -42,12 +42,16 @@ public sealed class GetCitizenDashboardMapPinsQueryHandler
                 && job.SourceType != JobSourceType.Routine
                 && (!request.FromUtc.HasValue || job.CreatedAtUtc >= request.FromUtc.Value)
                 && (!request.ToUtc.HasValue || job.CreatedAtUtc <= request.ToUtc.Value))
-            .WhereHasCitizenRequestNumber(_dbContext)
+            .Where(job =>
+                job.SourceType == JobSourceType.EDevlet
+                || _dbContext.SocialMessages.Any(message =>
+                    message.JobId == job.JobId && message.CitizenRequestNumber != null))
             .Select(job => new
             {
                 job.JobId,
                 job.Title,
                 job.Status,
+                job.SourceType,
                 job.DueDateUtc,
                 job.PlannedAtUtc,
                 Neighborhood = job.Neighborhood,
@@ -93,6 +97,22 @@ public sealed class GetCitizenDashboardMapPinsQueryHandler
                         message.CitizenRequestNumberYear,
                     })
                     .FirstOrDefault(),
+                EDevlet = _dbContext.EDevletBasvurular
+                    .Where(entity => entity.JobId == job.JobId)
+                    .Select(entity => new
+                    {
+                        entity.CitizenRequestNumber,
+                        entity.CitizenRequestNumberYear,
+                    })
+                    .FirstOrDefault(),
+                Notice = _dbContext.BilgilendirmeIstekleri
+                    .Where(entity => entity.JobId == job.JobId)
+                    .Select(entity => new
+                    {
+                        entity.CitizenRequestNumber,
+                        entity.CitizenRequestNumberYear,
+                    })
+                    .FirstOrDefault(),
                 TaskCount = _dbContext.Tasks.Count(task => task.JobId == job.JobId
                     && task.CurrentStatus != WorkflowTaskStatus.Completed
                     && task.CurrentStatus != WorkflowTaskStatus.Cancelled
@@ -111,6 +131,8 @@ public sealed class GetCitizenDashboardMapPinsQueryHandler
             {
                 var row = pair.row;
                 var social = row.Social;
+                var edevletNumber = row.EDevlet?.CitizenRequestNumber ?? row.Notice?.CitizenRequestNumber;
+                var edevletYear = row.EDevlet?.CitizenRequestNumberYear ?? row.Notice?.CitizenRequestNumberYear;
                 var destination = string.Join(", ", row.TargetDepartmentNames
                     .Where(name => !string.IsNullOrWhiteSpace(name))
                     .Distinct());
@@ -123,11 +145,12 @@ public sealed class GetCitizenDashboardMapPinsQueryHandler
                     row.OpenAddress ?? string.Empty,
                     row.Latitude,
                     row.Longitude,
-                    social?.CitizenRequestNumber,
-                    social?.CitizenRequestNumberYear,
+                    social?.CitizenRequestNumber ?? edevletNumber,
+                    social?.CitizenRequestNumberYear ?? edevletYear,
                     ToDisplayStatus(pair.display),
                     row.CreatedAtUtc,
-                    social?.Channel.ToString(),
+                    social?.Channel.ToString()
+                        ?? (row.SourceType == JobSourceType.EDevlet ? "EDevlet" : null),
                     row.DepartmentName,
                     row.Status.ToString(),
                     row.DueDateUtc,

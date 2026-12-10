@@ -101,7 +101,7 @@ import { isReporterCreated, reporterGridValueClass, hasConcreteNumberDisplay } f
 import { CITIZEN_OUTBOUND_PENDING_VALUE_CLASS, buildCitizenOutboundEditorField, citizenOutboundOrPending, resolveCitizenCancelOutboundDisplay } from '../utils/citizenOutboundDisplay'
 import { richTextToPlainText } from '../utils/richText'
 import { edevletExtraPhoneFields } from '../components/jobs/my-request-detail/myRequestDetailFields'
-import { formatEdevletStoredAddressNote, normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
+import { formatEdevletIncidentAddress, normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
 import { toDateTimePickerValue, earliestDueDatePickerValue, clampDueDatePickerValue, isJobDueDateOverdue, shouldShowJobOverdueLabel, toLocalDateKey } from '../utils/dateTimePicker'
 
 interface ScopeChipFiltersProps {
@@ -926,7 +926,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
     targetPathPrefix: '/outgoing-requests',
   })
   const detailContext = detailContextOverride ?? searchParams.get('context')
-  const isEdevletDetail = detailContext === 'edevlet'
+  const isEdevletDetail = detailContext === 'edevlet' || detail?.sourceType === 'EDevlet'
   const operatorSocialEdit = detailContext === 'social'
   const incomingReturnStatus = searchParams.get('returnStatus')
   const detailHeaderTitle = detailTitle
@@ -2009,17 +2009,20 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
 
   // Talep oluştururken opsiyonel olarak girilen adres alanlarını gösterir; veri yoksa boş durum (card 442).
   // Gelen/Giden detayda Taleplerim ile aynı `my-request` adres tipografisi kullanılır.
-  const renderJobAddressInfo = (job: JobDetail) => (
+  const renderJobAddressInfo = (job: JobDetail) => {
+    const edevletAddress = job.sourceType === 'EDevlet' ? formatEdevletIncidentAddress(job) : null
+    return (
     <AddressDetailFields
       variant={isRequestDetailContext ? 'my-request' : 'default'}
-      neighborhood={isEdevletDetail ? normalizeTitleCaseField(job.neighborhood) : job.neighborhood}
-      street={isEdevletDetail ? normalizeTitleCaseField(job.street) : job.street}
-      streetNo={job.streetNo}
-      openAddress={isEdevletDetail ? formatEdevletStoredAddressNote(job.openAddress) : job.openAddress}
-      coordinates={isEdevletDetail ? null : displayMapsLink(job.locationMapsUrl, job.latitude, job.longitude)}
-      hideCoordinates={isEdevletDetail}
+      neighborhood={edevletAddress?.neighborhood ?? job.neighborhood}
+      street={edevletAddress?.street ?? job.street}
+      streetNo={edevletAddress?.streetNo ?? job.streetNo}
+      openAddress={edevletAddress ? edevletAddress.openAddress : job.openAddress}
+      coordinates={edevletAddress ? null : displayMapsLink(job.locationMapsUrl, job.latitude, job.longitude)}
+      hideCoordinates={Boolean(edevletAddress)}
     />
-  )
+    )
+  }
 
   const handleDownloadTaskAttachment = async (attachmentId: string, fileName: string) => {
     try {

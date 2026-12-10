@@ -38,7 +38,7 @@ import { DetailModalTitle } from '../utils/detailModalTitle'
 import { getChannelLabelColor } from '../utils/channelColors'
 import { getLocale, getPriorityColorClass, getPriorityLabel, getSocialChannelLabel, getStatusPillClass } from '../utils/localization'
 import { formatInformationNeighborhoods } from '../data/izmir-locations'
-import { formatEdevletAddressNote, normalizeTitleCaseField, toTitleCaseTr } from '../utils/textNormalization'
+import { formatEdevletIncidentAddress, toTitleCaseTr } from '../utils/textNormalization'
 
 type ConvertForm = {
   title: string
@@ -807,10 +807,12 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
                   <AddressDetailFields
                     variant="my-request"
                     hideCoordinates
-                    neighborhood={normalizeTitleCaseField(detail?.mahalleAdi ?? selected.mahalleAdi)}
-                    street={normalizeTitleCaseField(detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi)}
-                    streetNo={detail?.disKapiNo ?? selected.disKapiNo}
-                    openAddress={formatEdevletAddressNote(detail?.icKapiNo)}
+                    {...formatEdevletIncidentAddress({
+                      neighborhood: detail?.mahalleAdi ?? selected.mahalleAdi,
+                      street: detail?.sokakCaddeAdi ?? selected.sokakCaddeAdi,
+                      streetNo: detail?.disKapiNo ?? selected.disKapiNo,
+                      openAddress: detail?.icKapiNo,
+                    })}
                   />
                 </section>
                 <section className="my-request-detail-card my-request-detail-card--attachments overflow-hidden rounded-xl border border-slate-200 bg-white p-4">

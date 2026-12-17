@@ -209,7 +209,11 @@ public sealed partial class BelediyeSoapOperations : IBelediyeSoapOperations
             .IgnoreQueryFilters()
             .Where(entity => entity.TenantId == tenantId && entity.CitizenRequestNumberYear == year)
             .MaxAsync(entity => (int?)entity.CitizenRequestNumber, cancellationToken) ?? 0;
-        var citizenRequestNumber = Math.Max(socialMax, edevletMax) + 1;
+        var noticeMax = await _dbContext.BilgilendirmeIstekleri
+            .IgnoreQueryFilters()
+            .Where(entity => entity.TenantId == tenantId && entity.CitizenRequestNumberYear == year)
+            .MaxAsync(entity => (int?)entity.CitizenRequestNumber, cancellationToken) ?? 0;
+        var citizenRequestNumber = Math.Max(socialMax, Math.Max(edevletMax, noticeMax)) + 1;
 
         var basvuru = new EDevletBasvuru
         {

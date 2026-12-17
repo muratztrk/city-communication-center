@@ -4100,6 +4100,8 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
 
 ## e-Devlet SOAP sözleşmesi (2026-11-06)
 
+- **VT sayacı:** `basvuruYap` vatandaş numarasını sosyal mesaj, e-Devlet başvuru ve bilgilendirme isteği tablolarının o yılki en büyüğü + 1 olarak verir. Bilgilendirme satırı hariç tutulmaz; aynı kişi olsa da her kayıt ayrı `VT` alır.
+
 - Başarı ve hata yanıtları `backend/docs/BelediyeStandartV3.wsdl` şemasına uymalı; `sonucKodu` başarısız olsa da zorunlu yanıt alanları atlanmaz (`BelediyeSoapContractTests`).
 - Başvuru telefonu standartta `telefonBilgisiType/telefonTuru/ulkeKodu/telefonNo`, ayar listesi `group/key/value` kullanır; eski CCC telefon girdi adları kabul edilse de yanıt adları değiştirilmez. Kayıt `telefonTuru` değerini (CEP, EV, IS, FAKS) saklar; eski düz liste CEP sayılır.
 - Boş/geçersiz Base64 eki sessizce atıp başvuru oluşturma; `0002` dön ve kayıt oluşturma. Notu olmayan başvurunun WSDL'de zorunlu not listesi, gerçek oluşturma olayıyla doldurulur; bu olay vatandaş notu olarak kaydedilmez.

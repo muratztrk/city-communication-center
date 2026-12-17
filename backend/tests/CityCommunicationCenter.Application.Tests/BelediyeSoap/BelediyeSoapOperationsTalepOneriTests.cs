@@ -44,6 +44,42 @@ public sealed class BelediyeSoapOperationsTalepOneriTests : IDisposable
     }
 
     [Fact]
+    public async Task BasvuruYap_CitizenRequestNumber_SkipsNumbersAlreadyUsedByBilgilendirme()
+    {
+        var (operations, db) = await CreateAsync();
+        var year = DateTimeOffset.UtcNow.Year;
+        db.SocialMessages.Add(new SocialMessage
+        {
+            SocialMessageId = Guid.NewGuid(),
+            TenantId = TenantId,
+            Channel = SocialChannel.WhatsApp,
+            ExternalMessageId = "vt-1505",
+            Content = "test",
+            CitizenRequestNumber = 1505,
+            CitizenRequestNumberYear = year,
+        });
+        db.BilgilendirmeIstekleri.Add(new BilgilendirmeIstegi
+        {
+            BilgilendirmeIstegiId = Guid.NewGuid(),
+            TenantId = TenantId,
+            CitizenTcKimlikNo = "22222222222",
+            Adi = "Ayse",
+            Soyadi = "Yilmaz",
+            IsActive = true,
+            CitizenRequestNumber = 1506,
+            CitizenRequestNumberYear = year,
+        });
+        await db.SaveChangesAsync();
+
+        var result = await operations.BasvuruYapAsync(TenantId, NewRequest(), default);
+
+        Assert.True(result.IsSuccess);
+        var saved = await db.EDevletBasvurular.IgnoreQueryFilters().SingleAsync();
+        Assert.Equal(1507, saved.CitizenRequestNumber);
+        Assert.Equal(year, saved.CitizenRequestNumberYear);
+    }
+
+    [Fact]
     public async Task BasvuruYap_ResolvesMahalleAndSokakCodesToNames()
     {
         var (operations, db) = await CreateAsync();

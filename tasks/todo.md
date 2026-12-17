@@ -1,3 +1,7 @@
+## Sekme rozeti — menüde yoksa (N) yok
+
+- [x] Operatör sekme sayısı sol menü WhatsApp yanıt rozetiyle aynı; rozet 0 ise başlıkta `(N)` yok.
+
 ## VT sayacı — başvuru bilgilendirme numarasını görmüyor
 
 - [x] `basvuruYap` VT numarasını sosyal + başvuru + bilgilendirme max+1 verir (VT-2026-1506 / 1458 çakışması).

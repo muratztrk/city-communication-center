@@ -999,7 +999,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   Block/unblock `CitizenConversation` üzerinde `BlockedBy*` / `BlockedAtUtc` / `UnblockedBy*` / `UnblockedAtUtc`
   tutulur (#3560/#3561).
   **WA inbound ses (#3544):** yalnız `Operator` (Vatandaş Talep Operatörü); diğer roller çalmaz.
-  **Sekme rozeti (#3531):** operatörde okunmamış ≥1 iken başlık `(N)` + sayılı favicon (N=1 dahil).
+  **Sekme rozeti (#3531):** operatör sekmesindeki `(N)` ve favicon, sol menü WhatsApp yanıt rozetiyle aynı sayıdır (açık talep + son mesaj gelen + temizlenmemiş). Menüde bu rozet yoksa başlıkta `(N)` yoktur.
   **Kayıtlı Vatandaş Bilgileri** (ad/etiket/adres) yalnız sağ panel veya
   dizin Kaydet ile değişir/silinir; talep oluşturma veya etiket seçimi profili silmez.
   Convert/UpdateJob mevcut dolu profil alanını ezmez (yalnız boş adı doldurur).
@@ -3720,8 +3720,9 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   + alt başlık `Onay Tarihi`; hücrede isim üstte (`0.8rem`), tarih altta yeşil StatusPill
   (`0.68rem`, punto değişmez). Ayrı `Mesaj Onay Tarihi` sütunu yok; onay yoksa açık mavi
   `Onay Bekleyen` (`text-sky-500 text-[0.875rem]`, #3564).
-- **Operatör sekme rozeti (#3531):** Vatandaş Talep Operatörü'nde okunmamış WA mesajı varsa favicon
-  kırmızı rozet; adet >1 ise sayı (başlık `(N)`). Konuşma görününce unread 0 → rozet silinir.
+- **Operatör sekme rozeti (#3531):** Vatandaş Talep Operatörü sekme başlığı ve faviconu, sol menüdeki
+  WhatsApp yanıt rozetiyle aynı sayıyı gösterir. O rozet yoksa başlıkta `(N)` yoktur. Konuşma yanıt
+  beklemez olunca her ikisi de silinir.
 - **SMS Onayı Giden/Tümü sıralama (#3535):** varsayılan `MessageApprovedAtUtc` / SMS Onay Tarihi
   en yeni üstte; onaysız satırlar altta.
 - **Görevsiz iptal VT onaylayan (#3505/#3562):** sıradan Talep Bilgileri'nde onaylayan yok;

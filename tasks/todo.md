@@ -1,3 +1,8 @@
+## Round 1549 — e-Devlet pie grid + bilgilendirilme mükerrer
+
+- [x] #4396 Vatandaş pie popup gridleri `SourceType=EDevlet` işlerini gösterir.
+- [x] #4426 Cevap Onayı detayında Bilgi İstenen Mahalleler / Alınacak Aksiyon bir kez.
+
 ## Round 1548 — e-Devlet adres title case, harita pin
 
 - [x] Talep/Öneri Adres Bilgileri: kelime başı büyük; Konum Linki yok (Cevap Onayı `incoming` context).

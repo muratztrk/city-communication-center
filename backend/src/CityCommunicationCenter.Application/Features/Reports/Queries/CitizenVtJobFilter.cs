@@ -2,16 +2,19 @@ namespace CityCommunicationCenter.Application.Features.Reports;
 
 /// <summary>
 /// Vatandaş kontrol paneli (dashboard) grafiklerinin VT (Vatandaş Talebi) filtrelemesi
-/// (cards #1845/#1849/#2570). Bir Job yalnızca bağlı bir <see cref="SocialMessage"/> üzerinde
-/// <c>CitizenRequestNumber</c> doluysa VT sayılır; <c>RequestType=Citizen</c> tek başına
-/// yeterli değildir (manuel/rutin oluşturulan Citizen job'lar VT numarası taşımayabilir).
+/// (cards #1845/#1849/#2570/#4396). Bir Job bağlı bir <see cref="SocialMessage"/> üzerinde
+/// <c>CitizenRequestNumber</c> doluysa veya <c>SourceType=EDevlet</c> ise VT sayılır;
+/// <c>RequestType=Citizen</c> tek başına yeterli değildir (manuel/rutin oluşturulan Citizen
+/// job'lar VT numarası taşımayabilir). e-Devlet işlerinde SocialMessage yoktur.
 /// Birimler pie'ları tersini kullanır: RequestType, kaynak tipi ve VT numarası birlikte dışlanır.
 /// </summary>
 internal static class CitizenVtJobFilter
 {
     public static IQueryable<Job> WhereHasCitizenRequestNumber(this IQueryable<Job> jobs, IApplicationDbContext dbContext) =>
-        jobs.Where(job => dbContext.SocialMessages.Any(message =>
-            message.JobId == job.JobId && message.CitizenRequestNumber != null));
+        jobs.Where(job =>
+            job.SourceType == JobSourceType.EDevlet
+            || dbContext.SocialMessages.Any(message =>
+                message.JobId == job.JobId && message.CitizenRequestNumber != null));
 
     /// <summary>
     /// Anasayfa-Birimler pie/drilldown: vatandaş talebi verisi taşıyan job'ları dışlar (#2570).

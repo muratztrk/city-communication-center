@@ -76,7 +76,7 @@ public sealed class GetDashboardChartDrilldownQueryHandler
             throw new ForbiddenAccessException("Bu rapor detayına yalnızca Üst Düzey Yönetici veya Vatandaş Talep Operatörü erişebilir.");
         }
 
-        return chartKey switch
+        var response = chartKey switch
         {
             "externalRequestCreators" => await BuildOwnerDepartmentRowsAsync(tenantId, request, cancellationToken),
             "externalRequestPending" => await BuildTargetDepartmentRowsAsync(
@@ -141,6 +141,7 @@ public sealed class GetDashboardChartDrilldownQueryHandler
             "citizenChannels" => await BuildCitizenChannelRowsAsync(tenantId, request, cancellationToken),
             _ => new DashboardChartDrilldownResponse([]),
         };
+        return await AttachEdevletCitizenNumbersAsync(response, cancellationToken);
     }
 
     private enum CitizenDepartmentDrilldownStatus
@@ -171,11 +172,13 @@ public sealed class GetDashboardChartDrilldownQueryHandler
                 && link.Job.SourceType != JobSourceType.Routine
                 && (!request.FromUtc.HasValue || link.Job.CreatedAtUtc >= request.FromUtc.Value)
                 && (!request.ToUtc.HasValue || link.Job.CreatedAtUtc <= request.ToUtc.Value))
-            .Where(link => _dbContext.SocialMessages.Any(message =>
-                message.TenantId == tenantId
-                && message.CitizenRequestNumber != null
-                && (message.JobId == link.JobId
-                    || (link.Job.SourceRefId.HasValue && message.SocialMessageId == link.Job.SourceRefId.Value))))
+            .Where(link =>
+                link.Job.SourceType == JobSourceType.EDevlet
+                || _dbContext.SocialMessages.Any(message =>
+                    message.TenantId == tenantId
+                    && message.CitizenRequestNumber != null
+                    && (message.JobId == link.JobId
+                        || (link.Job.SourceRefId.HasValue && message.SocialMessageId == link.Job.SourceRefId.Value))))
             .OrderByDescending(link => link.Job.CreatedAtUtc)
             .Select(link => new
             {
@@ -1305,6 +1308,69 @@ public sealed class GetDashboardChartDrilldownQueryHandler
                 row.Priority,
                 row.CitizenName,
                 row.CitizenPhone))
+            .ToList());
+    }
+
+    private async Task<DashboardChartDrilldownResponse> AttachEdevletCitizenNumbersAsync(
+        DashboardChartDrilldownResponse response,
+        CancellationToken cancellationToken)
+    {
+        var missingIds = response.Rows
+            .Where(row => row.CitizenRequestNumber is null)
+            .Select(row => row.JobId)
+            .Distinct()
+            .ToArray();
+        if (missingIds.Length == 0)
+        {
+            return response;
+        }
+
+        var basvuruByJob = await _dbContext.EDevletBasvurular.AsNoTracking()
+            .Where(entity => entity.JobId.HasValue && missingIds.Contains(entity.JobId.Value))
+            .Select(entity => new
+            {
+                JobId = entity.JobId!.Value,
+                entity.CitizenRequestNumber,
+                entity.CitizenRequestNumberYear,
+            })
+            .ToListAsync(cancellationToken);
+        var noticeByJob = await _dbContext.BilgilendirmeIstekleri.AsNoTracking()
+            .Where(entity => entity.JobId.HasValue && missingIds.Contains(entity.JobId.Value))
+            .Select(entity => new
+            {
+                JobId = entity.JobId!.Value,
+                entity.CitizenRequestNumber,
+                entity.CitizenRequestNumberYear,
+            })
+            .ToListAsync(cancellationToken);
+
+        var numbers = basvuruByJob
+            .Concat(noticeByJob)
+            .GroupBy(item => item.JobId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.FirstOrDefault(item => item.CitizenRequestNumber is not null) ?? group.First());
+
+        if (numbers.Count == 0)
+        {
+            return response;
+        }
+
+        return new DashboardChartDrilldownResponse(response.Rows
+            .Select(row =>
+            {
+                if (row.CitizenRequestNumber is not null || !numbers.TryGetValue(row.JobId, out var match))
+                {
+                    return row;
+                }
+
+                return row with
+                {
+                    CitizenRequestNumber = match.CitizenRequestNumber ?? row.CitizenRequestNumber,
+                    CitizenRequestNumberYear = match.CitizenRequestNumberYear ?? row.CitizenRequestNumberYear,
+                    SourceChannel = row.SourceChannel ?? SocialChannel.EDevlet.ToString(),
+                };
+            })
             .ToList());
     }
 

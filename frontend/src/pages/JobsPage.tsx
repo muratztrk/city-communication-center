@@ -3565,28 +3565,6 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                         </div>
                       ))
                     })() : null}
-                    {isIncomingRequestDetail && detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') && !detail.title.toLocaleLowerCase('tr').includes('iptal') && formatInformationNeighborhoods(detail.neighborhood) ? (
-                      <div className="job-detail-field-row job-detail-field-row--request-info">
-                        <div className="job-detail-field-row__label">{t('edevletBasvurular.requestedNeighborhoods', 'Bilgi İstenen Mahalleler')}</div>
-                        <div className="job-detail-field-row__value">
-                          <span className="block max-h-[10lh] overflow-y-auto font-semibold text-orange-600">
-                            {toTitleCaseTr(formatInformationNeighborhoods(detail.neighborhood) ?? '')}
-                          </span>
-                        </div>
-                      </div>
-                    ) : null}
-                    {isIncomingRequestDetail && detail.sourceType === 'EDevlet' && detail.title.toLocaleLowerCase('tr').includes('bilgilendirilme') ? (
-                      <div className="job-detail-field-row job-detail-field-row--request-info">
-                        <div className="job-detail-field-row__label">{t('edevletBasvurular.actionToTake', 'Alınacak Aksiyon')}</div>
-                        <div className="job-detail-field-row__value">
-                          <span className={`font-semibold ${detail.title.toLocaleLowerCase('tr').includes('iptal') ? 'text-red-600' : 'text-emerald-600'}`}>
-                            {detail.title.toLocaleLowerCase('tr').includes('iptal')
-                              ? t('edevletBasvurular.removePhoneFromSms', 'SMS sisteminden vatandaşımızın telefon numarası çıkarılmalıdır.')
-                              : t('edevletBasvurular.addPhoneToSms', 'SMS sistemine vatandaşımızın telefon numarası eklenmelidir.')}
-                          </span>
-                        </div>
-                      </div>
-                    ) : null}
                     </div>
                   </div>
                   <div className="min-w-0 p-4">

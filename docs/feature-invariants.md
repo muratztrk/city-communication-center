@@ -28,6 +28,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   Vatandaş Talepleri grid’inde Konum satırı yok. Talep detayında lat/lng metni olabilir;
   WhatsApp balonunda dış `maps.google.com` linki kalabilir.
 - **Demo seed YOK** → doğrulama = `dotnet build` + FE `npm run build` + `npm run lint`.
+- **Demo markası** yalnız `CCC_DEMO_MUNICIPALITY_NAME` doluysa görünen adı değiştirir (migration / HasData yok). `MunicipalityName` lisans slug'ı için Tire kalır. Boşsa yenitim ve testtim Tire kalır. Harita ve geocode Tire'de kalır.
   Veriye bağlı akışlar runtime'da E2E edilemiyor; kod + build + (varsa) ekran görseli.
 - **Türkçe casing tuzağı (tekrar eden bug):** arama/filtrede default `toLowerCase()` Türkçe
   "İ"yi bozar → **her zaman `toLocaleLowerCase('tr')`** (hem sorgu hem haystack). Bkz.
@@ -579,6 +580,8 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
 - **e-Devlet SOAP saat:** `TurkeyTime.FormatSoap` Türkiye duvar saatini `yyyy-MM-ddTHH:mm:ssZ` yazar. Offset `+03:00` kapı UTC sanıp 3 saat erken gösterir (başvuru ve cevap tarihi).
 - **e-Devlet Adres Tarifi:** olay yeri Mahalle/Cadde/No'dur. Adres Tarifi yalnız iç kapı (`Hane No:`); `BasvuranAcikAdres` / iletişim adresi Adres Tarifi'ne yazılmaz, `Adresi Gör` metninde kalır. Dönüşüm `openAddress`'e `Hane No:{IcKapiNo}` yazar. Eski ham değer (`5/A`) kısa kapı kalıbıysa gösterilir, boşluklu iletişim metni gizlenir. Tüm e-Devlet detay popup'larında Adres Bilgileri'nde Konum Linki yoktur (Cevap Onayı dahil; `sourceType === EDevlet`, yalnız `context=edevlet` değil). Mahalle/Cadde/No/Adres Tarifi her kelimenin ilk harfi büyük (`formatEdevletIncidentAddress`).
 - **Vatandaş Talep Haritası e-Devlet:** pin listesi yalnız `SocialMessages` VT numarasına bakmaz; `SourceType=EDevlet` işler de olay yeri (mahalle/cadde/no/koordinat) ile haritaya düşer.
+- **Vatandaş pie drilldown e-Devlet (#4396):** `WhereHasCitizenRequestNumber` `SourceType=EDevlet` işlerini de VT sayar (SocialMessage yok). Anasayfa pie popup gridleri (Birimlerde Açık/Tüm, mahalle, Vatandaş Talepleri) e-Devlet satırlarını gösterir; VT no `EDevletBasvurular` / `BilgilendirmeIstekleri` kaydından dolar. Talep Etiketi pie e-Devlet içermez (etiket yok).
+- **e-Devlet Bilgilendirilme detay (#4426):** Talep Bilgileri'nde Bilgi İstenen Mahalleler / Alınacak Aksiyon bir kez (Cevap Onayı dahil); kolon sonuna tekrar eklenmez.
 - **e-Devlet SMS:** yalnız Türkiye numaralarına gider (`90` + NSN 2–5 ile başlar). Talep/Öneri metninde `e-Devlet talebinizin`; Bilgilendirilme'de `e-Devlet` küçük e. Cevabı Gönder e-Devlet durumunu `CitizenTerminalEdevletReplySent` ile günceller; SMS başarısız olsa da durum TAMAMLANDI olur.
 - **e-Devlet Vatandaş Adres Bilgisi (Talep/Öneri):** Adresi Gör yalnız `BasvuranAcikAdres` (İletişim Adresi) gösterir. İlçe/mahalle/cadde/bina/hane olay yeri Adres Bilgileri'ndedir, bu popup'ta yoktur. Dönüşmüş işte `citizenContactAddress` başvuru kaydından gelir; `job.OpenAddress` hane no'dur.
 - **e-Devlet sayfası:** ilgili görev detayında Açıklama kutusu yoktur. Tümü gridinde Son Tarih'ten sonra Durum kolonu Vatandaş Talepleri ile aynıdır: renkli `StatusPill`, etiketin altında tarih, gecikende `(Geciken)`. Onay bekleyen başvuruda tarih yoktur. Tümü gridinde İşlemler'de Onayla yoktur; Onayla yalnız Onay Bekleyen'dedir.
@@ -3005,6 +3008,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   Backend `testDisabled` API'si kalır; Ayarlar > Lisans UI'da geçici pasife al butonu yok (#2365).
   Testtim bundle öneki `com.lumespec.ccc.testtim` (`CCC_LICENSE_BUNDLE_ID_PREFIX`); prod `com.lumespec.ccc`.
   Aynı Lumespec satırını paylaşmazlar — testte Kurum İçi açmak prod'u etkilemez.
+  Demo (`demo.lumespec.com`) öneki `com.lumespec.ccc.demo`. Prod Kurum İçi satırı `SUSPENDED`; demo için onu ACTIVE yapma.
 - **Sayfa Yetkileri modül filtresi (#2360 / #3337):** `visiblePageAccessItems` `isPageLicenseUsable`
   ile filtrelenir; e-Devlet satırları ve `EDevletActivityPlan` kolonu citizen **veya** internal
   lisans açıkken görünür. Citizen kapalıyken Vatandaş Bilgi Listesi, Vatandaş Talepleri, Sms
@@ -3177,7 +3181,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
 - **Vatandaş dashboard pie'ları yalnız VT (Vatandaş Talebi) sayar (card #1845):** `citizenJobs`,
   `BuildRequestTagChartAsync` (Talep Etiketi) ve üç mahalle grafiği (`Tamamlanan`/`Yapılmakta`/
   `İşleme Alınan`) bir Job'ı yalnız bağlı `SocialMessage.CitizenRequestNumber != null` ise sayar
-  (`CitizenVtJobFilter.WhereHasCitizenRequestNumber`); `RequestType=Citizen` tek başına yeterli
+  (`CitizenVtJobFilter.WhereHasCitizenRequestNumber`: SocialMessage VT no **veya** `SourceType=EDevlet`); `RequestType=Citizen` tek başına yeterli
   değildir — manuel/rutin oluşturulan Citizen job'lar VT numarası taşımayabilir ve grafiğe girmemelidir.
   Aynı filtre `GetDashboardChartDrilldownQuery` (mahalle + vatandaş satırları) için de
   geçerlidir — birbirinden sapmamalıdır. (Not: `Vatandaş Talep Kanalları` pie'ı bu kuralın

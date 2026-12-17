@@ -1,3 +1,7 @@
+## Round 1550 — pie popup satır sayısı = dilim
+
+- [x] Birim pie drilldown birimi SQL’de süzer; tavan 4000 (önce 200/600 kesip birim bakıyordu).
+
 ## Round 1549 — e-Devlet pie grid + bilgilendirilme mükerrer
 
 - [x] #4396 Vatandaş pie popup gridleri `SourceType=EDevlet` işlerini gösterir.

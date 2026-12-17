@@ -22,7 +22,7 @@ public sealed record GetDashboardChartDrilldownQuery(
 public sealed class GetDashboardChartDrilldownQueryHandler
     : IQueryHandler<GetDashboardChartDrilldownQuery, DashboardChartDrilldownResponse>
 {
-    private const int MaxRows = 200;
+    private const int MaxRows = 4000;
 
     private readonly IApplicationDbContext _dbContext;
     private readonly ITenantContextAccessor _tenantContextAccessor;
@@ -275,10 +275,21 @@ public sealed class GetDashboardChartDrilldownQueryHandler
         }
 
         var now = DateTimeOffset.UtcNow;
+        var includeCompleted = statuses.Contains(CitizenDepartmentDrilldownStatus.Completed);
         var jobQuery = _dbContext.Jobs.AsNoTracking()
             .Where(job => job.TenantId == tenantId
                 && job.SourceType != JobSourceType.Routine
+                && job.Status != JobStatus.Cancelled
+                && job.Status != JobStatus.Rejected
+                && job.Status != JobStatus.RevisionRequested
+                && (includeCompleted || job.Status != JobStatus.Completed)
                 && (neighborhood == null || job.Neighborhood == neighborhood)
+                && (departmentId == null
+                    || _dbContext.JobDepartments.Any(link => link.JobId == job.JobId
+                        && link.TenantId == tenantId
+                        && link.Role == JobDepartmentRole.Target
+                        && link.ApprovalStatus != JobApprovalStatus.Rejected
+                        && link.DepartmentId == departmentId))
                 && (scopeDepartmentIds == null
                     || _dbContext.JobDepartments.Any(link => link.JobId == job.JobId
                         && link.TenantId == tenantId
@@ -357,11 +368,6 @@ public sealed class GetDashboardChartDrilldownQueryHandler
         var rows = candidates
             .Where(job =>
             {
-                if (departmentId is Guid requiredDepartment && job.TargetDepartmentId != requiredDepartment)
-                {
-                    return false;
-                }
-
                 if (request.OverdueOnly
                     && !CitizenVtDashboardClassification.IsCitizenPieOverdue(job.Status, job.DueDateUtc, job.TaskCount, now))
                 {

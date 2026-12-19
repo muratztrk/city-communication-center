@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Abstractions.SocialMedia;
 using CityCommunicationCenter.Application.Features.Social;
 using System.Security.Cryptography;
@@ -52,6 +53,22 @@ public sealed class SocialWebhooksController : ControllerBase
             new ReceiveSocialWebhookCommand(channel, null, request),
             cancellationToken);
         return Accepted(new { messageId });
+    }
+
+    [HttpPost("MobileApp/status")]
+    [TenantRequired]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> MobileDemoStatus(
+        [FromBody] DemoMobileReceipt[] receipts, CancellationToken cancellationToken)
+    {
+        if (!DemoMobileRouting.Enabled(_configuration) || !IsWebhookAuthorized())
+            return NotFound();
+
+        if (receipts.Length is < 1 or > 40 ||
+            receipts.Any(r => r is null || r.RequestId == Guid.Empty || r.MessageId == Guid.Empty))
+            return BadRequest();
+
+        return Ok(await _sender.Send(new GetDemoMobileStatusesQuery(receipts), cancellationToken));
     }
 
     [HttpGet("whatsapp/{tenantId:guid}")]

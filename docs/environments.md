@@ -102,7 +102,7 @@ derlemede belirlenir. Test ve prod'da demo değişkenlerini boş bırak.
 Yalnızca demo alan adında `POST /api/mobile-demo/requests` isteğini Caddy,
 `lumespec_mobile_demo` servisine iletir. Servis ayrı `lumespec-mobile` reposunun
 `gateway/` dizinindedir. Sunucudaki yolu `/opt/apps/lumespec-mobile/gateway`.
-Bu servis sadece demo API'sindeki `MobileApp` kanalına yazar. Testtim ve prod'a
+Bu servis sadece demo API'sindeki `MobileApp` kanalına yazar ve aynı kanaldan talep durumunu okur. Testtim ve prod'a
 bu proxy kuralını taşımayın. Webhook anahtarı mobil uygulamaya girmez.
 
 Mobil servis `web` ve `ccc-demo_default` ağlarını kullanır. Demo Compose projesinin
@@ -114,7 +114,12 @@ Demo API’sinde `LumespecSupport:EnvironmentName=Demo` ve dolu
 `DemoBranding:MunicipalityName` birlikte gerekir. Operatör müdürlük seçtiğinde API,
 mobil servisin doğrulanan dört satırlı bildirimini aynı işlem içinde vatandaş talebine
 bağlar. Müdür **Birime Gelen Talepler** ekranından kaydı onaylayıp personeli seçer.
-Mobil uygulamadaki teslim bilgisi personel atamasını göstermez.
+Mobilde **Taleplerim** açılınca cihazdaki teslim kimlikleriyle aynı POST yolundan
+durum sorgulanır. Gateway, yalnız demo API’sindeki `/api/v1/social/webhooks/MobileApp/status`
+yoluna sunucu anahtarıyla erişir. Kısa LM ve VT numaraları takip yetkisi vermez.
+Vatandaş hedef müdürlüğü ve durumu görür. Yalnız iş ve görev tamamlandığında
+son tamamlanan görevin sonuç notu görünür. Personel adları, iç notlar ve iade
+gerekçesi dönmez. Bu işlem SMS, mesaj onayı veya kapanış akışını değiştirmez.
 
 Önceden yönlendirilmiş ama işe bağlanmamış tek bir demo kaydını onarmak için
 yedek aldıktan sonra demo dizininde aşağıdaki komutu çalıştırın. `REQUEST_UUID`

@@ -10,6 +10,27 @@ Agentic coding guidelines for the City Communication Center repository.
 - **Database**: PostgreSQL with Entity Framework Core
 - **Patterns**: CQRS with MediatR, FluentValidation
 
+## Ortamlar ve dağıtım kuralları
+
+Üç ortam aynı `city-communication-center` reposunu kullanır. Her birinin PostgreSQL verisi,
+lisansı ve dağıtımı ayrıdır. İşlemden önce [ortam rehberini](docs/environments.md) oku,
+hedefi, dalı ve commit'i doğrula. Testtim dağıtımı demo veya prod'u güncellemez.
+
+| Hedef | Sunucu ve dal | Dağıtım | Gerçek SMS |
+| --- | --- | --- | --- |
+| **Test** · `testtim.tire.bel.tr` | `192.168.0.37` · `develop` | `./deploy-test.sh` | Açık, betik her dağıtımda açar |
+| **Demo** · `demo.lumespec.com` | `ssh ccc-server` · `develop` + Lumespec marka dosyaları | Açık talep üzerine testtim'de doğrulanan commit'e eşitle | Kapalı |
+| **Prod** · `yenitim.tire.bel.tr` ve `tim.tire.bel.tr` | `192.168.0.36` · `main` | Test onayı ve açık prod talebiyle `./scripts/promote-develop-to-main.sh` | Açık |
+
+- **Çalışma dizinini koru.** Önce `git status --short --branch` ve `git diff` ile yerel değişiklikleri
+  incele. Demo markası yerelde de commit edilmemiş olabilir. Yalnız görevle ilgili dosya veya
+  satırları seç, marka değişikliklerini test/prod commit'ine katma veya silme.
+- **Demo** için eski `demo/main` dalını kullanma. Önce demo veritabanını ve marka dosyalarını
+  yedekle. Sunucuya özgü `docker-compose.demo.yml` dosyasını koru. Yalnız `api` ve `frontend`
+  servislerini yeniden kur. Test/prod verisini demoya kopyalama.
+- **Prod** gerçek Tire verisi taşır. `main` ve `master` push'larını prod işlemi say.
+  `./deploy.sh` dal kontrolü yapmadan yerel `HEAD`'i gönderir. Onaylanan sürümü doğrula.
+
 ## Build Commands
 
 ### Backend (.NET)
@@ -395,10 +416,9 @@ Trello kartlarını yaparken eskiyi bozmamak için her kart şu döngüden geçe
    - Yeşil değilse **push etme**. Demo seed yok → runtime E2E yerine kod + build + (varsa) görsel.
 4. **Sonra güncelle:** Yeni öğrendiğin bir "bozulabilir kural"ı `feature-invariants.md`'ye
    tek satır ekle; kartı `tasks/todo.md`'ye işle.
-5. **Push (ortam):**
-   - **Test:** değişiklikleri `develop`'a push et → `./deploy-test.sh` (testtim).
-   - **Prod:** test onayı sonrası `./scripts/promote-develop-to-main.sh` veya `develop` → `main` ff merge → `./deploy.sh`.
-   - ⚠️ `main`/`master` push = **PRODUCTION** (yenitim, gerçek Tire verisi). Detay: [`docs/environments.md`](docs/environments.md).
+5. **Dağıtım:** Kartın normal hedefi `develop` → `git push origin develop` → `./deploy-test.sh`.
+   Testtim'de sonucu doğrula. Demo eşitlemesi ve prod geçişi için yukarıdaki ortam kurallarını
+   ve [dağıtım adımlarını](docs/environments.md) izle.
 
 ## Git Workflow
 

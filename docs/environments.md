@@ -1,110 +1,144 @@
-# Ortamlar ve Branch Akışı
+# Testtim, demo ve prod ortamları
 
-Hazırlanma tarihi: 4 Eylül 2026
+Üç sunucu da kaynak kodu [city-communication-center](https://github.com/muratztrk/city-communication-center)
+reposundan alır. **Her ortam ayrı dağıtılır.** Testtim'e gönderilen bir değişiklik demo ve
+prod'a kendiliğinden geçmez. Eski `city-communication-center-demo` reposu ve yereldeki
+`demo/main` referansı bu akışta kullanılmaz.
 
-## Karar: tek repo, iki branch
+| Ortam | Adres | Sunucu | Dal ve dağıtım |
+| --- | --- | --- | --- |
+| Test | [testtim](https://testtim.tire.bel.tr) | `tim@192.168.0.37` | `develop` → `./deploy-test.sh` |
+| Demo | [demo.lumespec.com](https://demo.lumespec.com) | `ssh ccc-server` · Türkiye VDS (`lumespec-tr`) | `develop` + sunucudaki Lumespec marka dosyaları, ayrı eşitleme |
+| Prod | [yenitim](https://yenitim.tire.bel.tr) ve [tim](https://tim.tire.bel.tr) | `tim@192.168.0.36` | `main` → `./deploy.sh`, `master` aynı commit'i izler |
 
-| Ortam | URL | Sunucu | Git branch | Deploy |
-| --- | --- | --- | --- | --- |
-| **Test** | https://testtim.tire.bel.tr | `192.168.0.37` | `develop` | `./deploy-test.sh` |
-| **Prod** | https://yenitim.tire.bel.tr | `192.168.0.36` | `main` | `./deploy.sh` |
+19 Aralık 2026 kontrolünde üç sunucunun temel commit'i `21535e72` idi. Üçünde de API,
+frontend ve PostgreSQL sağlıklıydı. Her dağıtımdan önce güncel sürümü sunucuda
+`git rev-parse HEAD` ile yeniden kontrol et. Demo aynı commit'te bile farklı bir frontend üretir.
 
-Ayrı `city-communication-center-demo` repo **testtim için artık kullanılmaz** (eski demo/Lumespec senkronu; drift riski). Test ve prod aynı repoda kalır.
+## Ortamı ayırt eden ayarlar
 
-## Günlük akış
+| Ayar | Testtim | Demo | Prod |
+| --- | --- | --- | --- |
+| Uygulama başlığı | Tire İletişim Merkezi | Lumespec İletişim Merkezi | Tire İletişim Merkezi |
+| `CCC_SMS_LIVE_SEND_ENABLED` | **true** | **false** | **true** |
+| `CCC_LICENSE_BUNDLE_ID_PREFIX` | `com.lumespec.ccc.testtim` | `com.lumespec.ccc.demo` | `com.lumespec.ccc` |
+| `CCC_LUMESPEC_SUPPORT_ENVIRONMENT` | `Test` | `Demo` | `Production` |
+| Compose ek dosyası | `docker-compose.prod.yml` | `docker-compose.demo.yml` | `docker-compose.prod.yml` |
 
-1. **`develop` üzerinde geliştir** (veya kısa ömürlü feature branch → `develop` merge).
-2. Build/lint yeşil → **`git push origin develop`**.
-3. VPN ile test sunucusuna erişim → **`./deploy-test.sh`** (yalnızca `develop` checkout'ından).
-4. testtim'de manuel QA.
-5. Onay sonrası **`./scripts/promote-develop-to-main.sh`** → `main`/`master` push + **`./deploy.sh`** (prod).
+Üç API de `ASPNETCORE_ENVIRONMENT=Production` ile çalışır. Hedefi sunucu, alan adı,
+lisans öneki ve destek etiketiyle doğrula. Test ve prod aynı adlı PostgreSQL volume'unu
+farklı sunucularda kullanır. Demo verisi `ccc-demo-postgres18-data` volume'undadır.
+Kod eşitlemesi sırasında ortamlar arasında veri kopyalama. API başlangıcında bekleyen
+EF migration'ları otomatik uygulanır.
 
-Acil hotfix gerekiyorsa: `main`'den küçük düzeltme → prod deploy → aynı commit'i `develop`'a merge/rebase (drift önleme).
+**Testtim'de gerçek SMS gönderilebilir.** `deploy-test.sh` her dağıtımda sunucunun
+`.env` dosyasına `CCC_SMS_LIVE_SEND_ENABLED=true` yazar. Geçici olarak kapatmak için
+değeri `false` yapıp o ortamın iki Compose dosyasıyla API konteynerini yeniden oluştur.
+Gerçek gönderim için kurumun SMS ayarları da açık olmalıdır. WhatsApp bu bayraktan bağımsızdır.
 
-## İlk kurulum (test sunucusu)
+**Her ortam kendi `citizen` ve `internal` lisanslarını kullanır.** Örneğin demo
+Kurum İçi lisansı `com.lumespec.ccc.demo.tirebelediyesi.internal` ürününe aittir.
+Demo veya test için prod lisansını değiştirme.
 
-Test sunucusunda repo yoksa veya eski `main` checkout'u varsa (VPN gerekir):
+## Günlük geliştirme ve testtim
+
+1. `develop` üzerinde çalış veya kısa ömürlü dalını `develop` ile birleştir. Önce
+   `git status --short --branch` ve `git diff` ile mevcut değişiklikleri incele.
+   Yerel demo markasını veya ilgisiz dosyaları koru. Aynı dosyada başka değişiklikler
+   varsa `git add -p` ile ilgili satırları seç ve `git diff --cached` ile kontrol et.
+2. [AGENTS.md](../AGENTS.md) doğrulama kapısını uygula. Backend değiştiyse
+   `dotnet build backend/CityCommunicationCenter.sln`, frontend değiştiyse
+   `cd frontend && npm run build && npm run lint` başarılı olmalı.
+3. Repo kökünden `git push origin develop` çalıştır. VPN üzerinden test sunucusuna
+   erişimi doğrula ve `develop` dalında `./deploy-test.sh` çalıştır.
+4. Sunucu commit'ini, servis sağlığını ve testtim'de değişen akışı doğrula.
+   Demo veya prod için **test edilen commit'i** kaydet.
+
+Test ve prod sunucularında repo yolu `/opt/city-communication-center/city-communication-center`.
+Her iki betik de yerel `HEAD`'i Git bundle ile SSH üzerinden taşır, sunucuda
+`git merge --ff-only` uygular ve Compose ile yeniden derler. Commit edilmemiş yerel
+dosyalar bu pakete girmez. Test sunucusunda ilk kurulum veya checkout onarımı için
+VPN açıkken güncel `develop` dalından `./scripts/setup-testtim-checkout.sh` kullan.
+İlk dağıtımdan önce test sunucusunun kendi `.env` dosyasını hazırla.
+
+**Betiklerde açık metin sudo parolası bulunuyor.** Parolayı çıktılara veya belgelere
+aktarma. Güvenli kimlik bilgisi yönetimine geçiş ve parolanın yenilenmesi gerekiyor.
+
+## Demo eşitlemesi
+
+Demo yalnızca istendiğinde güncellenir. `ssh ccc-server` ile bağlanıp
+`/opt/apps/city-communication-center` dizininde çalış. Demo, Caddy'nin `web` ağı
+üzerinden yayınlanır. Sunucuya özgü `docker-compose.demo.yml` host portlarını kapatır.
+
+1. **Hedefi doğrula.** Sunucuda `git status --short --branch` ve `git diff` ile
+   `develop` dalını, marka değişikliklerini ve izlenmeyen dosyaları incele.
+   Testtim'de doğrulanan commit'i ana repodan veya Git bundle ile sunucuya getir.
+   `git merge-base --is-ancestor HEAD <hedef-commit>` başarısızsa ilerleme.
+2. **Yedekle.** `/opt/backups/ccc-demo/` altında güncel PostgreSQL dump'ını ve
+   marka dosyalarının ayrı arşivini oluşturup doğrula. İzlenmeyen `DemoBrandingSeeder.cs`
+   ve `docker-compose.demo.yml` dosyalarını da koru. Sunucunun `.env` dosyasını Git'e ekleme.
+3. **Markayı koruyarak güncelle.** Mevcut değişiklikleri ve izlenmeyen dosyaları
+   `git stash push -u` ile sakla. Yeni stash kaydını doğrula. `git merge --ff-only <hedef-commit>`
+   sonrası yalnız bu kaydı geri uygula. Çakışma varsa çözmeden dağıtma. Marka dosyaları
+   ve Compose ek dosyası geri gelmeden servisleri başlatma.
+4. **Ayarları kontrol et.** `CCC_DEMO_MUNICIPALITY_NAME="Lumespec Belediyesi"`,
+   `CCC_APP_TITLE="Lumespec İletişim Merkezi"`, SMS kapalı, lisans öneki
+   `com.lumespec.ccc.demo` ve destek etiketi `Demo` olmalı.
+5. **Yalnız API ve frontend'i güncelle.** PostgreSQL konteynerini ve volume'unu koru.
+   API başlangıcındaki migration'ları ayrıca doğrula.
 
 ```bash
-git checkout develop && git pull origin develop
-./scripts/setup-testtim-checkout.sh
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build --no-deps api frontend
+docker compose -f docker-compose.yml -f docker-compose.demo.yml ps
 ```
 
-Manuel kurulum alternatifi:
+Demo markası, görünen kurum adını değiştirir ve demo LDAP ayarını kapatır.
+`CCC_DEMO_ADMIN_EMAIL` isteğe bağlıdır. Lisans için `MunicipalityName` değeri
+`Tire Belediyesi` kalır. Harita ve adres arama Tire'yi kullanır. Sekme ve PWA başlığı
+derlemede belirlenir. Test ve prod'da demo değişkenlerini boş bırak.
 
-```bash
-ssh tim@192.168.0.37
-sudo mkdir -p /opt/city-communication-center
-sudo chown tim:tim /opt/city-communication-center
-git clone https://github.com/muratztrk/city-communication-center.git \
-  /opt/city-communication-center/city-communication-center
-cd /opt/city-communication-center/city-communication-center
-git checkout develop
-# .env prod benzeri test secret'ları ile doldurulmalı
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-```
+## Prod geçişi
 
-`deploy-test.sh` checkout yoksa bundle ile otomatik bootstrap dener; kalıcı onarım için `setup-testtim-checkout.sh` tercih edin.
+**Prod gerçek Tire Belediyesi verisi taşır.** Test onayı ve açık prod talebi sonrasında
+`main` ve `master` dallarını güncelle. Her iki dala yapılan push'u prod işlemi say.
 
-Yerel makineden güncel `develop` deploy:
+1. `git fetch origin develop main master` sonrasında `origin/develop` ile test edilen
+   commit'in aynı olduğunu doğrula. Bekleyen migration'ları ve yedek durumunu kontrol et.
+2. Temiz çalışma dizininde `./scripts/promote-develop-to-main.sh` çalıştır. Betik
+   `main` dalını fast-forward ile ilerletir, `main` ve `master` dallarına push eder ve
+   `./deploy.sh` komutunu kendisi çağırır. Yerel marka değişikliklerini korumak için
+   gerekirse ayrı, temiz bir Git çalışma dizini kullan.
+3. `origin/main` ve `origin/develop` zaten aynıysa betik dağıtım yapmadan çıkar.
+   Sunucu sürümünü kontrol et. Onaylı dağıtım hâlâ gerekiyorsa `main` üzerinde
+   yerel `HEAD` ile onaylı commit'in eşleştiğini doğrulayıp `./deploy.sh` çalıştır.
+   Bu betik dal kontrolü yapmaz.
 
-```bash
-git checkout develop
-git pull origin develop
-./deploy-test.sh
-```
+Acil prod düzeltmesinde de onaylı commit'i doğrula ve düzeltmeyi `develop` dalına geri taşı.
 
-## Agent / Trello notu
+## Dağıtım sonrası doğrulama
 
-- **Test aşaması:** push hedefi `develop`; prod'a doğrudan push yok.
-- **Prod aşaması:** yalnızca test onayı sonrası `promote-develop-to-main.sh` veya kontrollü `main` merge.
+- Sunucuda dalı ve commit'i doğrula. Test ve prod için
+  `docker compose -f docker-compose.yml -f docker-compose.prod.yml ps` çalıştır.
+  Demoda yukarıdaki demo komutunu kullan. API, frontend ve PostgreSQL `healthy` olmalı.
+- Test/prod sunucusunda `curl -fsS http://127.0.0.1:15000/health` çalıştır. Hedef sitenin
+  HTTP 200 döndürdüğünü ve başlığının doğru olduğunu doğrula. Prod'da iki alan adını da
+  kontrol et. VPN'de `yenitim` çözümlenmezse doğrudan sunucuyu
+  `curl --resolve yenitim.tire.bel.tr:443:192.168.0.36 https://yenitim.tire.bel.tr/`
+  ile kontrol et ve DNS sorununu ayrıca bildir.
+- Migration varsa hedef veritabanındaki `__EFMigrationsHistory` kaydını kontrol et.
+  Betik hata verdiyse çalışan konteynerleri ve servis günlüklerini incele.
+  Yalnız Git sürümüne bakarak dağıtımı başarılı sayma.
 
-## Veritabanı
+## Lumespec destek entegrasyonu
 
-Test ve prod **ayrı PostgreSQL volume** kullanır. Testte silme/purge güvenlidir; prod verisi `.36`'dadır.
+API, destek taleplerini [Lumespec Destek](https://destek.lumespec.com) servisine gönderir.
+Sunucu `.env` dosyasında ortam tablosundaki destek etiketiyle birlikte şu ayarlar kullanılır.
 
-## SMS (testtim)
-
-Test ortamında gerçek SMS gönderimi `deploy-test.sh` ile `.env`'de açılır:
-
-```bash
-CCC_SMS_LIVE_SEND_ENABLED=true
-```
-
-`Sms:LiveSendEnabled=true` olduğunda mesai dışı / vatandaş durum SMS'leri gerçek sağlayıcıya gider
-(tenant SMS ayarları da açık olmalı). Kapatmak için sunucu `.env`'de `false` yapın ve API'yi yeniden
-başlatın. WhatsApp bu bayraktan bağımsızdır.
-
-## Lisans bundle (testtim ≠ prod)
-
-Prod Lumespec bundle öneki `com.lumespec.ccc` — örnek: `com.lumespec.ccc.tirebelediyesi.internal`.
-
-Testtim `CCC_LICENSE_BUNDLE_ID_PREFIX=com.lumespec.ccc.testtim` kullanır (`deploy-test.sh` yazar):
-
-- `com.lumespec.ccc.testtim.tirebelediyesi.citizen`
-- `com.lumespec.ccc.testtim.tirebelediyesi.internal`
-
-Lumespec panelinde bu iki ürün **ayrı** tanımlanır ve aktif lisans verilir. Prod'daki askıya alınmış
-Kurum İçi satırı testtim'i kapatmaz; testte açmak da yenitim'i açmaz.
-
-## Lumespec destek entegrasyonu (destek.lumespec.com)
-
-API, ayarlar / destek talebi akışını merkezi Lumespec destek API'sine yollar (`LumespecSupport`).
-
-**Prod ve test** için `.env` (veya `docker-compose` ortamı):
-
-```bash
+```dotenv
 CCC_LUMESPEC_SUPPORT_ENABLED=true
 CCC_LUMESPEC_SUPPORT_BASE_URL=https://destek.lumespec.com
-CCC_LUMESPEC_SUPPORT_SERVICE_TOKEN=<panelden servis token>
+CCC_LUMESPEC_SUPPORT_SERVICE_TOKEN=
 ```
 
-Ortam etiketi (Lumespec'te ticket `environment` alanı):
-
-| Ortam | `CCC_LUMESPEC_SUPPORT_ENVIRONMENT` |
-|-------|-----------------------------------|
-| yenitim (prod) | `Production` (docker-compose varsayılanı) |
-| testtim | `Test` (`deploy-test.sh` yazır) |
-
-`ServiceToken` boşsa API entegrasyonu çağrı yapmaz (`Enabled=true` olsa bile). Token'ı repoya commit etmeyin;
-sunucu `.env` üzerinde tanımlayın. Değişiklikten sonra API konteynerini yeniden başlatın (`docker compose up -d --build api`).
+Servis token'ını yalnız sunucuda tanımla. Boşsa entegrasyon çağrı yapmaz.
+Değişiklikten sonra ortamın iki Compose dosyasını kullanarak API konteynerini yeniden oluştur.

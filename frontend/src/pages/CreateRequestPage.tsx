@@ -268,6 +268,18 @@ function toRichTextContent(value: string): string {
   return value.includes('<') ? value : `<p>${escapeHtml(value)}</p>`
 }
 
+// Only the four-line mobile envelope separates the incident address from the description.
+function mobileRequestFields(channel: string, content: string) {
+  if (channel !== 'MobileApp') return null
+  const match = /^Talep Başlığı: (.+)\r?\nAçıklama: (.+)\r?\nAdres Tarifi: (.+)\r?\nMobil referans: LM-[0-9A-F]{8}$/.exec(content)
+  if (!match) return null
+  return {
+    title: match[1].slice(0, 50),
+    content: `<p>${escapeHtml(match[2])}</p>`,
+    openAddress: match[3],
+  }
+}
+
 function navigateAfterCitizenRequest(
   navigate: ReturnType<typeof useNavigate>,
   returnTo: string | null,
@@ -639,12 +651,14 @@ export function CreateRequestPage() {
             .then(detail => { if (!cancelled) setCitizenLabel(detail.label ?? '') })
             .catch(() => {})
         }
+        const mobile = mobileRequestFields(message.channel, message.content ?? '')
         setCitizenForm({
           ...EMPTY_CITIZEN_FORM,
           channel: message.channel,
           citizenHandle: message.citizenHandle,
-          content: toRichTextContent(message.content ?? ''),
-          title: message.category?.trim() || message.citizenHandle,
+          content: mobile?.content ?? toRichTextContent(message.content ?? ''),
+          title: mobile?.title ?? (message.category?.trim() || message.citizenHandle),
+          openAddress: mobile?.openAddress ?? '',
           coordinates: resolveCitizenRequestCoordinatesField(message),
         })
         setEditPrefilled(true)

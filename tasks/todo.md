@@ -1,3 +1,7 @@
+## Lumespec Mobil demo
+
+- [x] Mobil Uygulama kanalından gelen örnek bildirimin başlığını, açıklamasını ve olay adresini operatör formunda ayrı göster.
+
 ## Sekme rozeti — menüde yoksa (N) yok
 
 - [x] Operatör sekme sayısı sol menü WhatsApp yanıt rozetiyle aynı; rozet 0 ise başlıkta `(N)` yok.

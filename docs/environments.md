@@ -97,6 +97,19 @@ Demo markası, görünen kurum adını değiştirir ve demo LDAP ayarını kapat
 `Tire Belediyesi` kalır. Harita ve adres arama Tire'yi kullanır. Sekme ve PWA başlığı
 derlemede belirlenir. Test ve prod'da demo değişkenlerini boş bırak.
 
+### Lumespec Mobil demo bağlantısı
+
+Yalnızca demo alan adında `POST /api/mobile-demo/requests` isteğini Caddy,
+`lumespec_mobile_demo` servisine iletir. Servis ayrı `lumespec-mobile` reposunun
+`gateway/` dizinindedir. Sunucudaki yolu `/opt/apps/lumespec-mobile/gateway`.
+Bu servis sadece demo API'sindeki `MobileApp` kanalına yazar. Testtim ve prod'a
+bu proxy kuralını taşımayın. Webhook anahtarı mobil uygulamaya girmez.
+
+Mobil servis `web` ve `ccc-demo_default` ağlarını kullanır. Demo Compose projesinin
+adını veya ağını değiştirirken bağlantıyı yeniden doğrulayın. Servisi yönetirken
+demo ortam dosyasındaki proje adını geçersiz kılmak için `-p lumespec-mobile-demo`
+kullanın. Kurulum ve tekrar gönderim ayrıntıları mobil reponun README dosyasındadır.
+
 ## Prod geçişi
 
 **Prod gerçek Tire Belediyesi verisi taşır.** Test onayı ve açık prod talebi sonrasında

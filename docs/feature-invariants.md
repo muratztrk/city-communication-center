@@ -2771,6 +2771,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   Vatandaş-olmayan atanmış kurum içi talepler (Sıra, Talep No,
   Talep Tarihi, Talep Yeri, Gittiği Yer, Başlık, Durum, İşlemler). Gittiği Yer = hedef birim;
   birim içi talepte sahip birim adı. Durum = Taleplerim `StatusPill` + `GridStatusLabel`.
+- **Mobil demo formu:** Yalnız `MobileApp` kanalındaki dört satırlı `LM-` referanslı bildirim başlık, açıklama ve olay adresine ayrılır. Gönderen, vatandaş adı olarak kalır. Diğer kanallar ve mevcut iş düzenleme akışı korunur.
 - **Vatandaş Talepleri kanal chip'leri:** Tümü / WhatsApp / Çağrı / e-Devlet / Mobil Uygulama
   (`SocialChannel.MobileApp`). e-Devlet ve Mobil Uygulama'da Yeni/işsiz talep sayısı kırmızı badge;
   chip tıklanınca badge localStorage ile temizlenir (card #1871/#1872). Mobil Uygulama satırında

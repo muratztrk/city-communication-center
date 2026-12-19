@@ -2771,6 +2771,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   Vatandaş-olmayan atanmış kurum içi talepler (Sıra, Talep No,
   Talep Tarihi, Talep Yeri, Gittiği Yer, Başlık, Durum, İşlemler). Gittiği Yer = hedef birim;
   birim içi talepte sahip birim adı. Durum = Taleplerim `StatusPill` + `GridStatusLabel`.
+- **Mobil demo yönlendirmesi:** Demo markası ve Demo ortam etiketi birlikte etkinse geçerli Lumespec mobil kaydı yönlendirme sırasında aynı VT numarasıyla tek bir SocialMessage kaynaklı ExternalUnit işine bağlanır. Personel ataması müdürün onayından geçer.
 - **Mobil demo formu:** Yalnız `MobileApp` kanalındaki dört satırlı `LM-` referanslı bildirim başlık, açıklama ve olay adresine ayrılır. Gönderen, vatandaş adı olarak kalır. Diğer kanallar ve mevcut iş düzenleme akışı korunur.
 - **Vatandaş Talepleri kanal chip'leri:** Tümü / WhatsApp / Çağrı / e-Devlet / Mobil Uygulama
   (`SocialChannel.MobileApp`). e-Devlet ve Mobil Uygulama'da Yeni/işsiz talep sayısı kırmızı badge;

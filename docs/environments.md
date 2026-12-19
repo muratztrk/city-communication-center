@@ -110,6 +110,22 @@ adını veya ağını değiştirirken bağlantıyı yeniden doğrulayın. Servis
 demo ortam dosyasındaki proje adını geçersiz kılmak için `-p lumespec-mobile-demo`
 kullanın. Kurulum ve tekrar gönderim ayrıntıları mobil reponun README dosyasındadır.
 
+Demo API’sinde `LumespecSupport:EnvironmentName=Demo` ve dolu
+`DemoBranding:MunicipalityName` birlikte gerekir. Operatör müdürlük seçtiğinde API,
+mobil servisin doğrulanan dört satırlı bildirimini aynı işlem içinde vatandaş talebine
+bağlar. Müdür **Birime Gelen Talepler** ekranından kaydı onaylayıp personeli seçer.
+Mobil uygulamadaki teslim bilgisi personel atamasını göstermez.
+
+Önceden yönlendirilmiş ama işe bağlanmamış tek bir demo kaydını onarmak için
+yedek aldıktan sonra demo dizininde aşağıdaki komutu çalıştırın. `REQUEST_UUID`
+mobil kaydın tam UUID değeridir. Komut iş bağlantısı varsa yeniden iş açmaz.
+Değişkeni kalıcı .env dosyasına eklemeyin.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps -T \
+  -e RepairRoutedMobileDemo="${REQUEST_UUID:?}" api
+```
+
 ## Prod geçişi
 
 **Prod gerçek Tire Belediyesi verisi taşır.** Test onayı ve açık prod talebi sonrasında

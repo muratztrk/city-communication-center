@@ -1,3 +1,6 @@
+using CityCommunicationCenter.Api.Services;
+using CityCommunicationCenter.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using System.Net.Http.Headers;
 using CityCommunicationCenter.Application.Abstractions;
 using CityCommunicationCenter.Application.Features.Social;
@@ -121,12 +124,24 @@ public sealed class SocialMessagesController : ApiControllerBase
     public async Task<IActionResult> Route(
         Guid messageId,
         [FromBody] RouteSocialMessageRequest request,
+        [FromServices] CityCommunicationCenterDbContext db,
+        [FromServices] IConfiguration configuration,
         CancellationToken cancellationToken)
     {
+        // Route and link together so concurrent choices cannot create two jobs.
+        await using var transaction = DemoMobileRouting.Enabled(configuration)
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+            : null;
         var updated = await _sender.Send(
             new RouteSocialMessageCommand(messageId, CurrentContext.UserId, request.DepartmentId, request.UserId),
             cancellationToken);
         if (!updated) return NotFound();
+        if (transaction is not null)
+        {
+            await DemoMobileRouting.ConvertRoutedAsync(db, _sender, RequiredTenantId,
+                messageId, CurrentContext.ActiveDepartmentId, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
         return NoContent();
     }
 

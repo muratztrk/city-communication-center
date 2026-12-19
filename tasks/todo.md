@@ -1,5 +1,6 @@
 ## Lumespec Mobil demo
 
+- [x] Yönlendirilen mobil kaydı aynı VT numarasıyla müdür onayı ve personel atama akışına bağla.
 - [x] Mobil Uygulama kanalından gelen örnek bildirimin başlığını, açıklamasını ve olay adresini operatör formunda ayrı göster.
 
 ## Sekme rozeti — menüde yoksa (N) yok

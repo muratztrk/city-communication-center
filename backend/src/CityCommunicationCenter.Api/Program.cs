@@ -314,6 +314,18 @@ builder.Services.AddSingleton(new BelediyeSoapAuthThrottle(
     builder.Configuration.GetSection(BelediyeSoapAuthThrottleOptions.SectionName).Get<BelediyeSoapAuthThrottleOptions>()
         ?? new BelediyeSoapAuthThrottleOptions()));
 
+// Explicit maintenance mode exits before starting HTTP, migrations or seeders.
+var repairMobile = builder.Configuration["RepairRoutedMobileDemo"];
+if (!string.IsNullOrEmpty(repairMobile))
+{
+    if (!DemoMobileRouting.Enabled(builder.Configuration) || !Guid.TryParseExact(repairMobile, "D", out var requestId))
+        throw new InvalidOperationException("A demo environment and a mobile request UUID are required.");
+    builder.Services.AddScoped<ITenantContextAccessor, DemoRepairContext>();
+    await using var maintenance = builder.Build();
+    await DemoRepairContext.RunAsync(maintenance.Services, requestId);
+    return;
+}
+
 var app = builder.Build();
 
 var localizationOptions = app.Services.GetRequiredService<IOptions<RequestLocalizationOptions>>().Value;

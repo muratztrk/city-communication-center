@@ -416,6 +416,7 @@ export interface JobSummary {
 export interface JobDueDateChange {
   actorDisplayName: string | null;
   changedAtUtc: string;
+  dueDateUtc?: string | null;
 }
 
 export interface JobDepartmentInfo {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { JobDueDateChange } from '../../../types/platform'
 import { formatDateTime } from './format'
@@ -53,7 +54,7 @@ export function DueDateEditorsHint({ changes, locale }: DueDateEditorsHintProps)
           onClick={() => setOpen(false)}
         >
           <section
-            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
+            className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl"
             onClick={event => event.stopPropagation()}
           >
             <h3 className="mb-3 border-b border-slate-200 pb-3 text-base font-extrabold text-slate-950">
@@ -61,9 +62,17 @@ export function DueDateEditorsHint({ changes, locale }: DueDateEditorsHintProps)
             </h3>
             <ul className="space-y-2 text-sm">
               {changes.map((row, index) => (
-                <li key={`${row.changedAtUtc}-${index}`} className="flex items-center justify-between gap-4 border-b border-slate-100 pb-2 last:border-0">
+                <li key={`${row.changedAtUtc}-${index}`} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last:border-0">
                   <span className="font-semibold text-[#f97316]">{row.actorDisplayName?.trim() || t('common.unknown', 'Bilinmiyor')}</span>
-                  <span className="tabular-nums text-slate-600">{formatDateTime(row.changedAtUtc, locale)}</span>
+                  <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-[0.8rem]">
+                    <span className="text-slate-600">{formatDateTime(row.changedAtUtc, locale)}</span>
+                    {row.dueDateUtc ? (
+                      <>
+                        <ArrowRight className="size-3.5 text-emerald-600" aria-hidden="true" />
+                        <span className="font-semibold text-emerald-600">{formatDateTime(row.dueDateUtc, locale)}</span>
+                      </>
+                    ) : null}
+                  </span>
                 </li>
               ))}
             </ul>

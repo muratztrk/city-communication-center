@@ -2131,6 +2131,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   `JobDueDateUpdated` + bağlı görevlerin `TaskDueDateUpdated` audit'leri; **aynı aktör + ≤10 sn**
   içindeki satırlar tek düzenleme sayılır (görev↔talep senkronu aynı SaveChanges'te 2+ audit yazar).
   Tek düzenleme → `(Ad)`, birden fazla → `(Düzenleyenler)`; ActorDisplayName boşsa Users'tan çözülür.
+  `(Düzenleyenler)` popup satırında düzenleme zamanının sağında yeşil ok + yeni son tarih (`DueDateUtc`, audit Notes/Details) durur; iki tarih de `0.8rem` (#4431).
   Görev detayındaki **İlgili Talep Detayları** kartı görev son tarihi kaydedilince
   `refreshParentJobDetailForJob` ile yenilenir.
 - **Sol menü iki satırlı başlık (#3887):** `labelLines` satırları `block whitespace-nowrap`;

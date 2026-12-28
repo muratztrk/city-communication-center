@@ -1,3 +1,7 @@
+## Round 1551 — Son tarihi düzenleyenler popup
+
+- [x] #4431 `(Düzenleyenler)` satırında düzenleme zamanının sağına yeşil ok + yeni son tarih; tarih puntosu `0.8rem`.
+
 ## Lumespec Mobil demo
 
 - [x] Cihazdaki teslim kaydıyla güncel durumu, hedef müdürlüğü ve tamamlanmış talebin sonuç notunu göster.

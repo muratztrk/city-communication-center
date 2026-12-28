@@ -140,7 +140,8 @@ public sealed record JobManagerNoteResponse(
 
 public sealed record JobDueDateChangeResponse(
     string? ActorDisplayName,
-    DateTimeOffset ChangedAtUtc);
+    DateTimeOffset ChangedAtUtc,
+    DateTimeOffset? DueDateUtc = null);
 
 public sealed record JobDetailResponse(
     Guid JobId,

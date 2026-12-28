@@ -15,6 +15,7 @@ import { FilterableTh } from '../components/ui/FilterableTh'
 import { TablePagination } from '../components/ui/table-pagination'
 import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
 import { getLocale, getStatusPillClass } from '../utils/localization'
 import { muteNewRecordSoundWhileMounted } from '../utils/newRecordSoundSuppress'
@@ -98,18 +99,24 @@ export function EDevletActivityPlansListPage() {
 
   const { sortKey: plansSortKey, sortDir: plansSortDir, toggleSort: _togglePlansSort, sortItems: sortPlans } = useSortable()
   const { filters: planFilters, setFilter: setPlanFilter, clearFilters: clearPlanFilters, matchesFilters: planMatchesFilters, hasActiveFilters: hasActivePlanColumnFilters } = useColumnFilters()
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
 
   const loadPlans = useCallback(async () => {
+    if (trustedNetwork === null) return
     setLoading(true)
     setError(null)
     try {
-      setPlans(await api.getEDevletDailyActivityPlans())
+      setPlans(await loadGrid(
+        () => api.getEDevletDailyActivityPlans(),
+        grid => api.getEDevletDailyActivityPlansGrid(grid),
+        { page: currentPage, pageSize, search: searchText, filters: planFilters, sortKey: plansSortKey, sortDir: plansSortDir, from: filterFrom, to: filterTo, addressSearch, view: scope },
+      ))
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [t, trustedNetwork, loadGrid, currentPage, pageSize, searchText, planFilters, plansSortKey, plansSortDir, filterFrom, filterTo, addressSearch, scope])
 
   useEffect(() => {
     void loadPlans()
@@ -124,17 +131,18 @@ export function EDevletActivityPlansListPage() {
 
   const scopedPlans = useMemo(
     () => plans
-      .filter(plan => isPlanInScope(plan.createdAtUtc, scope))
+      .filter(plan => serverPaged || isPlanInScope(plan.createdAtUtc, scope))
       .map(plan => ({
         ...plan,
         planNoDisplay: formatPlanNumber(plan.planNumber, plan.planNumberYear),
         addressDisplay: [plan.neighborhood, plan.street].filter(Boolean).join(' '),
         statusLabel: plan.status === 'Cancelled' ? t('edevletActivityPlans.detail.cancelled', 'Pasif') : t('edevletActivityPlans.detail.active', 'Aktif'),
       })),
-    [plans, scope, t],
+    [plans, scope, t, serverPaged],
   )
 
   const visiblePlans = useMemo(() => {
+    if (serverPaged) return scopedPlans
     let result = scopedPlans
     if (filterFrom || filterTo) {
       result = result.filter(plan => {
@@ -159,11 +167,11 @@ export function EDevletActivityPlansListPage() {
       result = result.filter(plan => matchesAddressSearch(addressSearch, plan.neighborhood, plan.street, null))
     }
     return result
-  }, [addressSearch, scopedPlans, filterFrom, filterTo, searchText])
+  }, [addressSearch, scopedPlans, filterFrom, filterTo, searchText, serverPaged])
 
   const columnFilteredPlans = useMemo(
-    () => visiblePlans.filter(plan => planMatchesFilters(plan, getColumnValue)),
-    [visiblePlans, planMatchesFilters, getColumnValue],
+    () => serverPaged ? visiblePlans : visiblePlans.filter(plan => planMatchesFilters(plan, getColumnValue)),
+    [visiblePlans, planMatchesFilters, getColumnValue, serverPaged],
   )
 
   const sortedPlans = useMemo(
@@ -172,8 +180,8 @@ export function EDevletActivityPlansListPage() {
   )
 
   const paginatedPlans = useMemo(
-    () => sortedPlans.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    [sortedPlans, currentPage, pageSize],
+    () => serverPaged ? sortedPlans : sortedPlans.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [sortedPlans, currentPage, pageSize, serverPaged],
   )
 
   useEffect(() => {
@@ -335,7 +343,7 @@ export function EDevletActivityPlansListPage() {
             </table>
           </div>
           <TablePagination
-            totalCount={sortedPlans.length}
+            totalCount={serverPaged ? (serverTotalCount ?? 0) : sortedPlans.length}
             pageSize={pageSize}
             currentPage={currentPage}
             onPageSizeChange={setPageSize}

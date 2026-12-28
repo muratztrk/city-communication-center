@@ -102,6 +102,7 @@ import type {
   RequestTag,
 } from '../types/platform'
 import { API_BASE } from './config'
+import { appendGridQuery, unwrapGridResponse, type GridFetchResult, type GridQuery } from './gridPaging'
 import { ensureOk, fetchWithCredentials, getAuthHeaders, getErrorMessage, getErrorMessageFromText } from './http'
 
 /** iOS Safari: <input type="file"> File referansı await sonrası geçersizleşebilir — hemen snapshot. */
@@ -308,7 +309,7 @@ export const api = {
     return response.json() as Promise<DashboardChartResponse>
   },
 
-  async getDashboardEDevletPlans(departmentId: string, from?: string, to?: string): Promise<{
+  async getDashboardEDevletPlans(departmentId: string, from?: string, to?: string, grid?: GridQuery): Promise<{
     departmentName: string
     rows: Array<{
       planId: string
@@ -322,10 +323,12 @@ export const api = {
       status: string
       createdByDisplayName: string | null
     }>
+    totalCount?: number
   }> {
     const params = new URLSearchParams({ departmentId })
     if (from) params.set('from', from)
     if (to) params.set('to', to)
+    appendGridQuery(params, grid)
     const response = await fetchWithCredentials(`${API_BASE}/reports/dashboard-edevlet-plans?${params.toString()}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.dashboardLoadFailed'))
     return response.json()
@@ -376,6 +379,34 @@ export const api = {
     return response.json() as Promise<DashboardChartDrilldownResponse>
   },
 
+  async getDashboardChartDrilldownGrid(
+    chartKey: string,
+    sliceKey: string,
+    from?: string,
+    to?: string,
+    requestTagStatus?: string,
+    overdueOnly?: boolean,
+    includeNonCitizenRequests?: boolean,
+    reporterOverview?: boolean,
+    grid?: GridQuery,
+  ): Promise<DashboardChartDrilldownResponse> {
+    const params = new URLSearchParams()
+    params.set('chartKey', chartKey)
+    params.set('sliceKey', sliceKey)
+    if (from) params.set('from', from)
+    if (to) params.set('to', to)
+    if (requestTagStatus) params.set('requestTagStatus', requestTagStatus)
+    if (overdueOnly) params.set('overdueOnly', 'true')
+    if (includeNonCitizenRequests) params.set('includeNonCitizenRequests', 'true')
+    if (reporterOverview) params.set('reporterOverview', 'true')
+    appendGridQuery(params, grid)
+    const response = await fetchWithCredentials(`${API_BASE}/reports/dashboard-chart-drilldown?${params}`, {
+      headers: await getAuthHeaders(),
+    })
+    await ensureOk(response, i18n.t('errors.dashboardLoadFailed'))
+    return response.json() as Promise<DashboardChartDrilldownResponse>
+  },
+
   async getCitizenChannelChart(from?: string, to?: string, overdueOnly?: boolean, reporterOverview?: boolean): Promise<DashboardChartResponse> {
     const params = new URLSearchParams()
     if (from) params.set('from', from)
@@ -411,10 +442,18 @@ export const api = {
     return response.json() as Promise<CitizenDashboardMapPinsResponse>
   },
 
-  async getDepartments(): Promise<Department[]> {
-    const response = await fetchWithCredentials(`${API_BASE}/departments`, { headers: await getAuthHeaders() })
+  async getDepartments(grid?: GridQuery): Promise<Department[]> {
+    const result = await this.getDepartmentsGrid(grid)
+    return result.items
+  },
+
+  async getDepartmentsGrid(grid?: GridQuery): Promise<GridFetchResult<Department>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/departments${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.departmentsLoadFailed'))
-    return response.json() as Promise<Department[]>
+    return unwrapGridResponse<Department>(await response.json())
   },
 
   async createDepartment(payload: {
@@ -471,10 +510,18 @@ export const api = {
     await ensureOk(response, i18n.t('errors.departmentDeleteFailed'))
   },
 
-  async getUsers(): Promise<User[]> {
-    const response = await fetchWithCredentials(`${API_BASE}/users`, { headers: await getAuthHeaders() })
+  async getUsers(grid?: GridQuery): Promise<User[]> {
+    const result = await this.getUsersGrid(grid)
+    return result.items
+  },
+
+  async getUsersGrid(grid?: GridQuery): Promise<GridFetchResult<User>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/users${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.usersLoadFailed'))
-    return response.json() as Promise<User[]>
+    return unwrapGridResponse<User>(await response.json())
   },
 
   async getUserManagementContext(): Promise<UserManagementContext> {
@@ -1166,17 +1213,23 @@ export const api = {
     await ensureOk(response, i18n.t('errors.internalMessagesSettingsSaveFailed', 'Kurum içi mesaj ayarları kaydedilemedi.'))
   },
 
-  async getTasks(scope?: TaskListScope): Promise<Task[]> {
+  async getTasks(scope?: TaskListScope, grid?: GridQuery): Promise<Task[]> {
+    const result = await this.getTasksGrid(scope, grid)
+    return result.items
+  },
+
+  async getTasksGrid(scope?: TaskListScope, grid?: GridQuery): Promise<GridFetchResult<Task>> {
     const params = new URLSearchParams()
 
     if (scope) {
       params.set('scope', scope)
     }
+    appendGridQuery(params, grid)
 
     const suffix = params.toString()
     const response = await fetchWithCredentials(`${API_BASE}/tasks${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.tasksLoadFailed'))
-    return response.json() as Promise<Task[]>
+    return unwrapGridResponse<Task>(await response.json())
   },
 
   async getTaskById(taskId: string): Promise<TaskDetail> {
@@ -1371,15 +1424,57 @@ export const api = {
   },
 
   // Jobs
-  async getJobs(scope?: JobListScope, departmentId?: string | null, requestType?: string | null): Promise<JobSummary[]> {
+  async getJobs(scope?: JobListScope, departmentId?: string | null, requestType?: string | null, grid?: GridQuery): Promise<JobSummary[]> {
+    const result = await this.getJobsGrid(scope, departmentId, requestType, grid)
+    return result.items
+  },
+
+  async getJobsGrid(scope?: JobListScope, departmentId?: string | null, requestType?: string | null, grid?: GridQuery): Promise<GridFetchResult<JobSummary>> {
     const params = new URLSearchParams()
     if (scope) params.set('scope', scope)
     if (departmentId) params.set('departmentId', departmentId)
     if (requestType) params.set('requestType', requestType)
+    appendGridQuery(params, grid)
     const suffix = params.toString()
     const response = await fetchWithCredentials(`${API_BASE}/jobs${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.jobsLoadFailed', 'Failed to load jobs'))
-    return response.json() as Promise<JobSummary[]>
+    return unwrapGridResponse<JobSummary>(await response.json())
+  },
+
+  async getIncomingRequestsGrid(grid?: GridQuery): Promise<GridFetchResult<import('../types/platform').IncomingRequestGridRow>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/jobs/incoming-grid${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
+    await ensureOk(response, i18n.t('errors.jobsLoadFailed', 'Failed to load jobs'))
+    return unwrapGridResponse(await response.json())
+  },
+
+  async getCitizenRequestsGrid(grid?: GridQuery): Promise<GridFetchResult<SocialMessage>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/jobs/citizen-requests-grid${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
+    await ensureOk(response, i18n.t('errors.socialMessagesLoadFailed'))
+    return unwrapGridResponse<SocialMessage>(await response.json())
+  },
+
+  async getReturnedCitizenRequestsGrid(grid?: GridQuery): Promise<GridFetchResult<import('../types/platform').ReturnedCitizenRequestGridRow>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/jobs/returned-grid${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
+    await ensureOk(response, i18n.t('errors.jobsLoadFailed', 'Failed to load jobs'))
+    return unwrapGridResponse(await response.json())
+  },
+
+  async getWallboardGrid(grid?: GridQuery): Promise<GridFetchResult<import('../types/platform').WallboardGridRow>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/jobs/wallboard-grid${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
+    await ensureOk(response, i18n.t('errors.jobsLoadFailed', 'Failed to load jobs'))
+    return unwrapGridResponse(await response.json())
   },
 
   async getJobById(jobId: string): Promise<JobDetail> {
@@ -1535,10 +1630,18 @@ export const api = {
     await ensureOk(response, i18n.t('errors.jobUpdateFailed', 'Failed to update job'))
   },
 
-  async getSocialMessages(): Promise<SocialMessage[]> {
-    const response = await fetchWithCredentials(`${API_BASE}/social/messages`, { headers: await getAuthHeaders() })
+  async getSocialMessages(grid?: GridQuery): Promise<SocialMessage[]> {
+    const result = await this.getSocialMessagesGrid(grid)
+    return result.items
+  },
+
+  async getSocialMessagesGrid(grid?: GridQuery): Promise<GridFetchResult<SocialMessage>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/social/messages${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.socialMessagesLoadFailed'))
-    return response.json() as Promise<SocialMessage[]>
+    return unwrapGridResponse<SocialMessage>(await response.json())
   },
 
   async getSocialMessageById(socialMessageId: string): Promise<SocialMessage> {
@@ -1760,16 +1863,22 @@ export const api = {
     return `${API_BASE}/social/messages/${socialMessageId}/conversation/media/${entryId}`
   },
 
-  async getCitizenConversations(options?: { whatsAppOnly?: boolean }): Promise<CitizenConversationSummary[]> {
+  async getCitizenConversations(options?: { whatsAppOnly?: boolean; grid?: GridQuery }): Promise<CitizenConversationSummary[]> {
+    const result = await this.getCitizenConversationsGrid(options)
+    return result.items
+  },
+
+  async getCitizenConversationsGrid(options?: { whatsAppOnly?: boolean; grid?: GridQuery }): Promise<GridFetchResult<CitizenConversationSummary>> {
     const params = new URLSearchParams()
     if (options?.whatsAppOnly) params.set('whatsAppOnly', 'true')
+    appendGridQuery(params, options?.grid)
     const query = params.toString()
     const response = await fetchWithCredentials(
       `${API_BASE}/citizen-conversations${query ? `?${query}` : ''}`,
       { headers: await getAuthHeaders() },
     )
     await ensureOk(response, i18n.t('errors.socialMessagesLoadFailed'))
-    return response.json() as Promise<CitizenConversationSummary[]>
+    return unwrapGridResponse<CitizenConversationSummary>(await response.json())
   },
 
   async getCitizenConversationDetail(conversationId: string): Promise<CitizenConversationDetail> {
@@ -1868,10 +1977,18 @@ export const api = {
     await ensureOk(response, i18n.t('errors.socialRouteFailed'))
   },
 
-  async getInternalConversations(): Promise<InternalConversationSummary[]> {
-    const response = await fetchWithCredentials(`${API_BASE}/internal-messages/conversations`, { headers: await getAuthHeaders() })
+  async getInternalConversations(grid?: GridQuery): Promise<InternalConversationSummary[]> {
+    const result = await this.getInternalConversationsGrid(grid)
+    return result.items
+  },
+
+  async getInternalConversationsGrid(grid?: GridQuery): Promise<GridFetchResult<InternalConversationSummary>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/internal-messages/conversations${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.internalMessagesLoadFailed', 'Kurum içi mesajlar yüklenemedi.'))
-    return response.json() as Promise<InternalConversationSummary[]>
+    return unwrapGridResponse<InternalConversationSummary>(await response.json())
   },
 
   async getInternalConversationWithUser(otherUserId: string): Promise<InternalConversationDetail> {
@@ -2033,29 +2150,44 @@ export const api = {
     await ensureOk(response, i18n.t('errors.genericDeleteFailed', 'Silinemedi.'))
   },
 
-  async getWhatsAppMessageApprovalLogs(kind: 'all' | 'waitingReplied' | 'pendingApprovalCleared' | 'messageRelayed' | 'reviewRequested' | 'requestCreated' = 'all'): Promise<WhatsAppMessageApprovalLogItem[]> {
+  async getWhatsAppMessageApprovalLogs(kind: 'all' | 'waitingReplied' | 'pendingApprovalCleared' | 'messageRelayed' | 'reviewRequested' | 'requestCreated' = 'all', grid?: GridQuery): Promise<WhatsAppMessageApprovalLogItem[]> {
+    const result = await this.getWhatsAppMessageApprovalLogsGrid(kind, grid)
+    return result.items
+  },
+
+  async getWhatsAppMessageApprovalLogsGrid(kind: 'all' | 'waitingReplied' | 'pendingApprovalCleared' | 'messageRelayed' | 'reviewRequested' | 'requestCreated' = 'all', grid?: GridQuery): Promise<GridFetchResult<WhatsAppMessageApprovalLogItem>> {
     const search = new URLSearchParams()
     if (kind !== 'all') search.set('kind', kind)
+    appendGridQuery(search, grid)
     const query = search.toString()
     const response = await fetchWithCredentials(
       `${API_BASE}/citizen-conversations/message-approval-logs${query ? `?${query}` : ''}`,
       { headers: await getAuthHeaders() },
     )
     await ensureOk(response, i18n.t('errors.genericLoadFailed', 'Veriler yüklenemedi.'))
-    return response.json() as Promise<WhatsAppMessageApprovalLogItem[]>
+    return unwrapGridResponse<WhatsAppMessageApprovalLogItem>(await response.json())
   },
 
-  async getAuditLogs(): Promise<AuditLog[]> {
-    const response = await fetchWithCredentials(`${API_BASE}/admin/audit-logs`, { headers: await getAuthHeaders() })
+  async getAuditLogs(grid?: GridQuery): Promise<AuditLog[]> {
+    const result = await this.getAuditLogsGrid(grid)
+    return result.items
+  },
+
+  async getAuditLogsGrid(grid?: GridQuery): Promise<GridFetchResult<AuditLog>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/admin/audit-logs${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.auditLoadFailed'))
-    return response.json() as Promise<AuditLog[]>
+    return unwrapGridResponse<AuditLog>(await response.json())
   },
 
-  async getSmsOutboundLogs(params?: { fromUtc?: string; toUtc?: string; kind?: string }): Promise<SmsOutboundLogsResponse> {
+  async getSmsOutboundLogs(params?: { fromUtc?: string; toUtc?: string; kind?: string; grid?: GridQuery }): Promise<SmsOutboundLogsResponse> {
     const search = new URLSearchParams()
     if (params?.fromUtc) search.set('fromUtc', params.fromUtc)
     if (params?.toUtc) search.set('toUtc', params.toUtc)
     if (params?.kind) search.set('kind', params.kind)
+    appendGridQuery(search, params?.grid)
     const query = search.toString()
     const response = await fetchWithCredentials(
       `${API_BASE}/admin/sms-outbound-logs${query ? `?${query}` : ''}`,
@@ -2065,11 +2197,12 @@ export const api = {
     return response.json() as Promise<SmsOutboundLogsResponse>
   },
 
-  async getMailOutboundLogs(params?: { fromUtc?: string; toUtc?: string; kind?: string }): Promise<MailOutboundLogsResponse> {
+  async getMailOutboundLogs(params?: { fromUtc?: string; toUtc?: string; kind?: string; grid?: GridQuery }): Promise<MailOutboundLogsResponse> {
     const search = new URLSearchParams()
     if (params?.fromUtc) search.set('fromUtc', params.fromUtc)
     if (params?.toUtc) search.set('toUtc', params.toUtc)
     if (params?.kind) search.set('kind', params.kind)
+    appendGridQuery(search, params?.grid)
     const query = search.toString()
     const response = await fetchWithCredentials(
       `${API_BASE}/admin/mail-outbound-logs${query ? `?${query}` : ''}`,
@@ -2202,10 +2335,18 @@ export const api = {
     return response.json() as Promise<number>
   },
 
-  async getNotifications(): Promise<AppNotification[]> {
-    const response = await fetchWithCredentials(`${API_BASE}/notifications`, { headers: await getAuthHeaders() })
+  async getNotifications(grid?: GridQuery): Promise<AppNotification[]> {
+    const result = await this.getNotificationsGrid(grid)
+    return result.items
+  },
+
+  async getNotificationsGrid(grid?: GridQuery): Promise<GridFetchResult<AppNotification>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/notifications${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, 'Failed to load notifications')
-    return response.json() as Promise<AppNotification[]>
+    return unwrapGridResponse<AppNotification>(await response.json())
   },
 
   async submitSupportRequest(
@@ -2233,17 +2374,36 @@ export const api = {
     return body.supportRequestId
   },
 
-  async getSupportRequests(): Promise<SupportRequest[]> {
-    const response = await fetchWithCredentials(`${API_BASE}/support-requests`, { headers: await getAuthHeaders() })
-    await ensureOk(response, i18n.t('errors.supportRequestsLoadFailed', 'Destek talepleri alınamadı'))
-    return response.json() as Promise<SupportRequest[]>
+  async getSupportRequests(grid?: GridQuery): Promise<SupportRequest[]> {
+    const result = await this.getSupportRequestsGrid(grid)
+    return result.items
   },
 
-  async getMySupportRequests(): Promise<MySupportRequest[]> {
-    const response = await fetchWithCredentials(`${API_BASE}/support-requests/mine`, { headers: await getAuthHeaders() })
+  async getSupportRequestsGrid(grid?: GridQuery): Promise<GridFetchResult<SupportRequest>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/support-requests${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.supportRequestsLoadFailed', 'Destek talepleri alınamadı'))
-    const rows = await response.json() as MySupportRequest[]
-    return rows.map(row => ({ ...row, attachments: row.attachments ?? [] }))
+    return unwrapGridResponse<SupportRequest>(await response.json())
+  },
+
+  async getMySupportRequests(grid?: GridQuery): Promise<MySupportRequest[]> {
+    const result = await this.getMySupportRequestsGrid(grid)
+    return result.items
+  },
+
+  async getMySupportRequestsGrid(grid?: GridQuery): Promise<GridFetchResult<MySupportRequest>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/support-requests/mine${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
+    await ensureOk(response, i18n.t('errors.supportRequestsLoadFailed', 'Destek talepleri alınamadı'))
+    const result = unwrapGridResponse<MySupportRequest>(await response.json())
+    return {
+      ...result,
+      items: result.items.map(row => ({ ...row, attachments: row.attachments ?? [] })),
+    }
   },
 
   async confirmSupportRequestResolved(supportRequestId: string): Promise<void> {
@@ -2397,7 +2557,7 @@ export const api = {
     await ensureOk(response, i18n.t('errors.edevletDailyPlanCreateFailed', 'Faaliyet planı kaydedilemedi.'))
   },
 
-  async getEDevletDailyActivityPlans(): Promise<Array<{
+  async getEDevletDailyActivityPlans(grid?: GridQuery): Promise<Array<{
     planId: string
     planNumber: number | null
     planNumberYear: number | null
@@ -2408,19 +2568,27 @@ export const api = {
     description: string
     status: string
   }>> {
-    const response = await fetchWithCredentials(`${API_BASE}/edevlet/daily-plans`, { headers: await getAuthHeaders() })
+    const result = await this.getEDevletDailyActivityPlansGrid(grid)
+    return result.items
+  },
+
+  async getEDevletDailyActivityPlansGrid(grid?: GridQuery): Promise<GridFetchResult<{
+    planId: string
+    planNumber: number | null
+    planNumberYear: number | null
+    createdAtUtc: string
+    activityTypeName: string
+    neighborhood: string | null
+    street: string | null
+    description: string
+    status: string
+  }>> {
+    const params = new URLSearchParams()
+    appendGridQuery(params, grid)
+    const suffix = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/edevlet/daily-plans${suffix ? `?${suffix}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.edevletDailyPlansLoadFailed', 'Faaliyet planları yüklenemedi.'))
-    return response.json() as Promise<Array<{
-      planId: string
-      planNumber: number | null
-      planNumberYear: number | null
-      createdAtUtc: string
-      activityTypeName: string
-      neighborhood: string | null
-      street: string | null
-      description: string
-      status: string
-    }>>
+    return unwrapGridResponse(await response.json())
   },
 
   async getEDevletDailyActivityPlan(planId: string): Promise<{
@@ -2504,11 +2672,19 @@ export const api = {
     return response.json()
   },
 
-  async getEDevletBasvurular(status?: string): Promise<EDevletBasvuruSummary[]> {
-    const query = status ? `?status=${encodeURIComponent(status)}` : ''
-    const response = await fetchWithCredentials(`${API_BASE}/edevlet/basvurular${query}`, { headers: await getAuthHeaders() })
+  async getEDevletBasvurular(status?: string, grid?: GridQuery): Promise<EDevletBasvuruSummary[]> {
+    const result = await this.getEDevletBasvurularGrid(status, grid)
+    return result.items
+  },
+
+  async getEDevletBasvurularGrid(status?: string, grid?: GridQuery): Promise<GridFetchResult<EDevletBasvuruSummary>> {
+    const params = new URLSearchParams()
+    if (status) params.set('status', status)
+    appendGridQuery(params, grid)
+    const query = params.toString()
+    const response = await fetchWithCredentials(`${API_BASE}/edevlet/basvurular${query ? `?${query}` : ''}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.edevletBasvurularLoadFailed', 'e-Devlet başvuruları yüklenemedi.'))
-    return response.json()
+    return unwrapGridResponse<EDevletBasvuruSummary>(await response.json())
   },
 
   async rejectEDevletBasvuru(basvuruId: string): Promise<void> {
@@ -2548,14 +2724,25 @@ export const api = {
   async getCitizenMessageApprovals(
     scope?: 'to-send' | 'sent' | 'all',
     channel?: 'whatsapp' | 'phone' | 'edevlet',
+    grid?: GridQuery,
   ): Promise<CitizenMessageApprovalRow[]> {
+    const result = await this.getCitizenMessageApprovalsGrid(scope, channel, grid)
+    return result.items
+  },
+
+  async getCitizenMessageApprovalsGrid(
+    scope?: 'to-send' | 'sent' | 'all',
+    channel?: 'whatsapp' | 'phone' | 'edevlet',
+    grid?: GridQuery,
+  ): Promise<GridFetchResult<CitizenMessageApprovalRow>> {
     const params = new URLSearchParams()
     if (scope) params.set('scope', scope)
     if (channel) params.set('channel', channel)
+    appendGridQuery(params, grid)
     const query = params.size > 0 ? `?${params.toString()}` : ''
     const response = await fetchWithCredentials(`${API_BASE}/citizen-message-approvals${query}`, { headers: await getAuthHeaders() })
     await ensureOk(response, i18n.t('errors.citizenMessageApprovalsLoadFailed', 'Vatandaşa gönderilecek mesajlar yüklenemedi.'))
-    return response.json()
+    return unwrapGridResponse<CitizenMessageApprovalRow>(await response.json())
   },
 
   async editCitizenMessageApprovalNote(jobId: string, note: string): Promise<void> {

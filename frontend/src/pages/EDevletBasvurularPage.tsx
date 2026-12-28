@@ -30,6 +30,7 @@ import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { TablePagination } from '../components/ui/table-pagination'
 import { useAuth } from '../context/AuthContext'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
 import type { Department, EDevletBasvuruDetail, EDevletBasvuruSummary } from '../types/platform'
 import { matchesAddressSearch } from '../utils/bannerSearch'
@@ -278,13 +279,19 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
 
   const { sortKey, sortDir, toggleSort: _toggleSort, sortItems } = useSortable()
   const { filters, setFilter, clearFilters, matchesFilters, hasActiveFilters: hasActiveColumnFilters } = useColumnFilters()
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
 
   const loadRows = useCallback(async () => {
+    if (trustedNetwork === null) return
     setLoading(true)
     setError(null)
     try {
       const [basvurular, deptList] = await Promise.all([
-        api.getEDevletBasvurular(),
+        loadGrid(
+          () => api.getEDevletBasvurular(),
+          grid => api.getEDevletBasvurularGrid(undefined, grid),
+          { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir, from: filterFrom, to: filterTo, addressSearch, view: scope },
+        ),
         api.getDepartments(),
       ])
       setRows(basvurular)
@@ -294,7 +301,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [t, trustedNetwork, loadGrid, currentPage, pageSize, searchText, filters, sortKey, sortDir, filterFrom, filterTo, addressSearch, scope])
 
   useEffect(() => {
     void loadRows()
@@ -315,17 +322,18 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
 
   const scopedRows = useMemo(
     () => rows
-      .filter(row => isInScope(scope, row))
+      .filter(row => serverPaged || isInScope(scope, row))
       .map(row => ({
         ...row,
         citizenName: toTitleCaseTr(`${row.citizenFirstName} ${row.citizenLastName}`.trim()),
         citizenRequestNo: citizenRequestNo(row),
         requestTitle: requestTitleOf(row),
       })),
-    [rows, scope],
+    [rows, scope, serverPaged],
   )
 
   const visibleRows = useMemo(() => {
+    if (serverPaged) return scopedRows
     let result = scopedRows
     if (filterFrom || filterTo) {
       result = result.filter(row => {
@@ -356,11 +364,11 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
       result = result.filter(row => matchesAddressSearch(addressSearch, row.mahalleAdi, row.sokakCaddeAdi, row.disKapiNo))
     }
     return result
-  }, [addressSearch, scopedRows, filterFrom, filterTo, searchText])
+  }, [addressSearch, scopedRows, filterFrom, filterTo, searchText, serverPaged])
 
   const columnFilteredRows = useMemo(
-    () => visibleRows.filter(row => matchesFilters(row, getColumnValue)),
-    [visibleRows, matchesFilters, getColumnValue],
+    () => serverPaged ? visibleRows : visibleRows.filter(row => matchesFilters(row, getColumnValue)),
+    [visibleRows, matchesFilters, getColumnValue, serverPaged],
   )
 
   const sortedRows = useMemo(
@@ -369,8 +377,8 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
   )
 
   const paginatedRows = useMemo(
-    () => sortedRows.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    [sortedRows, currentPage, pageSize],
+    () => serverPaged ? sortedRows : sortedRows.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [sortedRows, currentPage, pageSize, serverPaged],
   )
 
   useEffect(() => {
@@ -664,7 +672,7 @@ export function EDevletBasvurularPage({ popupBasvuruId = null, onPopupClose }: {
             </table>
           </div>
           <TablePagination
-            totalCount={sortedRows.length}
+            totalCount={serverPaged ? (serverTotalCount ?? 0) : sortedRows.length}
             pageSize={pageSize}
             currentPage={currentPage}
             onPageSizeChange={setPageSize}

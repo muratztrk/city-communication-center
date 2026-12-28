@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.EDevlet;
 
 namespace CityCommunicationCenter.Api.Controllers.V1;
@@ -20,12 +21,12 @@ public sealed class EDevletBasvuruController : ApiControllerBase
 
     [HttpGet]
     [ProducesResponseType<IEnumerable<EDevletBasvuruSummaryResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<EDevletBasvuruSummaryResponse>>> GetBasvurular(
+    public async Task<IActionResult> GetBasvurular(
         [FromQuery] string? status,
         CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetEDevletBasvurularQuery(status), cancellationToken);
-        return Ok(response);
+        return await OkListOrGridAsync(response, cancellationToken, applyView: GridListPager.ApplyEDevletBasvuruScope);
     }
 
     [HttpGet("{basvuruId:guid}")]

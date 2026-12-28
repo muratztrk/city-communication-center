@@ -30,7 +30,7 @@ function isCreatedToday(value: string | null | undefined): boolean {
     && created.getMonth() === now.getMonth()
     && created.getDate() === now.getDate()
 }
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSortable } from '../hooks/useSortable'
 import { FilterableTh } from '../components/ui/FilterableTh'
@@ -39,6 +39,8 @@ import { EmptyCell } from '../components/ui/EmptyCell'
 import { StatusPill } from '../components/ui/status-pill'
 import { GridStatusLabel } from '../components/ui/GridStatusLabel'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
+import type { IncomingRequestGridRow } from '../types/platform'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -502,6 +504,9 @@ export function IncomingRequestsPage() {
   const [activeDeptId, setActiveDeptIdState] = useState(() => getActiveDepartmentId())
   const [tasks, setTasks] = useState<Task[]>([])
   const [jobs, setJobs] = useState<JobSummary[]>([])
+  const [serverRows, setServerRows] = useState<IncomingRequestGridRow[]>([])
+  const { trustedNetwork, serverPaged, serverTotalCount, serverChipCounts, loadGrid } = useServerPagedGrid()
+  const incomingGridStateRef = useRef({ filters: {} as Record<string, string>, sortKey: null as string | null, sortDir: null as string | null })
   const [users, setUsers] = useState<User[]>([])
   const [socialMessages, setSocialMessages] = useState<SocialMessage[]>([])
   const [loading, setLoading] = useState(true)
@@ -570,19 +575,42 @@ export function IncomingRequestsPage() {
 
   useEffect(() => {
     let cancelled = false
+    if (trustedNetwork === null) return
     setLoading(true)
     Promise.all([
-      api.getTasks('all'),
-      api.getJobs('my-department'),
+      trustedNetwork === false ? Promise.resolve([] as Task[]) : api.getTasks('all'),
+      trustedNetwork === false ? Promise.resolve([] as JobSummary[]) : api.getJobs('my-department'),
       api.getUsers(),
-      api.getSocialMessages(),
+      trustedNetwork === false ? Promise.resolve([] as SocialMessage[]) : api.getSocialMessages(),
+      trustedNetwork === false
+        ? loadGrid(
+          async () => [] as IncomingRequestGridRow[],
+          grid => api.getIncomingRequestsGrid(grid),
+          {
+            page: incomingPage,
+            pageSize: incomingPageSize,
+            search: searchText,
+            view: currentStatusFilter,
+            from: filterFrom,
+            to: filterTo,
+            addressSearch,
+            overdueOnly,
+            kind: currentKindFilter,
+            channel: channelFilter ?? undefined,
+            filters: incomingGridStateRef.current.filters,
+            sortKey: incomingGridStateRef.current.sortKey,
+            sortDir: incomingGridStateRef.current.sortDir,
+          },
+        )
+        : Promise.resolve([] as IncomingRequestGridRow[]),
     ])
-      .then(([taskList, jobList, userList, socialList]) => {
+      .then(([taskList, jobList, userList, socialList, incomingRows]) => {
         if (cancelled) return
         setTasks(taskList)
         setJobs(jobList)
         setUsers(userList)
         setSocialMessages(socialList)
+        setServerRows(incomingRows)
         const currentDeptId = getActiveDepartmentId() ?? user?.departmentId
         // Personel listesi + Vatandaş Talep Operatörü + atamayı yapan yöneticinin kendisi
         // (görevi kendine atayabilsin). Operator rolü kendi talebini görev olarak alabilmeli (card #1086).
@@ -593,10 +621,34 @@ export function IncomingRequestsPage() {
       .finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [t, activeDeptId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t, activeDeptId, trustedNetwork, incomingPage, incomingPageSize, searchText, currentStatusFilter, filterFrom, filterTo, addressSearch, overdueOnly, currentKindFilter, channelFilter, loadGrid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const reload = useCallback(async () => {
     try {
+      if (trustedNetwork === false) {
+        const incomingRows = await loadGrid(
+          async () => [] as IncomingRequestGridRow[],
+          grid => api.getIncomingRequestsGrid(grid),
+          {
+            page: incomingPage,
+            pageSize: incomingPageSize,
+            search: searchText,
+            view: currentStatusFilter,
+            from: filterFrom,
+            to: filterTo,
+            addressSearch,
+            overdueOnly,
+            kind: currentKindFilter,
+            channel: channelFilter ?? undefined,
+            filters: incomingGridStateRef.current.filters,
+            sortKey: incomingGridStateRef.current.sortKey,
+            sortDir: incomingGridStateRef.current.sortDir,
+          },
+        )
+        setServerRows(incomingRows)
+        setError(null)
+        return
+      }
       const [taskList, jobList, socialList] = await Promise.all([
         api.getTasks('all'),
         api.getJobs('my-department'),
@@ -609,7 +661,7 @@ export function IncomingRequestsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
     }
-  }, [t])
+  }, [t, trustedNetwork, loadGrid, incomingPage, incomingPageSize, searchText, currentStatusFilter, filterFrom, filterTo, addressSearch, overdueOnly, currentKindFilter, channelFilter])
 
   // Birime gelen havuz birden fazla yönetici tarafından değiştirilebildiği için
   // kullanıcı sayfayı yenilemeden diğer kullanıcıların onay/atama işlemlerini görür.
@@ -620,6 +672,20 @@ export function IncomingRequestsPage() {
 
   const handleApproveOwner = (jobId: string) => {
     const job = jobs.find(item => item.jobId === jobId)
+    if (!job && serverPaged) {
+      void api.getJobById(jobId).then(detail => {
+        setStaffAssignModal({
+          jobId,
+          approvalType: 'owner',
+          selectedUserIds: [],
+          selfRequestedOwnerUserId: getSelfRequestedOwnerUserId(detail),
+          requiresProjectConfirmation: detail.isProjectCreatorRequested === true,
+          showProjectNotice: false,
+          projectDecision: null,
+        })
+      }).catch(() => undefined)
+      return
+    }
     setStaffAssignModal({
       jobId,
       approvalType: 'owner',
@@ -635,6 +701,20 @@ export function IncomingRequestsPage() {
   // just assign staff (create tasks), no approval call needed.
   const handleAssignStaff = (jobId: string) => {
     const job = jobs.find(item => item.jobId === jobId)
+    if (!job && serverPaged) {
+      void api.getJobById(jobId).then(detail => {
+        setStaffAssignModal({
+          jobId,
+          approvalType: 'assign',
+          selectedUserIds: [],
+          selfRequestedOwnerUserId: null,
+          requiresProjectConfirmation: false,
+          showProjectNotice: detail.isProject === true,
+          projectDecision: null,
+        })
+      }).catch(() => undefined)
+      return
+    }
     setStaffAssignModal({
       jobId,
       approvalType: 'assign',
@@ -648,6 +728,21 @@ export function IncomingRequestsPage() {
 
   const handleApproveTarget = (jobId: string, departmentId: string) => {
     const job = jobs.find(item => item.jobId === jobId)
+    if (!job && serverPaged) {
+      void api.getJobById(jobId).then(detail => {
+        setStaffAssignModal({
+          jobId,
+          approvalType: 'target',
+          targetDepartmentId: departmentId,
+          selectedUserIds: [],
+          selfRequestedOwnerUserId: getSelfRequestedOwnerUserId(detail),
+          requiresProjectConfirmation: false,
+          showProjectNotice: detail.isProject === true,
+          projectDecision: null,
+        })
+      }).catch(() => undefined)
+      return
+    }
     setStaffAssignModal({
       jobId,
       approvalType: 'target',
@@ -763,6 +858,7 @@ export function IncomingRequestsPage() {
   }, [socialMessages])
 
   const rows = useMemo(() => {
+    if (serverPaged) return serverRows as IncomingRequestRow[]
     const internalTasks = tasks.filter(task => task.jobRequestType === 'InternalUnit')
     const internalRows = internalTasks.map(toInternalRow)
     // jobIds that already have task rows — skip the job-level row for these
@@ -779,7 +875,7 @@ export function IncomingRequestsPage() {
       const bTime = b.createdAtUtc ? new Date(b.createdAtUtc).getTime() : 0
       return bTime - aTime
     })
-  }, [jobs, tasks, activeDeptId, socialByJobId, locale, users])
+  }, [jobs, tasks, activeDeptId, socialByJobId, locale, users, serverPaged, serverRows])
 
   // Bir satırın bir sütunundaki görünen metni döndürür; hem kolon filtreleri hem banner araması kullanır.
   const getColumnValue = useCallback((key: string, r: IncomingRequestRow): string => {
@@ -802,6 +898,7 @@ export function IncomingRequestsPage() {
   const SEARCH_COLUMN_KEYS = ['displayNumber', 'forwardReason', 'priority', 'departmentName', 'createdBy', 'title', 'taskOwnerDisplayName', 'status']
 
   const visibleRows = useMemo(() => {
+    if (serverPaged) return rows
     let result = rows
       .filter(row => matchesStatusFilter(row, currentStatusFilter))
       .filter(row => matchesKindFilter(row, currentKindFilter))
@@ -841,6 +938,7 @@ export function IncomingRequestsPage() {
   }, [addressSearch, currentKindFilter, currentStatusFilter, isCitizenRequestManager, citizenOnly, channelFilter, overdueOnly, rows, filterFrom, filterTo, searchText, getColumnValue])
 
   const incomingOverdueCount = useMemo(() => {
+    if (serverPaged) return serverChipCounts?.overdue ?? 0
     let result = rows
       .filter(row => matchesStatusFilter(row, 'overdue'))
       .filter(row => matchesKindFilter(row, currentKindFilter))
@@ -851,9 +949,10 @@ export function IncomingRequestsPage() {
       result = result.filter(row => channelsMatch(row.sourceChannel, channelFilter))
     }
     return result.length
-  }, [rows, isCitizenRequestManager, citizenOnly, channelFilter, currentKindFilter])
+  }, [rows, isCitizenRequestManager, citizenOnly, channelFilter, currentKindFilter, serverPaged, serverChipCounts?.overdue])
 
   const incomingPlannedCount = useMemo(() => {
+    if (serverPaged) return serverChipCounts?.planned ?? 0
     let result = rows
       .filter(row => matchesStatusFilter(row, 'planned'))
       .filter(row => matchesKindFilter(row, currentKindFilter))
@@ -864,19 +963,44 @@ export function IncomingRequestsPage() {
       result = result.filter(row => channelsMatch(row.sourceChannel, channelFilter))
     }
     return result.length
-  }, [rows, isCitizenRequestManager, citizenOnly, channelFilter, currentKindFilter])
+  }, [rows, isCitizenRequestManager, citizenOnly, channelFilter, currentKindFilter, serverPaged, serverChipCounts?.planned])
 
   useEffect(() => { setIncomingPage(1) }, [filterFrom, filterTo, searchText, overdueOnly])
 
   const { sortKey: incomingSortKey, sortDir: incomingSortDir, toggleSort: _toggleIncomingSort, sortItems: sortIncoming } = useSortable()
   const { filters: incomingFilters, setFilter: setIncomingFilter, clearFilters: clearIncomingFilters, matchesFilters: incomingMatchesFilters, hasActiveFilters: hasActiveIncomingColumnFilters } = useColumnFilters()
+  const defaultIncomingSortKey = incomingSortKey
+    ? incomingSortKey
+    : currentStatusFilter === 'completed'
+      ? 'completedAtUtc'
+      : currentStatusFilter === 'cancelled'
+        ? 'updatedAtUtc'
+        : currentStatusFilter === 'planned'
+          ? 'plannedAtUtc'
+          : currentStatusFilter === 'approved'
+            ? 'approvedAtUtc'
+            : currentStatusFilter === 'in-progress'
+              ? 'updatedAtUtc'
+              : currentStatusFilter === 'pending-approval'
+                ? 'pendingApprovalSort'
+                : 'createdAtUtc'
+  incomingGridStateRef.current = {
+    filters: incomingFilters,
+    sortKey: defaultIncomingSortKey,
+    sortDir: incomingSortKey ? incomingSortDir : 'desc',
+  }
+  useEffect(() => {
+    if (trustedNetwork !== false) return
+    void reload()
+  }, [incomingFilters, incomingSortKey, incomingSortDir]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const columnFilteredRows = useMemo(
     // cancelReturnStatus'u satıra ekle ki sıralama (obj[sortKey]) çalışsın; filtre getColumnValue ile.
-    () => visibleRows
-      .map(row => ({ ...row, cancelReturnStatus: 'İptal' }))
-      .filter(row => incomingMatchesFilters(row, getColumnValue)),
-    [visibleRows, incomingMatchesFilters, getColumnValue],
+    () => {
+      const mapped = visibleRows.map(row => ({ ...row, cancelReturnStatus: 'İptal' }))
+      return serverPaged ? mapped : mapped.filter(row => incomingMatchesFilters(row, getColumnValue))
+    },
+    [visibleRows, incomingMatchesFilters, getColumnValue, serverPaged],
   )
 
   useEffect(() => { setIncomingPage(1) }, [incomingFilters])
@@ -926,9 +1050,10 @@ export function IncomingRequestsPage() {
           (a, b) => getPendingApprovalSortTime(b) - getPendingApprovalSortTime(a),
         )
       }
+      if (serverPaged) return sortIncoming(base)
       return sortIncoming(base).slice((incomingPage - 1) * incomingPageSize, incomingPage * incomingPageSize)
     },
-    [columnFilteredRows, incomingPage, incomingPageSize, sortIncoming, currentStatusFilter],
+    [columnFilteredRows, incomingPage, incomingPageSize, sortIncoming, currentStatusFilter, serverPaged],
   )
 
   const setStatusFilter = (filter: IncomingStatusFilter) => {
@@ -1325,7 +1450,7 @@ export function IncomingRequestsPage() {
             </table>
           </div>
           <TablePagination
-            totalCount={columnFilteredRows.length}
+            totalCount={serverPaged ? (serverTotalCount ?? 0) : columnFilteredRows.length}
             pageSize={incomingPageSize}
             currentPage={incomingPage}
             onPageSizeChange={setIncomingPageSize}

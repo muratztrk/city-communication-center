@@ -60,6 +60,42 @@ export interface DashboardChartDrilldownRow {
 
 export interface DashboardChartDrilldownResponse {
   rows: DashboardChartDrilldownRow[];
+  totalCount?: number;
+}
+
+export interface ReturnedCitizenRequestGridRow {
+  jobId: string
+  displayNumber: string
+  citizenName: string
+  citizenPhone: string
+  title: string
+  returnDateUtc: string | null
+  destinationName: string
+  forwardedDepartmentName: string
+  forwardNote: string
+  returnedReason: string
+  forwarded: boolean
+  channel?: string | null
+  neighborhood?: string | null
+  street?: string | null
+  streetNo?: string | null
+}
+
+export interface WallboardGridRow {
+  id: string
+  title: string
+  source: 'internal' | 'external' | 'citizen'
+  priority: string | null
+  dueDateUtc: string | null
+  createdAtUtc: string | null
+  jobNumber: string | null
+  requestNo: string | null
+  taskNumber: string | null
+  requestLocation: string | null
+  requestCreator: string | null
+  sourceChannel: string | null
+  taskOwner: string | null
+  isReporterRequest: boolean
 }
 
 export interface CitizenDashboardMapPin {
@@ -587,6 +623,19 @@ export interface SocialMessage {
   dueDateUtc?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  neighborhood?: string | null;
+  street?: string | null;
+  streetNo?: string | null;
+  jobStatus?: string | null;
+  jobCompletedAtUtc?: string | null;
+  jobUpdatedAtUtc?: string | null;
+  jobCreatedAtUtc?: string | null;
+  plannedAtUtc?: string | null;
+  taskCount?: number | null;
+  citizenTerminalMessageReleasedAtUtc?: string | null;
+  cancelledByRoleCode?: string | null;
+  hadOverdueDueDate?: boolean;
+  priority?: string | null;
   /** Mesaj bir WhatsApp vatandaş konuşmasına bağlıysa dolu gelir (detay yanıtı, card #1561). */
   citizenConversationId?: string | null;
 }
@@ -1526,4 +1575,41 @@ export interface AppNotification {
   titleTag?: string | null
   // titleTag "Vatandaş Talebi" olduğunda kaynak sosyal kanal — başlıkta kanal ikonu gösterilir (card #1846).
   titleTagChannel?: string | null
+}
+
+export interface IncomingRequestGridRow {
+  id: string
+  jobId: string
+  displayNumber: string
+  kind: 'internal' | 'external'
+  statusDomain: 'task' | 'job'
+  title: string
+  status: string
+  priority: string
+  departmentName: string | null
+  departmentId: string | null
+  createdBy: string | null
+  taskOwnerDisplayName: string | null
+  dueDateUtc: string | null
+  createdAtUtc: string | null
+  detailsPath: string
+  assignTargetDepartmentId: string | null
+  pendingTargetApprovalDepartmentId: string | null
+  approvedAtUtc: string | null
+  ownerApprovedAtUtc: string | null
+  completedAtUtc: string | null
+  updatedAtUtc: string | null
+  createdByRoleCode: string | null
+  sourceChannel?: string | null
+  isCitizenRequest?: boolean
+  plannedAtUtc?: string | null
+  neighborhood?: string | null
+  street?: string | null
+  streetNo?: string | null
+  taskCount?: number
+  targetApprovedAtUtc?: string | null
+  hasPendingExtraTimeRequest?: boolean
+  lastExtraTimeRequestDecision?: string | null
+  forwardReason?: string | null
+  forwardSourceDepartmentName?: string | null
 }

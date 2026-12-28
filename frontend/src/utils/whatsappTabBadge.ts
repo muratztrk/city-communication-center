@@ -13,7 +13,7 @@ function iconLinks(): HTMLLinkElement[] {
 
 function rememberOriginals() {
   if (originalTitle == null) {
-    originalTitle = document.title.replace(TITLE_COUNT_PREFIX, '').trim() || 'Tire İletişim Merkezi'
+    originalTitle = document.title.replace(TITLE_COUNT_PREFIX, '').trim() || 'İletişim Merkezi'
   }
   if (originalIconHref == null) {
     const current = iconLinks()[0]?.href
@@ -87,7 +87,7 @@ export function formatWhatsAppTabTitle(baseTitle: string, count: number): string
 
 export function applyWhatsAppTabBadge(count: number) {
   rememberOriginals()
-  const baseTitle = originalTitle ?? 'Tire İletişim Merkezi'
+  const baseTitle = originalTitle ?? 'İletişim Merkezi'
   const baseIcon = originalIconHref ?? `${window.location.origin}/favicon.png`
   document.title = formatWhatsAppTabTitle(baseTitle, count)
 

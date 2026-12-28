@@ -30,6 +30,7 @@ import { WhatsAppConversationModal } from './WhatsAppConversationModal'
 import { printHtmlDocument } from '../utils/printDocument'
 import { printJobDetail } from '../pages/JobsPage'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
 import { useAuth } from '../context/AuthContext'
 import { canShowCitizenWhatsAppConversation } from '../utils/citizenRequests'
@@ -366,6 +367,8 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
   const { user } = useAuth()
   const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
   const { filters, setFilter, matchesFilters, clearFilters, hasActiveFilters } = useColumnFilters()
+  const { trustedNetwork, serverPaged } = useServerPagedGrid()
+  const [serverTotalCount, setServerTotalCount] = useState<number | null>(null)
   const terminalDateHeader = rows ? resolveTerminalDateHeader(rows, t) : null
   const hideDueDateColumn = HIDE_DUE_DATE_CHART_KEYS.has(chartKey)
   const useTaleplerimStatusStyle = TALEPLERIM_STATUS_STYLE_CHART_KEYS.has(chartKey)
@@ -442,6 +445,7 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
 
   const visibleRows = useMemo(() => {
     if (!rows) return []
+    if (serverPaged) return rows
     const filtered = rows.filter(row => {
       if (rowSearch?.trim() && !drilldownRowMatchesCitizenSearch(row, rowSearch)) return false
       return matchesFilters(row, (key, item) => {
@@ -499,16 +503,31 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
         ? (row.departmentName ?? '').trim()
         : (row.departmentName ?? row.neighborhood ?? '').trim(),
     })))
-  }, [locale, matchesFilters, mixedNeighborhoodDrilldown, rowSearch, rows, sortItems, sortKey, t])
+  }, [locale, matchesFilters, mixedNeighborhoodDrilldown, rowSearch, rows, sortItems, sortKey, t, serverPaged])
 
-  const maxPage = Math.max(1, Math.ceil(visibleRows.length / pageSize) || 1)
+  const totalCount = serverPaged ? (serverTotalCount ?? 0) : visibleRows.length
+  const maxPage = Math.max(1, Math.ceil(totalCount / pageSize) || 1)
   const safePage = Math.min(page, maxPage)
 
   useEffect(() => {
+    if (trustedNetwork === null) return
     let cancelled = false
-    api.getDashboardChartDrilldown(chartKey, sliceKey, from, to, requestTagStatus, overdueOnly, includeNonCitizenRequests, reporterOverview)
+    const load = trustedNetwork === false
+      ? api.getDashboardChartDrilldownGrid(chartKey, sliceKey, from, to, requestTagStatus, overdueOnly, includeNonCitizenRequests, reporterOverview, {
+        page,
+        pageSize,
+        search: rowSearch,
+        filters,
+        sortKey,
+        sortDir,
+      })
+      : api.getDashboardChartDrilldown(chartKey, sliceKey, from, to, requestTagStatus, overdueOnly, includeNonCitizenRequests, reporterOverview)
+    void load
       .then(response => {
-        if (!cancelled) setRows(response.rows)
+        if (!cancelled) {
+          setRows(response.rows)
+          setServerTotalCount(response.totalCount ?? response.rows.length)
+        }
       })
       .catch(loadError => {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : t('common.error'))
@@ -516,7 +535,7 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
     return () => {
       cancelled = true
     }
-  }, [chartKey, sliceKey, from, to, requestTagStatus, overdueOnly, includeNonCitizenRequests, reporterOverview, t])
+  }, [chartKey, sliceKey, from, to, requestTagStatus, overdueOnly, includeNonCitizenRequests, reporterOverview, t, trustedNetwork, page, pageSize, rowSearch, filters, sortKey, sortDir])
 
   const loadCitizenSourceMessage = async (jobDetail: JobDetail): Promise<SocialMessage | null> => {
     if (!isCitizenRequestJob(jobDetail)) return null
@@ -603,7 +622,8 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
                   size="lg"
                   variant="ghost"
                   className="detail-print-action inline-flex items-center gap-1.5 text-[0.95rem] text-slate-700 hover:bg-slate-100"
-                  onClick={() => printDrilldownRows(chartTitle, sliceLabel, rows, locale, t, {
+                  onClick={() => {
+                    const runPrint = (printSource: DashboardChartDrilldownRow[]) => printDrilldownRows(chartTitle, sliceLabel, printSource, locale, t, {
                     showCitizenColumn,
                     showUnitColumn,
                     showNeighborhoodColumn,
@@ -613,7 +633,15 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
                     // Yazdır: "Vatandaş" / "Talep No" iki satır (#6a6d8e2f / #6a6f46e6).
                     stackRequestNoHeader: useCitizenRequestNoHeader,
                     showStatusColumn: !hideStatusColumn,
-                  })}
+                  })
+                    if (serverPaged) {
+                      void api.getDashboardChartDrilldown(chartKey, sliceKey, from, to, requestTagStatus, overdueOnly, includeNonCitizenRequests, reporterOverview)
+                        .then(response => runPrint(response.rows))
+                        .catch(() => runPrint(rows))
+                      return
+                    }
+                    runPrint(rows)
+                  }}
                   aria-label={t('common.print', 'Yazdır')}
                 >
                   <Printer className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -707,7 +735,7 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
                         columnCount={drilldownColumnCount}
                         message={t('dashboard.chart.noData', 'Grafik verisi bulunamadı.')}
                       />
-                    ) : visibleRows.slice((safePage - 1) * pageSize, safePage * pageSize).map((row, index) => {
+                    ) : (serverPaged ? visibleRows : visibleRows.slice((safePage - 1) * pageSize, safePage * pageSize)).map((row, index) => {
                       const statusLabel = getDrilldownStatusLabel(t, row)
                       const statusDate = useTaleplerimStatusStyle || !showTerminalDateColumn
                         ? (row.citizenRequestNumber != null
@@ -893,7 +921,7 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
                 </div>
                 </div>
                 <TablePagination
-                  totalCount={visibleRows.length}
+                  totalCount={totalCount}
                   pageSize={pageSize}
                   currentPage={safePage}
                   onPageSizeChange={size => { setPageSize(size); setPage(1) }}

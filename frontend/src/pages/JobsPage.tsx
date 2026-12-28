@@ -6,6 +6,7 @@ import { TruncatedText } from '../components/ui/TruncatedText'
 import { EmptyCell } from '../components/ui/EmptyCell'
 import { useColumnFilters } from '../hooks/useColumnFilters'
 import { useWeekendSlaDueDateMin } from '../hooks/useWeekendSlaDueDateMin'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import { useNewRecordIdsSound } from '../hooks/useNewRecordIdsSound'
 import type React from 'react'
@@ -853,6 +854,8 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
   const [searchParams, setSearchParams] = useSearchParams()
   const [activeDeptId, setActiveDeptId] = useState(() => getActiveDepartmentId())
   const [jobs, setJobs] = useState<JobSummary[]>([])
+  const { trustedNetwork, serverPaged, serverTotalCount, serverChipCounts, loadGrid } = useServerPagedGrid()
+  const jobsGridStateRef = useRef({ filters: {} as Record<string, string>, sortKey: null as string | null, sortDir: null as string | null })
   const [loading, setLoading] = useState(true)
   const hasLoadedJobsRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
@@ -1311,7 +1314,29 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
         })
       return () => { cancelled = true }
     }
-    loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs)
+    if (trustedNetwork === null) return
+    const jobsPromise = trustedNetwork === false
+      ? loadGrid(
+        () => loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs),
+        grid => api.getJobsGrid(scope, reporterDepartmentId, null, grid),
+        {
+          page: jobsPage,
+          pageSize: jobsPageSize,
+          search: searchText,
+          view: isMyRequestsView ? currentMyRequestsView : isDepartmentOutgoingView ? currentDepartmentOutgoingView : undefined,
+          from: filterFrom,
+          to: filterTo,
+          addressSearch,
+          flow: currentRequestFlowFilter,
+          gridMode: isMyRequestsView ? 'myRequests' : isDepartmentOutgoingView ? 'outgoing' : 'external',
+          excludeCitizen: isMyRequestsView && (user?.role === 'Operator' || hasCitizenRequestManagerRole(user)),
+          filters: jobsGridStateRef.current.filters,
+          sortKey: jobsGridStateRef.current.sortKey,
+          sortDir: jobsGridStateRef.current.sortDir,
+        },
+      )
+      : loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs)
+    jobsPromise
       .then(jobList => {
         if (cancelled) return
         hasLoadedJobsRef.current = true
@@ -1321,7 +1346,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : t('common.error')) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [scope, t, activeDeptId, reporterDepartmentId, includeDepartmentJobs]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scope, t, activeDeptId, reporterDepartmentId, includeDepartmentJobs, trustedNetwork, jobsPage, jobsPageSize, searchText, filterFrom, filterTo, addressSearch, currentRequestFlowFilter, currentMyRequestsView, currentDepartmentOutgoingView, isMyRequestsView, isDepartmentOutgoingView, user?.role]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!detailRefreshToken) return
@@ -1332,7 +1357,28 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
     if (detailOnly) return
 
     const intervalId = window.setInterval(() => {
-      loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs)
+      const refreshPromise = trustedNetwork === false
+        ? loadGrid(
+          () => loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs),
+          grid => api.getJobsGrid(scope, reporterDepartmentId, null, grid),
+          {
+            page: jobsPage,
+            pageSize: jobsPageSize,
+            search: searchText,
+            view: isMyRequestsView ? currentMyRequestsView : isDepartmentOutgoingView ? currentDepartmentOutgoingView : undefined,
+            from: filterFrom,
+            to: filterTo,
+            addressSearch,
+            flow: currentRequestFlowFilter,
+            gridMode: isMyRequestsView ? 'myRequests' : isDepartmentOutgoingView ? 'outgoing' : 'external',
+            excludeCitizen: isMyRequestsView && (user?.role === 'Operator' || hasCitizenRequestManagerRole(user)),
+            filters: jobsGridStateRef.current.filters,
+            sortKey: jobsGridStateRef.current.sortKey,
+            sortDir: jobsGridStateRef.current.sortDir,
+          },
+        )
+        : loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs)
+      refreshPromise
         .then(jobList => {
           setJobs(jobList)
           setError(null)
@@ -1350,7 +1396,31 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
   }, [detail?.jobId, detailOnly, scope, t, activeDeptId, reporterDepartmentId, includeDepartmentJobs])
 
   const reload = async () => {
-    try { setJobs(await loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs)) }
+    try {
+      if (trustedNetwork === false) {
+        setJobs(await loadGrid(
+          () => loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs),
+          grid => api.getJobsGrid(scope, reporterDepartmentId, null, grid),
+          {
+            page: jobsPage,
+            pageSize: jobsPageSize,
+            search: searchText,
+            view: isMyRequestsView ? currentMyRequestsView : isDepartmentOutgoingView ? currentDepartmentOutgoingView : undefined,
+            from: filterFrom,
+            to: filterTo,
+            addressSearch,
+            flow: currentRequestFlowFilter,
+            gridMode: isMyRequestsView ? 'myRequests' : isDepartmentOutgoingView ? 'outgoing' : 'external',
+            excludeCitizen: isMyRequestsView && (user?.role === 'Operator' || hasCitizenRequestManagerRole(user)),
+            filters: jobsGridStateRef.current.filters,
+            sortKey: jobsGridStateRef.current.sortKey,
+            sortDir: jobsGridStateRef.current.sortDir,
+          },
+        ))
+      } else {
+        setJobs(await loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs))
+      }
+    }
     catch (err) { setError(err instanceof Error ? err.message : t('common.error')) }
   }
 
@@ -1394,6 +1464,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
   }, [t, locale])
 
   const visibleJobs = useMemo(() => {
+    if (serverPaged) return jobs
     let result: typeof jobs
 
     if (isMyRequestsView) {
@@ -1438,9 +1509,10 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
     }
 
     return result
-  }, [addressSearch, currentDepartmentOutgoingView, currentMyRequestsView, currentRequestFlowFilter, enrichJobRow, filterFrom, filterTo, getJobColumnValue, hideCitizenRequestsFromMyRequests, isDepartmentOutgoingView, isManagerLike, isMyRequestsView, isReporter, jobs, scope, searchParams, searchText, showRequestFlowFilters])
+  }, [addressSearch, currentDepartmentOutgoingView, currentMyRequestsView, currentRequestFlowFilter, enrichJobRow, filterFrom, filterTo, getJobColumnValue, hideCitizenRequestsFromMyRequests, isDepartmentOutgoingView, isManagerLike, isMyRequestsView, isReporter, jobs, scope, searchParams, searchText, showRequestFlowFilters, serverPaged])
 
   const myRequestsOverdueCount = useMemo(() => {
+    if (serverPaged) return serverChipCounts?.overdue ?? 0
     if (!isMyRequestsView) return 0
     const base = jobs.filter(job => !hideCitizenRequestsFromMyRequests || !isCitizenRequestJob(job))
     const scoped = showRequestFlowFilters
@@ -1473,14 +1545,18 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
     filterFrom,
     filterTo,
     searchParams,
+    serverPaged,
+    serverChipCounts,
   ])
 
   const outgoingOverdueCount = useMemo(() => {
+    if (serverPaged) return serverChipCounts?.overdue ?? 0
     if (!isDepartmentOutgoingView) return 0
     return filterDepartmentOutgoingRequests(jobs, 'overdue').length
-  }, [isDepartmentOutgoingView, jobs])
+  }, [isDepartmentOutgoingView, jobs, serverPaged, serverChipCounts])
 
   const myRequestsPlannedCount = useMemo(() => {
+    if (serverPaged) return serverChipCounts?.planned ?? 0
     if (!isMyRequestsView) return 0
     const base = jobs.filter(job => !hideCitizenRequestsFromMyRequests || !isCitizenRequestJob(job))
     const scoped = showRequestFlowFilters
@@ -1495,15 +1571,36 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
     currentRequestFlowFilter,
     isReporter,
     isManagerLike,
+    serverPaged,
+    serverChipCounts,
   ])
 
   const outgoingPlannedCount = useMemo(() => {
+    if (serverPaged) return serverChipCounts?.planned ?? 0
     if (!isDepartmentOutgoingView) return 0
     return filterDepartmentOutgoingRequests(jobs, 'planned').length
-  }, [isDepartmentOutgoingView, jobs])
+  }, [isDepartmentOutgoingView, jobs, serverPaged, serverChipCounts])
 
   const { sortKey: jobsSortKey, sortDir: jobsSortDir, toggleSort: _toggleJobsSort, sortItems: sortJobs } = useSortable()
   const { filters: jobFilters, setFilter: setJobFilter, clearFilters: clearJobFilters, matchesFilters: jobMatchesFilters, hasActiveFilters: hasActiveJobColumnFilters } = useColumnFilters()
+  const defaultJobsSortKey = (() => {
+    const isListView = isMyRequestsView || isDepartmentOutgoingView
+    if (isListView && activeJobView === 'completed') return 'completedAtUtc'
+    if (isListView && activeJobView === 'rejected') return 'updatedAtUtc'
+    if (isListView && activeJobView === 'approved') return 'ownerDecidedAtUtc'
+    if (isListView && activeJobView === 'planned') return 'plannedAtUtc'
+    if (isListView && (activeJobView === 'in-progress' || activeJobView === 'external-pending')) return 'updatedAtUtc'
+    return 'createdAtUtc'
+  })()
+  jobsGridStateRef.current = {
+    filters: jobFilters,
+    sortKey: jobsSortKey ?? defaultJobsSortKey,
+    sortDir: jobsSortKey ? jobsSortDir : 'desc',
+  }
+  useEffect(() => {
+    if (trustedNetwork !== false || !hasLoadedJobsRef.current) return
+    void reload()
+  }, [jobFilters, jobsSortKey, jobsSortDir]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleJobsSort = (key: string) => {
     _toggleJobsSort(key)
@@ -1511,13 +1608,15 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
   }
 
   const columnFilteredJobs = useMemo(
-    () => visibleJobs
-      .map(job => ({
-        ...enrichJobRow(job),
-        statusSortText: getJobDisplayStatus(t, job),
-      }))
-      .filter(job => jobMatchesFilters(job, getJobColumnValue)),
-    [visibleJobs, jobMatchesFilters, enrichJobRow, getJobColumnValue, t],
+    () => {
+      const rows = visibleJobs
+        .map(job => ({
+          ...enrichJobRow(job),
+          statusSortText: getJobDisplayStatus(t, job),
+        }))
+      return serverPaged ? rows : rows.filter(job => jobMatchesFilters(job, getJobColumnValue))
+    },
+    [visibleJobs, jobMatchesFilters, enrichJobRow, getJobColumnValue, t, serverPaged],
   )
 
   useEffect(() => { setJobsPage(1) }, [jobFilters])
@@ -1565,9 +1664,10 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
                   : job.createdAtUtc
         return new Date(actionTime(b) ?? 0).getTime() - new Date(actionTime(a) ?? 0).getTime()
       })
+      if (serverPaged) return sortJobs(newestFirst)
       return sortJobs(newestFirst).slice((jobsPage - 1) * jobsPageSize, jobsPage * jobsPageSize)
     },
-    [columnFilteredJobs, jobsPage, jobsPageSize, sortJobs, isMyRequestsView, isDepartmentOutgoingView, activeJobView],
+    [columnFilteredJobs, jobsPage, jobsPageSize, sortJobs, isMyRequestsView, isDepartmentOutgoingView, activeJobView, serverPaged],
   )
 
   const setMyRequestsView = (view: MyRequestsView) => {
@@ -2951,7 +3051,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
           </div>
           <TablePagination
             className={isMyRequestsView ? 'my-requests-pagination' : undefined}
-            totalCount={columnFilteredJobs.length}
+            totalCount={serverPaged ? (serverTotalCount ?? 0) : columnFilteredJobs.length}
             pageSize={jobsPageSize}
             currentPage={jobsPage}
             onPageSizeChange={setJobsPageSize}

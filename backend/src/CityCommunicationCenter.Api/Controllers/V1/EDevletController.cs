@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.EDevlet;
 
 namespace CityCommunicationCenter.Api.Controllers.V1;
@@ -68,10 +69,10 @@ public sealed class EDevletController : ApiControllerBase
 
     [HttpGet("daily-plans")]
     [ProducesResponseType<IEnumerable<EDevletDailyActivityPlanListItemResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<EDevletDailyActivityPlanListItemResponse>>> GetDailyPlans(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetDailyPlans(CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetEDevletDailyActivityPlansQuery(), cancellationToken);
-        return Ok(response);
+        return await OkListOrGridAsync(response, cancellationToken, applyView: GridListPager.ApplyEDevletPlanScope);
     }
 
     [HttpGet("daily-plans/{planId:guid}")]

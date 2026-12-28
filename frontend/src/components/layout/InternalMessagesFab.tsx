@@ -20,6 +20,7 @@ import { formatConversationListTime, formatConversationMessageTime } from '../..
 import { getLocale } from '../../utils/localization'
 import { formatBadgeCount } from '../../utils/formatScopeChipBadgeCount'
 import { TablePagination } from '../ui/table-pagination'
+import { useServerPagedGrid } from '../../hooks/useServerPagedGrid'
 import { ATTACHMENT_FILE_ACCEPT, isAllowedAttachmentFileName } from '../../utils/attachmentAccept'
 import { ATTACHMENT_MAX_TOTAL_BYTES } from '../../utils/attachmentLimits'
 import { formatStaffSenderLabel } from '../../utils/formatConversationSenderLabel'
@@ -220,6 +221,7 @@ export function InternalMessagesFab() {
   const showUserTitleInMessages = internalMessagesSettingsQuery.data?.showUserTitleInMessages ?? false
 
   const [isOpen, setIsOpen] = useState(false)
+  const { trustedNetwork, serverPaged, serverTotalCount, serverChipCounts, loadGrid } = useServerPagedGrid()
 
   useEffect(() => {
     return subscribeFloatingChatFab(kind => {
@@ -271,13 +273,28 @@ export function InternalMessagesFab() {
   activeChatRef.current = activeChat
 
   const refreshConversations = useCallback(async () => {
+    if (trustedNetwork === null) return
     try {
-      const data = await api.getInternalConversations()
+      const data = trustedNetwork === false
+        ? await loadGrid(
+          () => api.getInternalConversations(),
+          grid => api.getInternalConversationsGrid(grid),
+          {
+            page,
+            pageSize: PAGE_SIZE,
+            search,
+            view: listFilter,
+            userId: currentUserId ?? undefined,
+            sortKey: 'lastMessageAtUtc',
+            sortDir: 'desc',
+          },
+        )
+        : await api.getInternalConversations()
       setConversations(data)
     } catch {
       // sessizce geç — bir sonraki poll'da tekrar denenir
     }
-  }, [])
+  }, [trustedNetwork, loadGrid, page, search, listFilter, currentUserId])
 
   useEffect(() => {
     void refreshConversations()
@@ -615,6 +632,7 @@ export function InternalMessagesFab() {
   }, [conversations, currentUserId, search, userResults])
 
   const filteredRows = useMemo(() => {
+    if (serverPaged) return rows
     const base = listFilter === 'waiting'
       ? rows.filter(row => row.lastMessageSenderUserId != null && row.lastMessageSenderUserId !== currentUserId)
       : rows
@@ -624,12 +642,16 @@ export function InternalMessagesFab() {
       if (!b.lastMessageAtUtc) return -1
       return new Date(b.lastMessageAtUtc).getTime() - new Date(a.lastMessageAtUtc).getTime()
     })
-  }, [currentUserId, listFilter, rows])
+  }, [currentUserId, listFilter, rows, serverPaged])
 
-  const totalUnread = useMemo(() => conversations.reduce((sum, c) => sum + c.unreadCount, 0), [conversations])
+  const totalUnread = useMemo(
+    () => serverPaged ? (serverChipCounts?.unread ?? 0) : conversations.reduce((sum, c) => sum + c.unreadCount, 0),
+    [conversations, serverPaged, serverChipCounts],
+  )
 
-  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE)))
-  const pagedRows = filteredRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  const listTotalCount = serverPaged ? (serverTotalCount ?? 0) : filteredRows.length
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(listTotalCount / PAGE_SIZE)))
+  const pagedRows = serverPaged ? filteredRows : filteredRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
   const isPersonnelSearch = search.trim().length >= 3
   const missingExtensionLabel = t('search.extensionMissing', 'Dahili No Yok')
 
@@ -1116,7 +1138,7 @@ export function InternalMessagesFab() {
               <div className="shrink-0 border-t border-[var(--color-border)] pb-1">
                 <TablePagination
                   className="internal-messages-pagination"
-                  totalCount={filteredRows.length}
+                  totalCount={listTotalCount}
                   pageSize={PAGE_SIZE}
                   currentPage={currentPage}
                   onPageSizeChange={() => {}}

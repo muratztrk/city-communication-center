@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.InternalMessages;
 using CityCommunicationCenter.Shared.Contracts;
 
@@ -24,10 +25,14 @@ public sealed class InternalMessagesController : ApiControllerBase
 
     [HttpGet("conversations")]
     [ProducesResponseType<IEnumerable<InternalConversationSummaryResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<InternalConversationSummaryResponse>>> GetConversations(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetConversations(CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetInternalConversationsQuery(CurrentContext.UserId), cancellationToken);
-        return Ok(response);
+        return await OkListOrGridAsync(
+            response,
+            cancellationToken,
+            applyView: GridListPager.ApplyInternalConversationScope,
+            chipCounts: GridListPager.InternalConversationChipCounts);
     }
 
     [HttpGet("conversations/with/{otherUserId:guid}")]

@@ -283,6 +283,11 @@ builder.Services.AddMediator(options =>
 builder.Services.AddApplicationServices();
 builder.Services.AddScoped<InitialPasswordSeeder>();
 builder.Services.AddScoped<OneOffRandomAddressAssignment>();
+builder.Services.AddScoped<GridListPager>();
+builder.Services.AddScoped<IncomingRequestsGridComposer>();
+builder.Services.AddScoped<CitizenRequestsGridComposer>();
+builder.Services.AddScoped<ReturnedCitizenRequestsGridComposer>();
+builder.Services.AddScoped<WallboardGridComposer>();
 
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o =>
 {

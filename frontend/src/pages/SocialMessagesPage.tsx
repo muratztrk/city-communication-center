@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { useSortable } from '../hooks/useSortable'
 import { FilterableTh } from '../components/ui/FilterableTh'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useSearchParams, useNavigate } from 'react-router-dom'
@@ -77,6 +78,49 @@ function markChannelBadgeSeen(channel: string) {
   } catch {
     // ignore quota / private mode
   }
+}
+
+function rowsToJobs(rows: SocialMessage[]): JobSummary[] {
+  return rows.flatMap(row => {
+    if (!row.jobId) return []
+    return [{
+      jobId: row.jobId,
+      tenantId: '',
+      title: row.content ?? '',
+      status: row.jobStatus ?? 'Active',
+      priority: row.priority ?? 'Normal',
+      requestType: 'Citizen',
+      isProject: false,
+      isProjectCreatorRequested: false,
+      isProjectOwnerConfirmed: false,
+      citizenName: row.citizenName ?? null,
+      citizenPhone: row.citizenPhone ?? null,
+      ownerDepartmentId: row.assignedDepartmentId ?? '',
+      ownerDepartmentName: row.assignedDepartmentName,
+      startDateUtc: null,
+      dueDateUtc: row.dueDateUtc ?? null,
+      completedAtUtc: row.jobCompletedAtUtc ?? null,
+      completionPercentage: null,
+      isCoordinated: false,
+      sourceType: row.channel === 'EDevlet' ? 'EDevlet' : 'SocialMessage',
+      taskCount: row.taskCount ?? 0,
+      departments: [],
+      createdAtUtc: row.jobCreatedAtUtc ?? row.receivedAtUtc,
+      jobNumber: null,
+      jobNumberYear: null,
+      createdByDisplayName: null,
+      updatedAtUtc: row.jobUpdatedAtUtc ?? row.updatedAtUtc,
+      citizenRequestNumber: row.citizenRequestNumber,
+      citizenRequestNumberYear: row.citizenRequestNumberYear,
+      plannedAtUtc: row.plannedAtUtc ?? null,
+      neighborhood: row.neighborhood ?? null,
+      street: row.street ?? null,
+      streetNo: row.streetNo ?? null,
+      citizenTerminalMessageReleasedAtUtc: row.citizenTerminalMessageReleasedAtUtc ?? null,
+      cancelledByRoleCode: row.cancelledByRoleCode ?? null,
+      hadOverdueDueDate: row.hadOverdueDueDate ?? false,
+    } as JobSummary]
+  })
 }
 
 function withEdevletRequests(
@@ -348,6 +392,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
   const initialWasOverdue = embedded ? embeddedWasOverdue : parseSocialWasOverdueFilter(searchParams)
   const queryClient = useQueryClient()
   const [messages, setMessages] = useState<SocialMessage[]>([])
+  const [badgeMessages, setBadgeMessages] = useState<SocialMessage[]>([])
   const [jobsById, setJobsById] = useState<Map<string, JobSummary>>(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -370,6 +415,12 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
   const [departments, setDepartments] = useState<Department[]>([])
   const [badgeSeenTick, setBadgeSeenTick] = useState(0)
   const [routingMessageId, setRoutingMessageId] = useState<string | null>(null)
+  const { sortKey: socialSortKey, sortDir: socialSortDir, toggleSort: toggleSocialSort, sortItems: sortSocial } = useSortable({
+    sortKey: 'statusAtUtc',
+    sortDir: 'desc',
+  })
+  const { filters: socialFilters, setFilter: setSocialFilter, clearFilters: clearSocialFilters, matchesFilters: socialMatchesFilters, hasActiveFilters: hasActiveSocialColumnFilters } = useColumnFilters()
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
 
   useEffect(() => {
     if (embedded) return
@@ -392,14 +443,48 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
 
   useEffect(() => {
     let isActive = true
+    if (trustedNetwork === null) return
 
-    void loadCitizenInbox(embedded)
-      .then(({ messageList, jobList, basvuruList, tagList, departmentList }) => {
+    const load = trustedNetwork === false
+      ? loadGrid(
+        async () => [] as SocialMessage[],
+        grid => api.getCitizenRequestsGrid(grid),
+        {
+          page: messagesPage,
+          pageSize: messagesPageSize,
+          search: searchText,
+          filters: socialFilters,
+          sortKey: socialSortKey,
+          sortDir: socialSortDir,
+          from: filterFrom,
+          to: filterTo,
+          addressSearch,
+          view: requestStatusFilter,
+          channel: channelFilter ?? undefined,
+          overdueOnly: wasOverdueFilter,
+          kind: managerApprovalPendingFilter ? 'managerApprovalPending' : undefined,
+        },
+      ).then(async rows => {
+        const tagList = embedded ? [] as RequestTag[] : await api.getRequestTags().catch(() => [] as RequestTag[])
+        const departmentList = embedded ? [] as Department[] : await api.getDepartments().catch(() => [] as Department[])
+        return { messageList: rows, jobList: rowsToJobs(rows), basvuruList: [] as EDevletBasvuruSummary[], tagList, departmentList, composed: true }
+      })
+      : loadCitizenInbox(embedded).then(result => ({ ...result, composed: false }))
+
+    void load
+      .then(({ messageList, jobList, basvuruList, tagList, departmentList, composed }) => {
         if (!isActive) {
           return
         }
 
-        setMessages(withEdevletRequests(messageList, jobList, basvuruList))
+        setMessages(composed ? messageList : withEdevletRequests(messageList, jobList, basvuruList))
+        if (composed) {
+          void api.getCitizenRequestsGrid().then(result => {
+            if (isActive) setBadgeMessages(result.items)
+          }).catch(() => undefined)
+        } else {
+          setBadgeMessages(withEdevletRequests(messageList, jobList, basvuruList))
+        }
         setJobsById(new Map(jobList.map(job => [job.jobId, job])))
         setRequestTags(tagList)
         setDepartments(departmentList)
@@ -418,7 +503,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     return () => {
       isActive = false
     }
-  }, [embedded, t])
+  }, [embedded, t, trustedNetwork, loadGrid, messagesPage, messagesPageSize, searchText, socialFilters, socialSortKey, socialSortDir, filterFrom, filterTo, addressSearch, requestStatusFilter, channelFilter, wasOverdueFilter, managerApprovalPendingFilter])
 
   const reload = async (options?: { quiet?: boolean }) => {
     if (!options?.quiet) {
@@ -427,9 +512,36 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     setError('')
 
     try {
+      if (trustedNetwork === false) {
+        const rows = await loadGrid(
+          async () => [] as SocialMessage[],
+          grid => api.getCitizenRequestsGrid(grid),
+          {
+            page: messagesPage,
+            pageSize: messagesPageSize,
+            search: searchText,
+            filters: socialFilters,
+            sortKey: socialSortKey,
+            sortDir: socialSortDir,
+            from: filterFrom,
+            to: filterTo,
+            addressSearch,
+            view: requestStatusFilter,
+            channel: channelFilter ?? undefined,
+            overdueOnly: wasOverdueFilter,
+            kind: managerApprovalPendingFilter ? 'managerApprovalPending' : undefined,
+          },
+        )
+        setMessages(rows)
+        setJobsById(new Map(rowsToJobs(rows).map(job => [job.jobId, job])))
+        void api.getCitizenRequestsGrid().then(result => setBadgeMessages(result.items)).catch(() => undefined)
+        return
+      }
       const { messageList, jobList, basvuruList, tagList, departmentList } = await loadCitizenInbox(embedded)
 
-      setMessages(withEdevletRequests(messageList, jobList, basvuruList))
+      const composedMessages = withEdevletRequests(messageList, jobList, basvuruList)
+      setMessages(composedMessages)
+      setBadgeMessages(composedMessages)
       setJobsById(new Map(jobList.map(job => [job.jobId, job])))
       setRequestTags(tagList)
       setDepartments(departmentList)
@@ -494,12 +606,6 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     }
   }
 
-  const { sortKey: socialSortKey, sortDir: socialSortDir, toggleSort: toggleSocialSort, sortItems: sortSocial } = useSortable({
-    sortKey: 'statusAtUtc',
-    sortDir: 'desc',
-  })
-  const { filters: socialFilters, setFilter: setSocialFilter, clearFilters: clearSocialFilters, matchesFilters: socialMatchesFilters, hasActiveFilters: hasActiveSocialColumnFilters } = useColumnFilters()
-
   const displayMessages = useMemo(() => messages.map(message => {
     const linkedJob = message.jobId ? jobsById.get(message.jobId) : undefined
     const dueDateUtc = getSocialMessageDueDate(message, linkedJob)
@@ -518,6 +624,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
   }), [messages, jobsById, locale, t])
 
   const filteredMessages = useMemo(() => {
+    if (serverPaged) return displayMessages
     // Varsayılan ve channel=all → Tümü (card #1851).
     let result = displayMessages.filter(message => {
       if (channelFilter) return message.channel === channelFilter
@@ -552,7 +659,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     if (addressSearch.trim()) {
       result = result.filter(message => {
         const linkedJob = message.jobId ? jobsById.get(message.jobId) : undefined
-        return matchesAddressSearch(addressSearch, linkedJob?.neighborhood, linkedJob?.street, linkedJob?.streetNo)
+        return matchesAddressSearch(addressSearch, linkedJob?.neighborhood ?? message.neighborhood, linkedJob?.street ?? message.street, linkedJob?.streetNo ?? message.streetNo)
       })
     }
 
@@ -578,7 +685,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     }
 
     return sortSocial(result)
-  }, [addressSearch, channelFilter, displayMessages, filterFrom, filterTo, jobsById, locale, managerApprovalPendingFilter, requestStatusFilter, searchText, sortSocial, wasOverdueFilter])
+  }, [addressSearch, channelFilter, displayMessages, filterFrom, filterTo, jobsById, locale, managerApprovalPendingFilter, requestStatusFilter, searchText, sortSocial, wasOverdueFilter, serverPaged])
 
   useEffect(() => {
     const phoneParam = searchParams.get('phone')?.trim()
@@ -588,7 +695,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
   }, [searchParams, setSocialFilter])
 
   const columnFilteredMessages = useMemo(
-    () => filteredMessages.filter(m => socialMatchesFilters(m, (key, item) => {
+    () => (serverPaged ? filteredMessages : filteredMessages.filter(m => socialMatchesFilters(m, (key, item) => {
       const row = item as SocialMessage & {
         jobNumber?: string
         citizenPhone?: string
@@ -608,8 +715,8 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
       if (key === 'channel') return getSocialChannelLabel(t, row.channel)
       if (key === 'labelSortText') return row.labelSortText ?? row.category ?? ''
       return String((item as Record<string, unknown>)[key] ?? '')
-    })),
-    [filteredMessages, locale, socialMatchesFilters, t],
+    }))),
+    [filteredMessages, locale, socialMatchesFilters, t, serverPaged],
   )
 
   // Sayfa numarası tıklanınca filtre temizliği socialFilters'ı değiştirir; o reset'i atla (#r467).
@@ -626,20 +733,20 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
   const handleMessagesPageChange = (page: number) => {
     if (page !== messagesPage) {
       skipPageResetRef.current = true
-      clearSocialFilters()
+      if (!serverPaged) clearSocialFilters()
     }
     setMessagesPage(page)
   }
 
   const handleMessagesPageSizeChange = (size: number) => {
-    clearSocialFilters()
+    if (!serverPaged) clearSocialFilters()
     setMessagesPageSize(size)
     setMessagesPage(1)
   }
 
   const pagedMessages = useMemo(
-    () => columnFilteredMessages.slice((messagesPage - 1) * messagesPageSize, messagesPage * messagesPageSize),
-    [columnFilteredMessages, messagesPage, messagesPageSize],
+    () => serverPaged ? columnFilteredMessages : columnFilteredMessages.slice((messagesPage - 1) * messagesPageSize, messagesPage * messagesPageSize),
+    [columnFilteredMessages, messagesPage, messagesPageSize, serverPaged],
   )
 
   const channelBadgeCounts = useMemo(() => {
@@ -647,10 +754,10 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     return Object.fromEntries(
       BADGE_CHANNELS.map(channel => [
         channel,
-        countChannelBadge(messages, channel, getChannelBadgeSeenAt(channel)),
+        countChannelBadge(badgeMessages, channel, getChannelBadgeSeenAt(channel)),
       ]),
     ) as Record<(typeof BADGE_CHANNELS)[number], number>
-  }, [badgeSeenTick, messages])
+  }, [badgeSeenTick, badgeMessages])
 
   const channelQuickFilters: { value: string; label: string; badge?: number }[] = [
     { value: '', label: t('nav.socialAll', 'Tümü') },
@@ -1010,7 +1117,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
         </div>
         <div className={embedded ? 'shrink-0' : undefined}>
         <TablePagination
-          totalCount={columnFilteredMessages.length}
+          totalCount={serverPaged ? (serverTotalCount ?? 0) : columnFilteredMessages.length}
           pageSize={messagesPageSize}
           currentPage={messagesPage}
           onPageSizeChange={handleMessagesPageSizeChange}

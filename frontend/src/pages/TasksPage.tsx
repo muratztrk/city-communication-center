@@ -12,6 +12,7 @@ import { OverdueOnlyCheckbox } from '../components/ui/OverdueOnlyCheckbox'
 import { createPortal, flushSync } from 'react-dom'
 import { useSortable } from '../hooks/useSortable'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { FilterableTh } from '../components/ui/FilterableTh'
 import { TruncatedText } from '../components/ui/TruncatedText'
 import { EmptyCell } from '../components/ui/EmptyCell'
@@ -521,6 +522,8 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
   const navigate = useNavigate()
   const [activeDeptId, setActiveDeptId] = useState(() => getActiveDepartmentId())
   const [tasks, setTasks] = useState<Task[]>([])
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
+  const tasksGridStateRef = useRef({ filters: {} as Record<string, string>, sortKey: null as string | null, sortDir: null as string | null })
   const [socialMessages, setSocialMessages] = useState<SocialMessage[]>([])
   const [departments, setDepartments] = useState<Department[]>([])
   const [users, setUsers] = useState<User[]>([])
@@ -811,6 +814,7 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
   }, [t, locale, socialByJobId, isMyTasksView, isStaffTasksView])
 
   const visibleTasks = useMemo(() => {
+    if (serverPaged) return tasks
     let result: typeof tasks
 
     if (isStaffTasksView) {
@@ -896,7 +900,7 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
     }
 
     return result
-  }, [addressSearch, currentMyTaskView, currentRequestFlowFilter, currentTaskTypeFilter, currentStaffUserId, filterFrom, filterTo, getTaskColumnValue, isCitizenRequestManager, isDepartmentTasksView, isMyTasksView, isStaffTasksView, managedDepartmentIds, overdueOnly, searchParams, searchText, showRequestFlowFilters, staffUserIds, tasks])
+  }, [addressSearch, currentMyTaskView, currentRequestFlowFilter, currentTaskTypeFilter, currentStaffUserId, filterFrom, filterTo, getTaskColumnValue, isCitizenRequestManager, isDepartmentTasksView, isMyTasksView, isStaffTasksView, managedDepartmentIds, overdueOnly, searchParams, searchText, showRequestFlowFilters, staffUserIds, tasks, serverPaged])
 
   const myTasksOverdueCount = useMemo(() => {
     if (!isMyTasksView) return 0
@@ -940,6 +944,14 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
 
   const { sortKey: tasksSortKey, sortDir: tasksSortDir, toggleSort: _toggleTasksSort, sortItems: sortTasks } = useSortable()
   const { filters: taskFilters, setFilter: setTaskFilter, clearFilters: clearTaskFilters, matchesFilters: taskMatchesFilters, hasActiveFilters: hasActiveTaskColumnFilters } = useColumnFilters()
+  const defaultTasksSortKey = !tasksSortKey && (isMyTasksView || isDepartmentTasksView)
+    ? (currentMyTaskView === 'completed' ? 'completedAtUtc' : currentMyTaskView === 'rejected' ? 'updatedAtUtc' : null)
+    : tasksSortKey
+  tasksGridStateRef.current = {
+    filters: taskFilters,
+    sortKey: defaultTasksSortKey,
+    sortDir: tasksSortKey ? tasksSortDir : (defaultTasksSortKey ? 'desc' : null),
+  }
 
   const toggleTasksSort = (key: string) => {
     _toggleTasksSort(key)
@@ -984,8 +996,8 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
           return match ? Number(match[2]) : (task.jobNumber ?? 0)
         })(),
       }))
-      .filter(task => taskMatchesFilters(task, getTaskColumnValue)),
-    [visibleTasks, taskMatchesFilters, getTaskColumnValue, socialByJobId, locale],
+      .filter(task => serverPaged || taskMatchesFilters(task, getTaskColumnValue)),
+    [visibleTasks, taskMatchesFilters, getTaskColumnValue, socialByJobId, locale, serverPaged],
   )
 
   // Kullanıcı kolon sıralaması seçmediyse, Tamamlanan/İptal görünümlerinde en yeni tarihli en üstte
@@ -1003,8 +1015,10 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
   }, [columnFilteredTasks, tasksSortKey, isMyTasksView, isDepartmentTasksView, currentMyTaskView])
 
   const pagedTasks = useMemo(
-    () => sortTasks(viewDefaultSortedTasks).slice((tasksPage - 1) * tasksPageSize, tasksPage * tasksPageSize),
-    [viewDefaultSortedTasks, tasksPage, tasksPageSize, sortTasks],
+    () => serverPaged
+      ? sortTasks(viewDefaultSortedTasks)
+      : sortTasks(viewDefaultSortedTasks).slice((tasksPage - 1) * tasksPageSize, tasksPage * tasksPageSize),
+    [viewDefaultSortedTasks, tasksPage, tasksPageSize, sortTasks, serverPaged],
   )
 
   const currentMyTaskViewLabel = currentMyTaskView === 'open'
@@ -1065,9 +1079,32 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
 
   useEffect(() => {
     let cancelled = false
+    if (trustedNetwork === null) return
     setLoading(true)
     Promise.all([
-      api.getTasks(currentScope),
+      trustedNetwork === false
+        ? loadGrid(
+          () => api.getTasks(currentScope),
+          grid => api.getTasksGrid(currentScope, grid),
+          {
+            page: tasksPage,
+            pageSize: tasksPageSize,
+            search: searchText,
+            view: currentMyTaskView,
+            from: filterFrom,
+            to: filterTo,
+            addressSearch,
+            flow: currentRequestFlowFilter,
+            overdueOnly,
+            userId: currentStaffUserId,
+            taskType: currentTaskTypeFilter,
+            gridMode: isStaffTasksView ? 'staff' : isDepartmentTasksView ? 'department' : isMyTasksView ? 'myTasks' : undefined,
+            filters: tasksGridStateRef.current.filters,
+            sortKey: tasksGridStateRef.current.sortKey,
+            sortDir: tasksGridStateRef.current.sortDir,
+          },
+        )
+        : api.getTasks(currentScope),
       api.getDepartments(),
       api.getUsers().catch(() => [] as User[]),
       api.getSocialMessages().catch(() => [] as SocialMessage[]),
@@ -1082,11 +1119,34 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : t('common.error')) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [currentScope, t, activeDeptId])
+  }, [currentScope, t, activeDeptId, trustedNetwork, tasksPage, tasksPageSize, searchText, currentMyTaskView, filterFrom, filterTo, addressSearch, currentRequestFlowFilter, overdueOnly, currentStaffUserId, currentTaskTypeFilter, isStaffTasksView, isDepartmentTasksView, isMyTasksView, loadGrid])
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
-      api.getTasks(currentScope)
+      const refresh = trustedNetwork === false
+        ? loadGrid(
+          () => api.getTasks(currentScope),
+          grid => api.getTasksGrid(currentScope, grid),
+          {
+            page: tasksPage,
+            pageSize: tasksPageSize,
+            search: searchText,
+            view: currentMyTaskView,
+            from: filterFrom,
+            to: filterTo,
+            addressSearch,
+            flow: currentRequestFlowFilter,
+            overdueOnly,
+            userId: currentStaffUserId,
+            taskType: currentTaskTypeFilter,
+            gridMode: isStaffTasksView ? 'staff' : isDepartmentTasksView ? 'department' : isMyTasksView ? 'myTasks' : undefined,
+            filters: tasksGridStateRef.current.filters,
+            sortKey: tasksGridStateRef.current.sortKey,
+            sortDir: tasksGridStateRef.current.sortDir,
+          },
+        )
+        : api.getTasks(currentScope)
+      refresh
         .then(list => {
           setTasks(list)
           setError(null)
@@ -1095,12 +1155,63 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
     }, 30000)
 
     return () => window.clearInterval(intervalId)
-  }, [currentScope, t, activeDeptId])
+  }, [currentScope, t, activeDeptId, trustedNetwork, tasksPage, tasksPageSize, searchText, currentMyTaskView, filterFrom, filterTo, addressSearch, currentRequestFlowFilter, overdueOnly, currentStaffUserId, currentTaskTypeFilter, isStaffTasksView, isDepartmentTasksView, isMyTasksView, loadGrid])
+
+  useEffect(() => {
+    if (trustedNetwork !== false) return
+    setLoading(true)
+    void loadGrid(
+      () => api.getTasks(currentScope),
+      grid => api.getTasksGrid(currentScope, grid),
+      {
+        page: tasksPage,
+        pageSize: tasksPageSize,
+        search: searchText,
+        view: currentMyTaskView,
+        from: filterFrom,
+        to: filterTo,
+        addressSearch,
+        flow: currentRequestFlowFilter,
+        overdueOnly,
+        userId: currentStaffUserId,
+        taskType: currentTaskTypeFilter,
+        gridMode: isStaffTasksView ? 'staff' : isDepartmentTasksView ? 'department' : isMyTasksView ? 'myTasks' : undefined,
+        filters: tasksGridStateRef.current.filters,
+        sortKey: tasksGridStateRef.current.sortKey,
+        sortDir: tasksGridStateRef.current.sortDir,
+      },
+    )
+      .then(setTasks)
+      .catch(err => setError(err instanceof Error ? err.message : t('common.error')))
+      .finally(() => setLoading(false))
+  }, [taskFilters, tasksSortKey, tasksSortDir]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const reload = async () => {
     try {
       setLoading(true)
-      setTasks(await api.getTasks(currentScope))
+      setTasks(trustedNetwork === false
+        ? await loadGrid(
+          () => api.getTasks(currentScope),
+          grid => api.getTasksGrid(currentScope, grid),
+          {
+            page: tasksPage,
+            pageSize: tasksPageSize,
+            search: searchText,
+            view: currentMyTaskView,
+            from: filterFrom,
+            to: filterTo,
+            addressSearch,
+            flow: currentRequestFlowFilter,
+            overdueOnly,
+            userId: currentStaffUserId,
+            taskType: currentTaskTypeFilter,
+            gridMode: isStaffTasksView ? 'staff' : isDepartmentTasksView ? 'department' : isMyTasksView ? 'myTasks' : undefined,
+            filters: tasksGridStateRef.current.filters,
+            sortKey: tasksGridStateRef.current.sortKey,
+            sortDir: tasksGridStateRef.current.sortDir,
+          },
+        )
+        : await api.getTasks(currentScope))
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
     } finally {
@@ -4026,7 +4137,7 @@ const pageKicker = isMyTasksView
             </table>
           </div>
           <TablePagination
-            totalCount={columnFilteredTasks.length}
+            totalCount={serverPaged ? (serverTotalCount ?? 0) : columnFilteredTasks.length}
             pageSize={tasksPageSize}
             currentPage={tasksPage}
             onPageSizeChange={setTasksPageSize}

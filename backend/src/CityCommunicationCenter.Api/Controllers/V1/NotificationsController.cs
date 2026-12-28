@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.Notifications;
 
 namespace CityCommunicationCenter.Api.Controllers.V1;
@@ -15,10 +16,10 @@ public sealed class NotificationsController : ApiControllerBase
 
     [HttpGet("")]
     [ProducesResponseType<IEnumerable<NotificationResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<NotificationResponse>>> GetAll(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetNotificationsQuery(), cancellationToken);
-        return Ok(response);
+        return await OkListOrGridAsync(response, cancellationToken, applyView: GridListPager.ApplyNotificationScope);
     }
 
     [HttpPost("test")]

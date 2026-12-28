@@ -58,6 +58,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   `AppShell` zoom'u `--app-content-zoom` olarak `documentElement`'e yazar; popup kuralları
   `calc(... * var(--app-content-zoom, 1))` ile çarpmalı. Ayrıca **`min-height` table-cell'de
   yok sayılır** — başlık yüksekliğini sabitlemek için `height` kullan (`--table-header-row-height`).
+- **Public IP grid paging:** Belediye iç ağı (`isTrustedNetwork`) tam listeyi korur. Belediye ağı dışından gelen isteklerde grid `pageSize` ile sunucu tarafında filtrelenir, sıralanır ve sayfalanır; `pageSize` yoksa rozet/arama için tam dizi döner. Tenant-context alınamazsa iç ağ kabul edilir. `loadGrid` kimliği sabit kalmalı; aksi halde grid sonsuz yeniden yüklenir.
 - **Grid thead + paging sabit yükseklik (#2824):** sayfa boyutu değişince başlık şeridi büyümemeli —
   `thead th` `height`/`max-height: var(--table-header-row-height)`; paging bar `max-height:
   `var(--table-chrome-row-min-height)`; genel `.data-table thead th`'de `background-attachment:

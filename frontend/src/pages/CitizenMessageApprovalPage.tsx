@@ -22,6 +22,7 @@ import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { Toast } from '../components/ui/toast'
 import { TruncatedText } from '../components/ui/TruncatedText'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useNewRecordIdsSound } from '../hooks/useNewRecordIdsSound'
 import { useSortable } from '../hooks/useSortable'
 import type { CitizenMessageApprovalRow } from '../types/platform'
@@ -112,6 +113,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
 
   const { sortKey, sortDir, toggleSort: toggleSortRaw, sortItems } = useSortable()
   const { filters, setFilter, clearFilters, matchesFilters, hasActiveFilters: hasActiveColumnFilters } = useColumnFilters()
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
 
   const activeScopeFilter = SCOPE_FILTERS.find(filter => filter.value === scope) ?? SCOPE_FILTERS[0]
   const apiScope = activeScopeFilter.apiScope
@@ -119,24 +121,33 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
   const tableColumnCount = 8
 
   const loadApprovals = useCallback(async () => {
+    if (trustedNetwork === null) return
     setLoading(true)
     setError(null)
     try {
-      setRows(await api.getCitizenMessageApprovals(apiScope, mode))
+      setRows(await loadGrid(
+        () => api.getCitizenMessageApprovals(apiScope, mode),
+        grid => api.getCitizenMessageApprovalsGrid(apiScope, mode, grid),
+        { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir, from: filterFrom, to: filterTo, addressSearch },
+      ))
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
     } finally {
       setLoading(false)
     }
-  }, [apiScope, mode, t])
+  }, [apiScope, mode, t, trustedNetwork, loadGrid, currentPage, pageSize, searchText, filters, sortKey, sortDir, filterFrom, filterTo, addressSearch])
 
   const reloadApprovalsQuiet = useCallback(async () => {
     try {
-      setRows(await api.getCitizenMessageApprovals(apiScope, mode))
+      setRows(await loadGrid(
+        () => api.getCitizenMessageApprovals(apiScope, mode),
+        grid => api.getCitizenMessageApprovalsGrid(apiScope, mode, grid),
+        { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir, from: filterFrom, to: filterTo, addressSearch },
+      ))
     } catch {
       // Arka plan yenilemesi sessizce geçilir.
     }
-  }, [apiScope, mode])
+  }, [apiScope, mode, trustedNetwork, loadGrid, currentPage, pageSize, searchText, filters, sortKey, sortDir, filterFrom, filterTo, addressSearch])
 
   const approvalJobIds = useMemo(() => rows.map(row => row.jobId), [rows])
   useNewRecordIdsSound(approvalJobIds, !loading, { resetKeys: [scope, mode] })
@@ -171,6 +182,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
   }, [locale, t])
 
   const visibleRows = useMemo(() => {
+    if (serverPaged) return rows
     let result = rows
     if (filterFrom || filterTo) {
       result = result.filter(row => {
@@ -193,11 +205,11 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
       result = result.filter(row => matchesAddressSearch(addressSearch, row.neighborhood, row.street, row.streetNo))
     }
     return result
-  }, [addressSearch, rows, filterFrom, filterTo, searchText, getColumnValue, showMessageApproverColumn])
+  }, [addressSearch, rows, filterFrom, filterTo, searchText, getColumnValue, showMessageApproverColumn, serverPaged])
 
   const columnFilteredRows = useMemo(
-    () => visibleRows.filter(row => matchesFilters(row, getColumnValue)),
-    [visibleRows, matchesFilters, getColumnValue],
+    () => serverPaged ? visibleRows : visibleRows.filter(row => matchesFilters(row, getColumnValue)),
+    [visibleRows, matchesFilters, getColumnValue, serverPaged],
   )
 
   const sortedRows = useMemo(() => {
@@ -213,8 +225,8 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
   }, [columnFilteredRows, isSms, showMessageApproverColumn, sortItems, sortKey])
 
   const paginatedRows = useMemo(
-    () => sortedRows.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    [sortedRows, currentPage, pageSize],
+    () => serverPaged ? sortedRows : sortedRows.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [sortedRows, currentPage, pageSize, serverPaged],
   )
 
   useEffect(() => {
@@ -543,7 +555,7 @@ function TerminalCitizenMessageApprovalPage({ mode }: { mode: ApprovalChannelMod
             </table>
           </div>
           <TablePagination
-            totalCount={sortedRows.length}
+            totalCount={serverPaged ? (serverTotalCount ?? 0) : sortedRows.length}
             pageSize={pageSize}
             currentPage={currentPage}
             onPageSizeChange={setPageSize}

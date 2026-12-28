@@ -14,8 +14,9 @@ import { SingleSelectDropdown } from '../components/ui/single-select-dropdown'
 import { reporterGridValueClass, hasConcreteNumberDisplay } from '../utils/reporterHighlight'
 import { TablePagination } from '../components/ui/table-pagination'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
-import type { JobSummary, SocialMessage, Task } from '../types/platform'
+import type { JobSummary, SocialMessage, Task, WallboardGridRow } from '../types/platform'
 import { isCitizenRequestJob } from '../utils/citizenRequests'
 import {
   clearWallboardTabHeartbeat,
@@ -207,12 +208,14 @@ export function WallboardPage() {
   const [statFilter, setStatFilter] = useState<WallboardStatFilter>('total')
   const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
   const { filters, setFilter, matchesFilters } = useColumnFilters()
+  const { trustedNetwork, serverPaged, serverTotalCount, serverChipCounts, loadGrid } = useServerPagedGrid()
   const refreshOptions = useMemo(() => REFRESH_OPTIONS.map(option => ({
     value: String(option.value),
     label: t(option.labelKey, option.fallback),
   })), [t])
 
   const loadBoard = useCallback(async (silent = false) => {
+    if (trustedNetwork === null) return
     if (!silent) setLoading(true)
     setError(null)
 
@@ -225,6 +228,23 @@ export function WallboardPage() {
       }
       touchSessionActivity()
 
+      if (trustedNetwork === false) {
+        const rows = await loadGrid(
+          async () => [] as WallboardGridRow[],
+          grid => api.getWallboardGrid(grid),
+          {
+            page,
+            pageSize,
+            filters,
+            sortKey,
+            sortDir,
+            view: statFilter,
+          },
+        )
+        setItems(rows)
+        return
+      }
+
       const [tasks, jobs, socialMessages] = await Promise.all([
         api.getTasks('all'),
         api.getJobs('active'),
@@ -236,7 +256,7 @@ export function WallboardPage() {
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [t])
+  }, [t, trustedNetwork, loadGrid, page, pageSize, filters, sortKey, sortDir, statFilter])
 
   useEffect(() => {
     void loadBoard()
@@ -271,17 +291,23 @@ export function WallboardPage() {
   }, [])
 
   // Her vatandaş talebi birim dışından geldiği için Birim Dışı sayısına dahil edilir (card #1503).
-  const summary = useMemo(() => ({
+  const summary = useMemo(() => serverPaged ? {
+    total: serverChipCounts?.total ?? 0,
+    internal: serverChipCounts?.internal ?? 0,
+    external: serverChipCounts?.external ?? 0,
+    overdue: serverChipCounts?.overdue ?? 0,
+  } : {
     total: items.length,
     internal: items.filter(item => item.source === 'internal').length,
     external: items.filter(item => item.source === 'external' || item.source === 'citizen').length,
     overdue: items.filter(isOverdueItem).length,
-  }), [items])
+  }, [items, serverPaged, serverChipCounts])
 
   // Reset to first page whenever filters or the stat filter change
   useEffect(() => { setPage(1) }, [filters, statFilter])
 
   const filteredItems = useMemo(() => {
+    if (serverPaged) return items
     const sorted = sortItems(items)
     const byStat = sorted.filter(item => {
       if (statFilter === 'internal') return item.source === 'internal'
@@ -297,11 +323,11 @@ export function WallboardPage() {
         return String((row as unknown as Record<string, unknown>)[key] ?? '')
       })
     )
-  }, [items, sortItems, matchesFilters, locale, t, statFilter])
+  }, [items, sortItems, matchesFilters, locale, t, statFilter, serverPaged])
 
   const pagedItems = useMemo(
-    () => filteredItems.slice((page - 1) * pageSize, page * pageSize),
-    [filteredItems, page, pageSize],
+    () => serverPaged ? filteredItems : filteredItems.slice((page - 1) * pageSize, page * pageSize),
+    [filteredItems, page, pageSize, serverPaged],
   )
 
   return (
@@ -467,7 +493,7 @@ export function WallboardPage() {
             </table>
           </div>
           <TablePagination
-            totalCount={filteredItems.length}
+            totalCount={serverPaged ? (serverTotalCount ?? 0) : filteredItems.length}
             pageSize={pageSize}
             currentPage={page}
             onPageSizeChange={size => { setPageSize(size); setPage(1) }}

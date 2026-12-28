@@ -31,6 +31,7 @@ import { ModalBackdrop } from '../components/ui/modal-backdrop'
 import type { ConfirmDialogState } from '../components/ui/confirm-dialog'
 import { StatusPill } from '../components/ui/status-pill'
 import { TablePagination } from '../components/ui/table-pagination'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useAuth } from '../context/AuthContext'
 import { useTenantTheme } from '../context/ThemeContext'
 import { DEFAULT_TENANT_APPEARANCE, deriveAppearanceFromPrimary, resolveTenantAppearance } from '../lib/theme'
@@ -1212,10 +1213,17 @@ export function SettingsPage() {
     staleTime: 10 * 60 * 1000,
   })
 
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
+  const [supportPage, setSupportPage] = useState(1)
+  const [supportPageSize, setSupportPageSize] = useState(25)
   const supportRequestsQuery = useQuery({
-    queryKey: queryKeys.supportRequests.list(),
-    queryFn: () => api.getSupportRequests(),
-    enabled: activeTab === 'support',
+    queryKey: [...queryKeys.supportRequests.list(), trustedNetwork, supportPage, supportPageSize],
+    queryFn: () => loadGrid(
+      () => api.getSupportRequests(),
+      grid => api.getSupportRequestsGrid(grid),
+      { page: supportPage, pageSize: supportPageSize, sortKey: 'createdAtUtc', sortDir: 'desc', view: 'all' },
+    ),
+    enabled: activeTab === 'support' && trustedNetwork !== null,
   })
 
   const mailUsersQuery = useQuery({
@@ -5724,6 +5732,15 @@ export function SettingsPage() {
               </table>
             </div>
           )}
+          {serverPaged && (supportRequestsQuery.data ?? []).length > 0 ? (
+            <TablePagination
+              totalCount={serverTotalCount ?? 0}
+              pageSize={supportPageSize}
+              currentPage={supportPage}
+              onPageSizeChange={size => { setSupportPageSize(size); setSupportPage(1) }}
+              onPageChange={setSupportPage}
+            />
+          ) : null}
         </div>
       ) : null}
 

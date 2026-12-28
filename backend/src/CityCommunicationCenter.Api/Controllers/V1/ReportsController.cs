@@ -1,4 +1,6 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.Reports;
+using CityCommunicationCenter.Shared.Contracts;
 
 namespace CityCommunicationCenter.Api.Controllers.V1;
 
@@ -51,7 +53,7 @@ public sealed class ReportsController : ApiControllerBase
     }
 
     [HttpGet("dashboard-chart-drilldown")]
-    public async Task<ActionResult<DashboardChartDrilldownResponse>> GetDashboardChartDrilldown(
+    public async Task<IActionResult> GetDashboardChartDrilldown(
         [FromQuery] string chartKey,
         [FromQuery] string sliceKey,
         [FromQuery] DateTimeOffset? from,
@@ -73,17 +75,39 @@ public sealed class ReportsController : ApiControllerBase
                 includeNonCitizenRequests,
                 reporterOverview),
             cancellationToken);
+        var pager = HttpContext.RequestServices.GetRequiredService<GridListPager>();
+        var gridRequest = ReadGridListRequest();
+        if (await pager.ShouldPageAsync(gridRequest, cancellationToken))
+        {
+            var paged = await pager.PageIfExternalAsync(response.Rows, gridRequest, cancellationToken);
+            if (paged is GridPageResponse<DashboardChartDrilldownRow> page)
+            {
+                return Ok(new { rows = page.Items, totalCount = page.TotalCount });
+            }
+        }
+
         return Ok(response);
     }
 
     [HttpGet("dashboard-edevlet-plans")]
-    public async Task<ActionResult<DashboardEDevletPlansResponse>> GetDashboardEDevletPlans(
+    public async Task<IActionResult> GetDashboardEDevletPlans(
         [FromQuery] Guid departmentId,
         [FromQuery] DateTimeOffset? from,
         [FromQuery] DateTimeOffset? to,
         CancellationToken cancellationToken = default)
     {
         var response = await _sender.Send(new GetDashboardEDevletPlansQuery(departmentId, from, to), cancellationToken);
+        var pager = HttpContext.RequestServices.GetRequiredService<GridListPager>();
+        var gridRequest = ReadGridListRequest();
+        if (await pager.ShouldPageAsync(gridRequest, cancellationToken))
+        {
+            var paged = await pager.PageIfExternalAsync(response.Rows, gridRequest, cancellationToken);
+            if (paged is GridPageResponse<DashboardEDevletPlanRow> page)
+            {
+                return Ok(response with { Rows = page.Items, TotalCount = page.TotalCount });
+            }
+        }
+
         return Ok(response);
     }
 

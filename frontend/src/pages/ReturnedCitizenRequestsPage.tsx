@@ -15,8 +15,9 @@ import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { TablePagination } from '../components/ui/table-pagination'
 import { TruncatedText } from '../components/ui/TruncatedText'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
-import type { JobListScope, JobSummary, SocialMessage } from '../types/platform'
+import type { JobListScope, JobSummary, ReturnedCitizenRequestGridRow, SocialMessage } from '../types/platform'
 import { matchesAddressSearch, matchesBannerSearch } from '../utils/bannerSearch'
 import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
 import { formatCitizenPhoneDisplay, formatCitizenRequestNumber } from '../utils/citizenRequests'
@@ -136,9 +137,13 @@ export function ReturnedCitizenRequestsPage() {
 
   const activeScopeFilter = RETURNED_SCOPE_FILTERS.find(filter => filter.value === scope) ?? RETURNED_SCOPE_FILTERS[0]
   const showForwardedColumns = scope === 'forwarded'
+  const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
+  const { filters, setFilter, matchesFilters } = useColumnFilters()
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
 
   const jobsQuery = useQuery({
     queryKey: queryKeys.jobs.returnedCitizenRequests(scope),
+    enabled: trustedNetwork !== false,
     queryFn: async () => {
       if (scope === 'all') {
         const [pending, forwarded, cancelled] = await Promise.all([
@@ -159,7 +164,7 @@ export function ReturnedCitizenRequestsPage() {
   const socialQuery = useQuery({
     queryKey: queryKeys.socialMessages.list(),
     queryFn: () => api.getSocialMessages(),
-    enabled: (jobsQuery.data?.length ?? 0) > 0,
+    enabled: trustedNetwork !== false && (jobsQuery.data?.length ?? 0) > 0,
   })
 
   const socialByJobId = useMemo(() => {
@@ -170,12 +175,21 @@ export function ReturnedCitizenRequestsPage() {
     return map
   }, [socialQuery.data])
 
-  const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
-  const { filters, setFilter, matchesFilters } = useColumnFilters()
+  const returnedGridQuery = useQuery({
+    queryKey: ['ccc', 'jobs', 'returned-grid', scope, currentPage, pageSize, searchText, filters, sortKey, sortDir, filterFrom, filterTo, addressSearch],
+    enabled: trustedNetwork === false,
+    queryFn: () => loadGrid(
+      async () => [] as ReturnedCitizenRequestGridRow[],
+      grid => api.getReturnedCitizenRequestsGrid(grid),
+      { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir, from: filterFrom, to: filterTo, addressSearch, view: scope },
+    ),
+  })
 
   const rows = useMemo(
-    () => (jobsQuery.data ?? []).map(job => toReturnedRow(job, locale, socialByJobId)),
-    [jobsQuery.data, locale, socialByJobId],
+    () => serverPaged
+      ? (returnedGridQuery.data ?? []).map(row => ({ ...row, returnDateUtc: row.returnDateUtc ?? '', returnDateText: row.returnDateUtc ? new Date(row.returnDateUtc).toLocaleString(locale) : '—' }))
+      : (jobsQuery.data ?? []).map(job => toReturnedRow(job, locale, socialByJobId)),
+    [jobsQuery.data, locale, socialByJobId, serverPaged, returnedGridQuery.data],
   )
 
   const getColumnValue = (key: string, row: ReturnedCitizenRequestRow): string => {
@@ -191,7 +205,7 @@ export function ReturnedCitizenRequestsPage() {
     return String((row as unknown as Record<string, unknown>)[key] ?? '')
   }
 
-  const filteredRows = useMemo(() => rows.filter(row => {
+  const filteredRows = useMemo(() => serverPaged ? rows : rows.filter(row => {
     if (filterFrom || filterTo) {
       const returnDate = row.returnDateUtc ? row.returnDateUtc.slice(0, 10) : ''
       if (filterFrom && returnDate && returnDate < filterFrom.slice(0, 10)) return false
@@ -212,20 +226,23 @@ export function ReturnedCitizenRequestsPage() {
       return false
     }
     return matchesFilters(row, getColumnValue)
-  }), [addressSearch, filterFrom, filterTo, matchesFilters, rows, searchText])
+  }), [addressSearch, filterFrom, filterTo, matchesFilters, rows, searchText, serverPaged])
 
   const sortedRows = useMemo(() => {
+    if (serverPaged) return filteredRows
     if (!sortKey) {
       return [...filteredRows].sort((a, b) => b.returnDateUtc.localeCompare(a.returnDateUtc))
     }
     return sortItems(filteredRows)
-  }, [filteredRows, sortItems, sortKey])
+  }, [filteredRows, serverPaged, sortItems, sortKey])
 
-  const totalCount = sortedRows.length
+  const totalCount = serverPaged ? (serverTotalCount ?? 0) : sortedRows.length
   const safePage = Math.min(currentPage, Math.max(1, Math.ceil(totalCount / pageSize) || 1))
-  const pagedRows = sortedRows.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const pagedRows = serverPaged ? sortedRows : sortedRows.slice((safePage - 1) * pageSize, safePage * pageSize)
 
-  const error = jobsQuery.error
+  const error = serverPaged
+    ? (returnedGridQuery.error instanceof Error ? returnedGridQuery.error.message : returnedGridQuery.error ? t('common.error') : '')
+    : jobsQuery.error
     ? jobsQuery.error instanceof Error ? jobsQuery.error.message : t('common.error')
     : ''
 
@@ -239,7 +256,7 @@ export function ReturnedCitizenRequestsPage() {
     setCurrentPage(1)
   }
 
-  if (jobsQuery.isLoading) {
+  if (serverPaged ? returnedGridQuery.isLoading : jobsQuery.isLoading) {
     return <div className="loading">{t('common.loading')}</div>
   }
 

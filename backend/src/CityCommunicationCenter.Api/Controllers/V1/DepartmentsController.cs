@@ -16,11 +16,11 @@ public sealed class DepartmentsController : ApiControllerBase
 
     [HttpGet("")]
     [ProducesResponseType<IEnumerable<DepartmentResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<DepartmentResponse>>> GetAll(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetDepartmentsQuery(), cancellationToken);
 
-        return Ok(response);
+        return await OkListOrGridAsync(response, cancellationToken);
     }
 
     [HttpPost("")]

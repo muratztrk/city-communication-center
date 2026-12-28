@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.Support;
 
 namespace CityCommunicationCenter.Api.Controllers.V1;
@@ -33,18 +34,18 @@ public sealed class SupportController : ApiControllerBase
     [HttpGet("")]
     [Authorize(Policy = AuthorizationPolicies.PlatformAdmin)]
     [ProducesResponseType<IEnumerable<SupportRequestResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<SupportRequestResponse>>> GetAll(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetSupportRequestsQuery(), cancellationToken);
-        return Ok(response);
+        return await OkListOrGridAsync(response, cancellationToken, applyView: GridListPager.ApplySupportScope);
     }
 
     [HttpGet("mine")]
     [ProducesResponseType<IEnumerable<MySupportRequestResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<MySupportRequestResponse>>> GetMine(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetMine(CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetMySupportRequestsQuery(), cancellationToken);
-        return Ok(response);
+        return await OkListOrGridAsync(response, cancellationToken, applyView: GridListPager.ApplySupportScope);
     }
 
     [HttpPost("mine/{supportRequestId:guid}/confirm-resolved")]

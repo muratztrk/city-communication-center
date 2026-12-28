@@ -13,6 +13,7 @@ import { useSignalR } from '../../hooks/useSignalR'
 import { getLocale } from '../../utils/localization'
 import { formatBadgeCount } from '../../utils/formatScopeChipBadgeCount'
 import { useAuth } from '../../context/AuthContext'
+import { useTrustedNetwork } from '../../hooks/useTrustedNetwork'
 import { TablePagination } from '../ui/table-pagination'
 import { DateTimePicker } from '../ui/date-time-picker'
 import { ConfirmDialog, type ConfirmDialogState } from '../ui/confirm-dialog'
@@ -168,6 +169,8 @@ export function NotificationBell({ onOpenDetail }: NotificationBellProps) {
     refetchOnMount: 'always',
   })
 
+  const trustedNetwork = useTrustedNetwork()
+  const serverPaged = trustedNetwork === false
   const notifQuery = useQuery({
     queryKey: queryKeys.notifications.list(activeDeptId),
     queryFn: () => api.getNotifications(),
@@ -175,6 +178,20 @@ export function NotificationBell({ onOpenDetail }: NotificationBellProps) {
     staleTime: 60_000,
     refetchInterval: 60_000,
     refetchOnMount: 'always',
+  })
+  const modalNotifQuery = useQuery({
+    queryKey: [...queryKeys.notifications.list(activeDeptId), 'modal', modalPage, modalPageSize, modalFilter, modalSearchText, modalDateFrom, modalDateTo],
+    queryFn: () => api.getNotificationsGrid({
+      page: modalPage,
+      pageSize: modalPageSize,
+      search: modalSearchText,
+      from: modalDateFrom,
+      to: modalDateTo,
+      view: modalFilter === 'unread' ? 'unread' : 'all',
+      sortKey: 'sentAtUtc',
+      sortDir: 'desc',
+    }),
+    enabled: Boolean(user?.userId) && isModalOpen && serverPaged,
   })
 
   const notifications = notifQuery.data ?? []
@@ -193,7 +210,17 @@ export function NotificationBell({ onOpenDetail }: NotificationBellProps) {
 
   const filteredDropdown = filter === 'unread' ? displayNotifications.filter(n => !n.isRead) : displayNotifications
   const modalSearchQuery = modalSearchText.trim().toLocaleLowerCase('tr')
-  const filteredModal = (modalFilter === 'unread' ? displayNotifications.filter(n => !n.isRead) : displayNotifications)
+  const modalSource = serverPaged
+    ? (modalNotifQuery.data?.items ?? []).map(notification => ({
+      ...notification,
+      title: withNotificationTitlePeriod(localizeNotificationText(notification.title)),
+      message: localizeNotificationText(notification.message),
+      isRead: notification.isRead || viewedNotificationIds.has(notification.notificationId),
+    }))
+    : displayNotifications
+  const filteredModal = serverPaged
+    ? modalSource
+    : (modalFilter === 'unread' ? modalSource.filter(n => !n.isRead) : modalSource)
     .filter(notification => {
       // Tarih aralığı filtresi — Talepler bannerındaki ile aynı mantık (gün bazında karşılaştırma).
       if (modalDateFrom || modalDateTo) {
@@ -208,7 +235,8 @@ export function NotificationBell({ onOpenDetail }: NotificationBellProps) {
         notification.message,
       ].some(value => value.toLocaleLowerCase('tr').includes(modalSearchQuery))
     })
-  const pagedModal = filteredModal.slice((modalPage - 1) * modalPageSize, modalPage * modalPageSize)
+  const pagedModal = serverPaged ? filteredModal : filteredModal.slice((modalPage - 1) * modalPageSize, modalPage * modalPageSize)
+  const modalTotalCount = serverPaged ? (modalNotifQuery.data?.totalCount ?? 0) : filteredModal.length
   const previewItems = filteredDropdown.slice(0, 5)
 
   const resetModalPage = () => setModalPage(1)
@@ -623,16 +651,16 @@ export function NotificationBell({ onOpenDetail }: NotificationBellProps) {
 
             {/* Modal list */}
             <div className="flex-1 overflow-y-auto">
-              {notifQuery.isLoading ? (
+              {(serverPaged ? modalNotifQuery.isLoading : notifQuery.isLoading) ? (
                 <div className="py-12 text-center text-sm text-slate-400">{t('common.loading', 'Yükleniyor...')}</div>
               ) : (
                 <NotificationPreviewList items={pagedModal} onMarkRead={markRead} onNavigate={handleOpenNotificationDetail} locale={locale} indexOffset={(modalPage - 1) * modalPageSize} />
               )}
             </div>
-            {!notifQuery.isLoading && (
+            {!(serverPaged ? modalNotifQuery.isLoading : notifQuery.isLoading) && (
               <TablePagination
                 className="shrink-0"
-                totalCount={filteredModal.length}
+                totalCount={modalTotalCount}
                 pageSize={modalPageSize}
                 currentPage={modalPage}
                 onPageSizeChange={handleModalPageSizeChange}

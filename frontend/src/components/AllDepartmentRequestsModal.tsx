@@ -29,6 +29,7 @@ import {
 } from '../utils/localization'
 import { printJobDetail } from '../pages/JobsPage'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
 
 interface AllDepartmentRequestsModalProps {
@@ -104,24 +105,40 @@ export function AllDepartmentRequestsModal({ onClose, wasOverdueFilter = false }
   const [detailError, setDetailError] = useState<string | null>(null)
   const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
   const { filters, setFilter, matchesFilters } = useColumnFilters()
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
 
   useEffect(() => {
+    if (trustedNetwork === null) return
     let cancelled = false
-    api.getJobs('all')
-      .then(list => {
-        if (cancelled) return
-        const rows = list
-          .filter(isAssignedInternalJob)
-          .sort((left, right) => Date.parse(right.createdAtUtc) - Date.parse(left.createdAtUtc))
-        setJobs(rows)
+    const load = trustedNetwork === false
+      ? loadGrid(
+        async () => [] as JobSummary[],
+        grid => api.getJobsGrid('all', null, null, grid),
+        {
+          page,
+          pageSize,
+          filters,
+          sortKey: sortKey ?? 'createdAtUtc',
+          sortDir: sortKey ? sortDir : 'desc',
+          gridMode: 'assignedInternal',
+          kind: wasOverdueFilter ? 'wasOverdue' : undefined,
+        },
+      )
+      : api.getJobs('all').then(list => list
+        .filter(isAssignedInternalJob)
+        .sort((left, right) => Date.parse(right.createdAtUtc) - Date.parse(left.createdAtUtc)))
+    void load
+      .then(rows => {
+        if (!cancelled) setJobs(rows)
       })
       .catch(loadError => {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : t('common.error'))
       })
     return () => { cancelled = true }
-  }, [t])
+  }, [t, trustedNetwork, loadGrid, page, pageSize, filters, sortKey, sortDir, wasOverdueFilter])
 
   const visibleJobs = useMemo(() => {
+    if (serverPaged) return jobs ?? []
     const source = (jobs ?? []).filter(job => !wasOverdueFilter || wasJobOverdueWhenClosed({
       status: job.status,
       dueDateUtc: job.dueDateUtc,
@@ -152,13 +169,14 @@ export function AllDepartmentRequestsModal({ onClose, wasOverdueFilter = false }
       return [...decorated].sort((left, right) => Date.parse(right.createdAtUtc) - Date.parse(left.createdAtUtc))
     }
     return sortItems(decorated)
-  }, [jobs, locale, matchesFilters, sortItems, sortKey, t, wasOverdueFilter])
+  }, [jobs, locale, matchesFilters, sortItems, sortKey, t, wasOverdueFilter, serverPaged])
 
-  const maxPage = Math.max(1, Math.ceil(visibleJobs.length / pageSize) || 1)
+  const totalCount = serverPaged ? (serverTotalCount ?? 0) : visibleJobs.length
+  const maxPage = Math.max(1, Math.ceil(totalCount / pageSize) || 1)
   const safePage = Math.min(page, maxPage)
   const paged = useMemo(
-    () => visibleJobs.slice((safePage - 1) * pageSize, safePage * pageSize),
-    [visibleJobs, pageSize, safePage],
+    () => serverPaged ? visibleJobs : visibleJobs.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [visibleJobs, pageSize, safePage, serverPaged],
   )
 
   function handleFilter(key: string, value: string) {
@@ -320,7 +338,7 @@ export function AllDepartmentRequestsModal({ onClose, wasOverdueFilter = false }
                     </table>
                   </div>
                   <TablePagination
-                    totalCount={visibleJobs.length}
+                    totalCount={totalCount}
                     pageSize={pageSize}
                     currentPage={safePage}
                     onPageSizeChange={size => { setPageSize(size); setPage(1) }}

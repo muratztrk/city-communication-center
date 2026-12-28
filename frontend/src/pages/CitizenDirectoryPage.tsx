@@ -17,6 +17,7 @@ import { MyRequestDetailModal } from '../components/jobs/my-request-detail/MyReq
 import { getNeighborhoodsForDistrict } from '../data/izmir-locations'
 import { useAuth } from '../context/AuthContext'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useIzmirCbsStreetNoCatalog } from '../hooks/useIzmirCbsStreetNoCatalog'
 import { useMunicipalityDistrictId } from '../hooks/useMunicipalityDistrictId'
 import { useSortable } from '../hooks/useSortable'
@@ -198,10 +199,19 @@ export function CitizenDirectoryPage() {
   const [addressDraft, setAddressDraft] = useState<AddressDraft | null>(null)
   const [addressSaving, setAddressSaving] = useState(false)
 
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
+  const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
+  const { filters, setFilter, clearFilters, matchesFilters } = useColumnFilters()
+
   useEffect(() => {
     let cancelled = false
+    if (trustedNetwork === null) return
     setLoading(true)
-    void api.getCitizenConversations()
+    void loadGrid(
+      () => api.getCitizenConversations(),
+      grid => api.getCitizenConversationsGrid({ grid }),
+      { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir },
+    )
       .then(data => {
         if (!cancelled) {
           setRows(data)
@@ -217,10 +227,7 @@ export function CitizenDirectoryPage() {
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [t])
-
-  const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
-  const { filters, setFilter, clearFilters, matchesFilters } = useColumnFilters()
+  }, [t, trustedNetwork, currentPage, pageSize, searchText, filters, sortKey, sortDir, loadGrid])
 
   const viewRows: DirectoryRow[] = useMemo(
     () => rows.map(row => ({
@@ -231,6 +238,7 @@ export function CitizenDirectoryPage() {
   )
 
   const scopedRows = useMemo(() => {
+    if (serverPaged) return viewRows
     const filtered = viewRows.filter(row => {
       if (isSearchQueryActive(searchText)) {
         const searchNormalized = searchText.trim().toLocaleLowerCase('tr')
@@ -240,7 +248,7 @@ export function CitizenDirectoryPage() {
       return matchesFilters(row)
     })
     return sortItems(filtered)
-  }, [matchesFilters, searchText, sortItems, viewRows])
+  }, [matchesFilters, searchText, sortItems, viewRows, serverPaged])
 
   const searchActiveKey = isSearchQueryActive(searchText) ? searchText.trim() : ''
 
@@ -248,9 +256,9 @@ export function CitizenDirectoryPage() {
     setCurrentPage(1)
   }, [searchActiveKey, filters, sortKey, sortDir, pageSize])
 
-  const totalCount = scopedRows.length
+  const totalCount = serverPaged ? (serverTotalCount ?? 0) : scopedRows.length
   const safePage = Math.min(currentPage, Math.max(1, Math.ceil(totalCount / pageSize) || 1))
-  const pageRows = scopedRows.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const pageRows = serverPaged ? scopedRows : scopedRows.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   async function openTickets(row: CitizenConversationSummary) {
     setTicketModal({ conversation: row, detail: null, loading: true, error: null })

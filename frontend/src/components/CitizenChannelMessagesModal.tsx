@@ -17,6 +17,7 @@ import { resolveSliceLabel } from '../utils/chartSliceLabel'
 import { formatJobDisplayNumberText } from '../utils/requestNumberText'
 import { printJobDetail } from '../pages/JobsPage'
 import { printDrilldownRows } from './DashboardChartDrilldownModal'
+import { useTrustedNetwork } from '../hooks/useTrustedNetwork'
 
 function getDetailStatusClass(status: string): string {
   if (status === 'Completed') return 'text-emerald-600'
@@ -64,6 +65,9 @@ export function CitizenChannelMessagesModal({
   const hideRequestTag = sliceKey === 'sourceType.EDevlet'
   const columnCount = hideRequestTag ? 6 : 7
 
+  const trustedNetwork = useTrustedNetwork()
+  const serverPaged = trustedNetwork === false
+  const [serverTotalCount, setServerTotalCount] = useState<number | null>(null)
   const [rows, setRows] = useState<DashboardChartDrilldownRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
@@ -74,10 +78,17 @@ export function CitizenChannelMessagesModal({
   const [citizenSourceMessage, setCitizenSourceMessage] = useState<SocialMessage | null>(null)
 
   useEffect(() => {
+    if (trustedNetwork === null) return
     let cancelled = false
-    api.getDashboardChartDrilldown(CHART_KEY, sliceKey, from, to, undefined, overdueOnly, undefined, reporterOverview)
+    const load = trustedNetwork === false
+      ? api.getDashboardChartDrilldownGrid(CHART_KEY, sliceKey, from, to, undefined, overdueOnly, undefined, reporterOverview, { page, pageSize })
+      : api.getDashboardChartDrilldown(CHART_KEY, sliceKey, from, to, undefined, overdueOnly, undefined, reporterOverview)
+    void load
       .then(response => {
-        if (!cancelled) setRows(response.rows)
+        if (!cancelled) {
+          setRows(response.rows)
+          setServerTotalCount(response.totalCount ?? response.rows.length)
+        }
       })
       .catch(loadError => {
         if (!cancelled) {
@@ -87,11 +98,12 @@ export function CitizenChannelMessagesModal({
     return () => {
       cancelled = true
     }
-  }, [sliceKey, from, to, overdueOnly, reporterOverview, t])
+  }, [sliceKey, from, to, overdueOnly, reporterOverview, t, trustedNetwork, page, pageSize])
 
-  const maxPage = Math.max(1, Math.ceil((rows?.length ?? 0) / pageSize) || 1)
+  const totalCount = serverPaged ? (serverTotalCount ?? 0) : (rows?.length ?? 0)
+  const maxPage = Math.max(1, Math.ceil(totalCount / pageSize) || 1)
   const safePage = Math.min(page, maxPage)
-  const paged = (rows ?? []).slice((safePage - 1) * pageSize, safePage * pageSize)
+  const paged = serverPaged ? (rows ?? []) : (rows ?? []).slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const loadCitizenSourceMessage = async (jobDetail: JobDetail): Promise<SocialMessage | null> => {
     if (!isCitizenRequestJob(jobDetail)) return null
@@ -151,10 +163,11 @@ export function CitizenChannelMessagesModal({
                   size="lg"
                   variant="ghost"
                   className="detail-print-action inline-flex items-center gap-1.5 text-[0.95rem] text-slate-700 hover:bg-slate-100"
-                  onClick={() => printDrilldownRows(
+                  onClick={() => {
+                    const runPrint = (printSource: DashboardChartDrilldownRow[]) => printDrilldownRows(
                     t('dashboard.citizenChannels.title'),
                     sliceLabel,
-                    rows,
+                    printSource,
                     locale,
                     t,
                     {
@@ -163,7 +176,15 @@ export function CitizenChannelMessagesModal({
                       terminalDateLabel: t('jobs.columns.outcomeAt', 'Sonuç Tarihi'),
                       stackRequestNoHeader: true,
                     },
-                  )}
+                    )
+                    if (serverPaged) {
+                      void api.getDashboardChartDrilldown(CHART_KEY, sliceKey, from, to, undefined, overdueOnly, undefined, reporterOverview)
+                        .then(response => runPrint(response.rows))
+                        .catch(() => runPrint(rows))
+                      return
+                    }
+                    runPrint(rows)
+                  }}
                   aria-label={t('common.print', 'Yazdır')}
                 >
                   <Printer className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -270,7 +291,7 @@ export function CitizenChannelMessagesModal({
                     </div>
                   </div>
                   <TablePagination
-                    totalCount={rows.length}
+                    totalCount={totalCount}
                     pageSize={pageSize}
                     currentPage={safePage}
                     onPageSizeChange={size => {

@@ -12,6 +12,7 @@ import { TruncatedText } from '../components/ui/TruncatedText'
 import { SupportRequestDialog } from '../components/layout/SupportRequestDialog'
 import { SupportRequestDetailModal } from '../components/support/SupportRequestDetailModal'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
 import { getLocale } from '../utils/localization'
 import { muteNewRecordSoundWhileMounted } from '../utils/newRecordSoundSuppress'
@@ -48,12 +49,18 @@ export function LumespecSupportPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const { filters, setFilter, matchesFilters } = useColumnFilters()
   const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
 
   useEffect(() => muteNewRecordSoundWhileMounted(), [])
 
   const requestsQuery = useQuery({
-    queryKey: queryKeys.supportRequests.mine(),
-    queryFn: () => api.getMySupportRequests(),
+    queryKey: [...queryKeys.supportRequests.mine(), trustedNetwork, currentPage, pageSize, scope, filters, sortKey, sortDir],
+    enabled: trustedNetwork !== null,
+    queryFn: () => loadGrid(
+      () => api.getMySupportRequests(),
+      grid => api.getMySupportRequestsGrid(grid),
+      { page: currentPage, pageSize, filters, sortKey: sortKey ?? 'createdAtUtc', sortDir: sortKey ? sortDir : 'desc', view: scope },
+    ),
     refetchInterval: 15000,
   })
 
@@ -86,13 +93,13 @@ export function LumespecSupportPage() {
       }
     })
 
-    const scoped = source.filter(item => {
+    const scoped = serverPaged ? source : source.filter(item => {
       if (scope === 'waiting') return isCentralSupportStatusWaiting(item.centralStatus)
       if (scope === 'resolved') return isCentralSupportStatusResolved(item.centralStatus)
       return true
     })
 
-    const filtered = scoped.filter(item => matchesFilters(item, (key, row) => {
+    const filtered = serverPaged ? scoped : scoped.filter(item => matchesFilters(item, (key, row) => {
       if (key === 'ticketNo') return row.ticketNoText
       if (key === 'requestDate') return row.requestDateText
       if (key === 'resolvedAt') return row.resolvedAtText
@@ -102,17 +109,18 @@ export function LumespecSupportPage() {
       return ''
     }))
 
+    if (serverPaged) return filtered
     if (!sortKey) {
       return [...filtered].sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc))
     }
     return sortItems(filtered)
-  }, [locale, matchesFilters, requestsQuery.data, scope, sortItems, sortKey, t])
+  }, [locale, matchesFilters, requestsQuery.data, scope, sortItems, sortKey, t, serverPaged])
 
   const showResolvedAt = scope === 'resolved' || scope === 'all'
   const columnCount = BASE_COLUMN_COUNT + (showResolvedAt ? 1 : 0)
-  const totalCount = rows.length
+  const totalCount = serverPaged ? (serverTotalCount ?? 0) : rows.length
   const safePage = Math.min(currentPage, Math.max(1, Math.ceil(totalCount / pageSize) || 1))
-  const pagedRows = rows.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const pagedRows = serverPaged ? rows : rows.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const activeScope = SCOPE_FILTERS.find(filter => filter.value === scope) ?? SCOPE_FILTERS[0]
 

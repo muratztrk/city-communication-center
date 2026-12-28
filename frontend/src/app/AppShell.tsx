@@ -27,6 +27,7 @@ import { USER_GUIDE_URL } from '../config/externalLinks'
 import { useAuth } from '../context/AuthContext'
 import { useTenantTheme } from '../context/ThemeContext'
 import { api } from '../api/client'
+import { resolveTrustedNetwork } from '../api/gridPaging'
 import { queryKeys } from '../api/queryKeys'
 import {
   clearUsePrimaryDepartmentOnLoad,
@@ -475,6 +476,11 @@ export function AppShell() {
   const waitingWhatsAppReplyQuery = useQuery({
     queryKey: queryKeys.conversations.waitingReplyCount(),
     queryFn: async () => {
+      const trusted = await resolveTrustedNetwork()
+      if (!trusted) {
+        const result = await api.getCitizenConversationsGrid({ grid: { page: 1, pageSize: 1, view: 'unread' } })
+        return result.totalCount
+      }
       const conversations = await api.getCitizenConversations()
       return conversations.filter(c => isWaitingForConversationResponse(c)).length
     },

@@ -1,3 +1,7 @@
+## Public IP grid paging
+
+- [x] İç ağda tam liste kalır; belediye ağı dışından gelen grid istekleri sunucuda sayfalanır.
+
 ## Round 1551 — Son tarihi düzenleyenler popup
 
 - [x] #4431 `(Düzenleyenler)` satırında düzenleme zamanının sağına yeşil ok + yeni son tarih; tarih puntosu `0.8rem`.

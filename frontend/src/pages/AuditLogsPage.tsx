@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -236,6 +237,9 @@ export function AuditLogsPage() {
   const [searchText, setSearchText] = useState('')
   const [filterFrom, setFilterFrom] = useState('')
   const [filterTo, setFilterTo] = useState('')
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
+  const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
+  const { filters, setFilter, matchesFilters } = useColumnFilters()
 
   const smsQueryParams = useMemo(() => {
     const params: { fromUtc?: string; toUtc?: string; kind?: string } = {}
@@ -246,15 +250,24 @@ export function AuditLogsPage() {
   }, [activeScope, filterFrom, filterTo])
 
   const auditLogsQuery = useQuery({
-    queryKey: queryKeys.auditLogs.list(),
-    queryFn: () => api.getAuditLogs(),
-    enabled: !isSmsScope(activeScope) && !isMailScope(activeScope),
+    queryKey: [...queryKeys.auditLogs.list(), trustedNetwork, currentPage, pageSize, searchText, filterFrom, filterTo, filters, sortKey, sortDir, activeScope],
+    queryFn: () => loadGrid(
+      () => api.getAuditLogs(),
+      grid => api.getAuditLogsGrid(grid),
+      { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir, from: filterFrom, to: filterTo, view: activeScope },
+    ),
+    enabled: trustedNetwork !== null && !isSmsScope(activeScope) && !isMailScope(activeScope),
   })
 
   const smsOutboundLogsQuery = useQuery({
-    queryKey: queryKeys.smsOutboundLogs.list(smsQueryParams),
-    queryFn: () => api.getSmsOutboundLogs(smsQueryParams),
-    enabled: isSmsScope(activeScope),
+    queryKey: [...queryKeys.smsOutboundLogs.list(smsQueryParams), trustedNetwork, currentPage, pageSize, searchText, filters, sortKey, sortDir, activeScope],
+    queryFn: () => api.getSmsOutboundLogs({
+      ...smsQueryParams,
+      grid: trustedNetwork === false
+        ? { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir, view: activeScope }
+        : undefined,
+    }),
+    enabled: trustedNetwork !== null && isSmsScope(activeScope),
   })
 
   const mailQueryParams = useMemo(() => {
@@ -265,9 +278,14 @@ export function AuditLogsPage() {
   }, [filterFrom, filterTo])
 
   const mailOutboundLogsQuery = useQuery({
-    queryKey: queryKeys.mailOutboundLogs.list(mailQueryParams),
-    queryFn: () => api.getMailOutboundLogs(mailQueryParams),
-    enabled: isMailScope(activeScope),
+    queryKey: [...queryKeys.mailOutboundLogs.list(mailQueryParams), trustedNetwork, currentPage, pageSize, searchText, filters, sortKey, sortDir],
+    queryFn: () => api.getMailOutboundLogs({
+      ...mailQueryParams,
+      grid: trustedNetwork === false
+        ? { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir }
+        : undefined,
+    }),
+    enabled: trustedNetwork !== null && isMailScope(activeScope),
   })
 
   const activeQuery = isMailScope(activeScope)
@@ -279,15 +297,12 @@ export function AuditLogsPage() {
     ? activeQuery.error instanceof Error ? activeQuery.error.message : t('common.error')
     : ''
 
-  const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
-  const { filters, setFilter, matchesFilters } = useColumnFilters()
-
   const locale = getLocale(i18n.language)
 
   const scopedRows = useMemo(() => {
     const logs = auditLogsQuery.data ?? []
     const rows: AuditLogRow[] = logs
-      .filter(log => resolveLogScope(log.entityType) === activeScope)
+      .filter(log => serverPaged || resolveLogScope(log.entityType) === activeScope)
       .map(log => ({
         ...log,
         actionLabel: getAuditActionLabel(t, log.action),
@@ -296,7 +311,7 @@ export function AuditLogsPage() {
         dateText: new Date(log.eventTimeUtc).toLocaleString(locale),
       }))
     const searchNormalized = searchText.trim().toLocaleLowerCase('tr')
-    const filtered = rows.filter(row => {
+    const filtered = serverPaged ? rows : rows.filter(row => {
       if (filterFrom) {
         const fromMs = new Date(`${filterFrom}T00:00:00`).getTime()
         if (new Date(row.eventTimeUtc).getTime() < fromMs) return false
@@ -329,11 +344,11 @@ export function AuditLogsPage() {
       return [...filtered].sort((a, b) => b.eventTimeUtc.localeCompare(a.eventTimeUtc))
     }
     return sortItems(filtered)
-  }, [activeScope, auditLogsQuery.data, filterFrom, filterTo, locale, matchesFilters, searchText, sortItems, sortKey, t])
+  }, [activeScope, auditLogsQuery.data, filterFrom, filterTo, locale, matchesFilters, searchText, sortItems, sortKey, t, serverPaged])
 
-  const totalCount = scopedRows.length
+  const totalCount = serverPaged ? (serverTotalCount ?? 0) : scopedRows.length
   const safePage = Math.min(currentPage, Math.max(1, Math.ceil(totalCount / pageSize) || 1))
-  const pagedRows = scopedRows.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const pagedRows = serverPaged ? scopedRows : scopedRows.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const scopeLabel = activeScope === 'job'
     ? t('audit.scopes.job')
@@ -374,7 +389,7 @@ export function AuditLogsPage() {
 
   const smsRows = useMemo(() => {
     const items = (smsOutboundLogsQuery.data?.items ?? [])
-      .filter(item => activeScope !== 'internalSms' || INTERNAL_SMS_KINDS.has(item.kind))
+      .filter(item => serverPaged || activeScope !== 'internalSms' || INTERNAL_SMS_KINDS.has(item.kind))
     const rows: SmsOutboundLogRow[] = items.map(item => {
       const bodyPreview = item.bodyPreview?.trim() || '—'
       const detailParts = [
@@ -398,7 +413,7 @@ export function AuditLogsPage() {
       }
     })
     const searchNormalized = searchText.trim().toLocaleLowerCase('tr')
-    const filtered = rows.filter(row => {
+    const filtered = serverPaged ? rows : rows.filter(row => {
       if (searchNormalized) {
         const haystack = [
           row.detailText,
@@ -431,11 +446,11 @@ export function AuditLogsPage() {
       return [...filtered].sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc))
     }
     return sortItems(filtered)
-  }, [activeScope, getSmsKindLabel, locale, matchesFilters, searchText, smsOutboundLogsQuery.data?.items, sortItems, sortKey, t])
+  }, [activeScope, getSmsKindLabel, locale, matchesFilters, searchText, smsOutboundLogsQuery.data?.items, sortItems, sortKey, t, serverPaged])
 
-  const smsTotalCount = smsRows.length
+  const smsTotalCount = serverPaged ? (smsOutboundLogsQuery.data?.totalMatching ?? smsRows.length) : smsRows.length
   const smsSafePage = Math.min(currentPage, Math.max(1, Math.ceil(smsTotalCount / pageSize) || 1))
-  const pagedSmsRows = smsRows.slice((smsSafePage - 1) * pageSize, smsSafePage * pageSize)
+  const pagedSmsRows = serverPaged ? smsRows : smsRows.slice((smsSafePage - 1) * pageSize, smsSafePage * pageSize)
 
   const mailRows = useMemo(() => {
     const items = mailOutboundLogsQuery.data?.items ?? []
@@ -462,7 +477,7 @@ export function AuditLogsPage() {
       }
     })
     const searchNormalized = searchText.trim().toLocaleLowerCase('tr')
-    const filtered = rows.filter(row => {
+    const filtered = serverPaged ? rows : rows.filter(row => {
       if (searchNormalized) {
         const haystack = [
           row.detailText,
@@ -489,15 +504,15 @@ export function AuditLogsPage() {
         return String((item as unknown as Record<string, unknown>)[key] ?? '')
       })
     })
-    if (!sortKey) {
-      return [...filtered].sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc))
+    if (serverPaged || !sortKey) {
+      return serverPaged ? filtered : [...filtered].sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc))
     }
     return sortItems(filtered)
-  }, [getMailKindLabel, locale, mailOutboundLogsQuery.data?.items, matchesFilters, searchText, sortItems, sortKey, t])
+  }, [getMailKindLabel, locale, mailOutboundLogsQuery.data?.items, matchesFilters, searchText, sortItems, sortKey, t, serverPaged])
 
-  const mailTotalCount = mailRows.length
+  const mailTotalCount = serverPaged ? (mailOutboundLogsQuery.data?.totalMatching ?? mailRows.length) : mailRows.length
   const mailSafePage = Math.min(currentPage, Math.max(1, Math.ceil(mailTotalCount / pageSize) || 1))
-  const pagedMailRows = mailRows.slice((mailSafePage - 1) * pageSize, mailSafePage * pageSize)
+  const pagedMailRows = serverPaged ? mailRows : mailRows.slice((mailSafePage - 1) * pageSize, mailSafePage * pageSize)
 
   const handleFilter = (key: string, value: string) => {
     setFilter(key, value)

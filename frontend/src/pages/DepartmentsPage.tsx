@@ -22,6 +22,7 @@ import { TablePagination } from '../components/ui/table-pagination'
 import { emitPageToast } from '../components/ui/pageToast'
 import { useAuth } from '../context/AuthContext'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import type { Department, DirectoryUserLookup, User } from '../types/platform'
 import { userWorksInDepartment } from '../utils/userDepartments'
 import { getDepartmentTypeLabel } from '../utils/localization'
@@ -60,10 +61,19 @@ export function DepartmentsPage() {
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null)
   const [deptPageSize, setDeptPageSize] = useState(10)
   const [deptPage, setDeptPage] = useState(1)
+  const [deptSearchText, setDeptSearchText] = useState('')
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
+  const { sortKey: deptSortKey, sortDir: deptSortDir, toggleSort: toggleDeptSort, sortItems: sortDepts } = useSortable()
+  const { filters: deptFilters, setFilter: setDeptFilter, clearFilters: clearDeptFilters, matchesFilters: deptMatchesFilters, hasActiveFilters: hasActiveDeptColumnFilters } = useColumnFilters()
 
   const departmentsQuery = useQuery({
-    queryKey: queryKeys.departments.list(),
-    queryFn: () => api.getDepartments(),
+    queryKey: [...queryKeys.departments.list(), trustedNetwork, deptPage, deptPageSize, deptSearchText, deptFilters, deptSortKey, deptSortDir],
+    enabled: trustedNetwork !== null,
+    queryFn: () => loadGrid(
+      () => api.getDepartments(),
+      grid => api.getDepartmentsGrid(grid),
+      { page: deptPage, pageSize: deptPageSize, search: deptSearchText, filters: deptFilters, sortKey: deptSortKey, sortDir: deptSortDir },
+    ),
   })
   const usersQuery = useQuery({
     queryKey: queryKeys.users.list(),
@@ -598,10 +608,6 @@ export function DepartmentsPage() {
     .sort((a, b) => localeCompareTr(a.label, b.label))
   const canEditDepartment = (department: Department) => user?.role === 'SystemAdmin' || department.managerUserId === user?.userId
 
-  const { sortKey: deptSortKey, sortDir: deptSortDir, toggleSort: toggleDeptSort, sortItems: sortDepts } = useSortable()
-  const { filters: deptFilters, setFilter: setDeptFilter, clearFilters: clearDeptFilters, matchesFilters: deptMatchesFilters, hasActiveFilters: hasActiveDeptColumnFilters } = useColumnFilters()
-  const [deptSearchText, setDeptSearchText] = useState('')
-
   const departmentRows = useMemo(
     () => departments.map(department => {
       const assigned = department.managerUserId
@@ -634,6 +640,7 @@ export function DepartmentsPage() {
       a.name.localeCompare(b.name, 'tr', { sensitivity: 'base' }))
   }, [departmentRows, deptSortKey, sortDepts])
   const columnFilteredDepts = useMemo(() => {
+    if (serverPaged) return departmentRows
     const trimmedSearch = deptSearchText.trim()
     const searchNormalized = trimmedSearch.length >= MIN_DEPARTMENT_SEARCH_LENGTH
       ? trimmedSearch.toLocaleLowerCase('tr')
@@ -644,7 +651,7 @@ export function DepartmentsPage() {
       }
       return deptMatchesFilters(department)
     })
-  }, [sortedDepts, deptMatchesFilters, deptSearchText])
+  }, [sortedDepts, deptMatchesFilters, deptSearchText, serverPaged, departmentRows])
 
   const handleDeptFilter = (key: string, value: string) => {
     setDeptFilter(key, value)
@@ -665,13 +672,14 @@ export function DepartmentsPage() {
     setDeptPage(1)
   }
 
-  const deptTotalCount = columnFilteredDepts.length
+  const deptTotalCount = serverPaged ? (serverTotalCount ?? 0) : columnFilteredDepts.length
   const deptTotalPages = Math.max(1, Math.ceil(deptTotalCount / deptPageSize) || 1)
   const deptSafePage = Math.min(deptPage, deptTotalPages)
   const pagedDepts = useMemo(() => {
+    if (serverPaged) return columnFilteredDepts
     const start = (deptSafePage - 1) * deptPageSize
     return columnFilteredDepts.slice(start, start + deptPageSize)
-  }, [deptSafePage, deptPageSize, columnFilteredDepts])
+  }, [deptSafePage, deptPageSize, columnFilteredDepts, serverPaged])
   const editingDepartment = departments.find(department => department.departmentId === editId) ?? null
   const isEditingLdapDepartment = editingDepartment?.sourceType === 'Ldap'
 

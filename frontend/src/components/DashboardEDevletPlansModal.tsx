@@ -13,6 +13,7 @@ import { FilterableTh } from './ui/FilterableTh'
 import { TablePagination } from './ui/table-pagination'
 import { TableEmptyStateRows } from './ui/table-empty-state-rows'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
 
 type PlansResponse = Awaited<ReturnType<typeof api.getDashboardEDevletPlans>>
@@ -47,14 +48,24 @@ export function DashboardEDevletPlansModal({ departmentId, departmentName, from,
   const [detailPlan, setDetailPlan] = useState<PlanRowView | null>(null)
   const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
   const { filters, setFilter, matchesFilters, clearFilters, hasActiveFilters } = useColumnFilters()
+  const { trustedNetwork, serverPaged } = useServerPagedGrid()
+  const [serverTotalCount, setServerTotalCount] = useState<number | null>(null)
 
   useEffect(() => {
+    if (trustedNetwork === null) return
     let active = true
-    api.getDashboardEDevletPlans(departmentId, from, to)
-      .then(result => { if (active) setData(result) })
+    const grid = trustedNetwork === false
+      ? { page, pageSize, filters, sortKey, sortDir }
+      : undefined
+    api.getDashboardEDevletPlans(departmentId, from, to, grid)
+      .then(result => {
+        if (!active) return
+        setData(result)
+        setServerTotalCount(result.totalCount ?? result.rows.length)
+      })
       .catch(err => { if (active) setError(err instanceof Error ? err.message : t('common.error')) })
     return () => { active = false }
-  }, [departmentId, from, to, t])
+  }, [departmentId, from, to, t, trustedNetwork, page, pageSize, filters, sortKey, sortDir])
 
   const getColumnValue = useCallback((key: string, row: PlanRowView): string => {
     if (key === 'planNo') return row.planNoDisplay
@@ -80,14 +91,15 @@ export function DashboardEDevletPlansModal({ departmentId, departmentName, from,
         ? t('edevletActivityPlans.detail.cancelled', 'Pasif')
         : t('edevletActivityPlans.detail.active', 'Aktif'),
     }))
-    const filtered = source.filter(row => matchesFilters(row, getColumnValue))
-    if (!sortKey) return filtered
+    const filtered = serverPaged ? source : source.filter(row => matchesFilters(row, getColumnValue))
+    if (serverPaged || !sortKey) return filtered
     return sortItems(filtered)
-  }, [data?.rows, getColumnValue, matchesFilters, sortItems, sortKey, t])
+  }, [data?.rows, getColumnValue, matchesFilters, sortItems, sortKey, t, serverPaged])
 
-  const maxPage = Math.max(1, Math.ceil(rows.length / pageSize) || 1)
+  const totalCount = serverPaged ? (serverTotalCount ?? 0) : rows.length
+  const maxPage = Math.max(1, Math.ceil(totalCount / pageSize) || 1)
   const safePage = Math.min(page, maxPage)
-  const pageRows = rows.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const pageRows = serverPaged ? rows : rows.slice((safePage - 1) * pageSize, safePage * pageSize)
   const displayDepartment = data?.departmentName || departmentName
   const columnCount = 6
 
@@ -199,7 +211,7 @@ export function DashboardEDevletPlansModal({ departmentId, departmentName, from,
               </div>
               {rows.length > 0 ? (
                 <TablePagination
-                  totalCount={rows.length}
+                  totalCount={totalCount}
                   pageSize={pageSize}
                   currentPage={safePage}
                   onPageSizeChange={size => { setPageSize(size); setPage(1) }}

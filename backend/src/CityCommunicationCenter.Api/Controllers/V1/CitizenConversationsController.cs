@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.Social;
 
 namespace CityCommunicationCenter.Api.Controllers.V1;
@@ -15,7 +16,7 @@ public sealed class CitizenConversationsController : ApiControllerBase
 
     [HttpGet("")]
     [ProducesResponseType<IReadOnlyList<CitizenConversationSummaryDto>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<CitizenConversationSummaryDto>>> GetAll(
+    public async Task<IActionResult> GetAll(
         [FromQuery] bool whatsAppOnly = false,
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
@@ -24,7 +25,11 @@ public sealed class CitizenConversationsController : ApiControllerBase
         var result = await _sender.Send(
             new GetCitizenConversationsQuery(whatsAppOnly, from, to),
             cancellationToken);
-        return Ok(result);
+        return await OkListOrGridAsync(
+            result,
+            cancellationToken,
+            applyView: GridListPager.ApplyCitizenConversationScope,
+            chipCounts: GridListPager.CitizenConversationChipCounts);
     }
 
     [HttpGet("{conversationId:guid}")]
@@ -188,12 +193,12 @@ public sealed class CitizenConversationsController : ApiControllerBase
 
     [HttpGet("message-approval-logs")]
     [ProducesResponseType<IReadOnlyList<WhatsAppMessageApprovalLogItemResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<WhatsAppMessageApprovalLogItemResponse>>> GetMessageApprovalLogs(
+    public async Task<IActionResult> GetMessageApprovalLogs(
         [FromQuery] string? kind,
         CancellationToken cancellationToken)
     {
         var result = await _sender.Send(new GetWhatsAppMessageApprovalLogsQuery(kind), cancellationToken);
-        return Ok(result);
+        return await OkListOrGridAsync(result, cancellationToken);
     }
 
     [HttpGet("tags")]

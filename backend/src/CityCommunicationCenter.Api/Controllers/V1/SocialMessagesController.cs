@@ -39,10 +39,10 @@ public sealed class SocialMessagesController : ApiControllerBase
 
     [HttpGet("")]
     [ProducesResponseType<IEnumerable<SocialMessageSummaryResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<SocialMessageSummaryResponse>>> GetAll(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetSocialMessagesQuery(), cancellationToken);
-        return Ok(response);
+        return await OkListOrGridAsync(response, cancellationToken);
     }
 
     [HttpPost("")]

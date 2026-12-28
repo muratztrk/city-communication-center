@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.Users;
 
 namespace CityCommunicationCenter.Api.Controllers.V1;
@@ -15,10 +16,10 @@ public sealed class UsersController : ApiControllerBase
 
     [HttpGet("")]
     [ProducesResponseType<IEnumerable<UserSummaryResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<UserSummaryResponse>>> GetAll(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetUsersQuery(), cancellationToken);
-        return Ok(response);
+        return await OkListOrGridAsync(response, cancellationToken, GridListPager.UserDisplayValue);
     }
 
     [HttpGet("management-context")]

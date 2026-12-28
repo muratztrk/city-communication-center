@@ -13,6 +13,7 @@ import { StatusPill } from '../components/ui/status-pill'
 import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { TablePagination } from '../components/ui/table-pagination'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
 import { matchesAddressSearch, matchesBannerSearch } from '../utils/bannerSearch'
 import { ScopeChipAddressSearch } from '../components/ui/scope-chip-address-search'
@@ -80,11 +81,17 @@ export function WhatsAppMessageApprovalLogsPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const { filters, setFilter, clearFilters, matchesFilters } = useColumnFilters()
   const { sortKey, sortDir, toggleSort, sortItems } = useSortable()
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
   const locale = getLocale(i18n.language)
   useEffect(() => muteNewRecordSoundWhileMounted(), [])
   const logsQuery = useQuery({
-    queryKey: ['whatsapp-message-approval-logs', kind],
-    queryFn: () => api.getWhatsAppMessageApprovalLogs(kind),
+    queryKey: ['whatsapp-message-approval-logs', kind, trustedNetwork, currentPage, pageSize, searchText, addressSearch, filterFrom, filterTo, filters, sortKey, sortDir],
+    enabled: trustedNetwork !== null,
+    queryFn: () => loadGrid(
+      () => api.getWhatsAppMessageApprovalLogs(kind),
+      grid => api.getWhatsAppMessageApprovalLogsGrid(kind, grid),
+      { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir, from: filterFrom, to: filterTo, addressSearch },
+    ),
   })
 
   const rows = useMemo(() => {
@@ -115,7 +122,7 @@ export function WhatsAppMessageApprovalLogsPage() {
         }),
       }
     })
-    const filtered = source.filter(row => {
+    const filtered = serverPaged ? source : source.filter(row => {
       if (filterFrom || filterTo) {
         const eventDate = toLocalDateKey(row.eventTimeUtc) || row.eventTimeUtc.slice(0, 10)
         if (filterFrom && eventDate && eventDate < filterFrom.slice(0, 10)) return false
@@ -148,13 +155,13 @@ export function WhatsAppMessageApprovalLogsPage() {
         return ''
       })
     })
-    if (!sortKey) return filtered
+    if (serverPaged || !sortKey) return filtered
     return sortItems(filtered)
-  }, [addressSearch, filterFrom, filterTo, locale, logsQuery.data, matchesFilters, searchText, sortItems, sortKey, t])
+  }, [addressSearch, filterFrom, filterTo, locale, logsQuery.data, matchesFilters, searchText, sortItems, sortKey, t, serverPaged])
 
-  const totalCount = rows.length
+  const totalCount = serverPaged ? (serverTotalCount ?? 0) : rows.length
   const safePage = Math.min(currentPage, Math.max(1, Math.ceil(totalCount / pageSize) || 1))
-  const pagedRows = rows.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const pagedRows = serverPaged ? rows : rows.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const handleFilter = (key: string, value: string) => {
     setFilter(key, value)

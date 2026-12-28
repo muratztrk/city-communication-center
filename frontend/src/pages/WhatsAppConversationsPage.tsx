@@ -5,12 +5,14 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
+import { queryKeys } from '../api/queryKeys'
 import { useAuth } from '../context/AuthContext'
 import { ScopeChipDateRange } from '../components/ui/scope-chip-date-range'
 import { TablePagination } from '../components/ui/table-pagination'
 import { FilterableTh } from '../components/ui/FilterableTh'
 import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { useColumnFilters } from '../hooks/useColumnFilters'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import { useSortable } from '../hooks/useSortable'
 import type {
   CitizenConversationSummary,
@@ -491,6 +493,13 @@ function ConversationListPanel({
   onOpenStatusRequests,
   selectedId,
   onSelect,
+  conversationPage,
+  conversationPageSize,
+  onConversationPageChange,
+  onConversationPageSizeChange,
+  serverPaged = false,
+  serverTotalCount = null,
+  chipCounts = null,
 }: {
   conversations: CitizenConversationSummary[]
   filtered: CitizenConversationSummary[]
@@ -504,18 +513,23 @@ function ConversationListPanel({
   onOpenStatusRequests: (value: ConversationStatusFilter) => void
   selectedId: string | null
   onSelect: (id: string) => void
+  conversationPage: number
+  conversationPageSize: number
+  onConversationPageChange: (page: number) => void
+  onConversationPageSizeChange: (size: number) => void
+  serverPaged?: boolean
+  serverTotalCount?: number | null
+  chipCounts?: Record<string, number> | null
 }) {
   const { t } = useTranslation()
-  const [conversationPage, setConversationPage] = useState(1)
-  const [conversationPageSize, setConversationPageSize] = useState(10)
 
   const unreadCount = useMemo(
-    () => conversations.filter(c => isWaitingForConversationResponse(c)).length,
-    [conversations],
+    () => serverPaged ? (chipCounts?.unread ?? 0) : conversations.filter(c => isWaitingForConversationResponse(c)).length,
+    [conversations, serverPaged, chipCounts],
   )
   const pendingApprovalCount = useMemo(
-    () => conversations.filter(c => c.hasPendingMessageApproval).length,
-    [conversations],
+    () => serverPaged ? (chipCounts?.pendingApproval ?? 0) : conversations.filter(c => c.hasPendingMessageApproval).length,
+    [conversations, serverPaged, chipCounts],
   )
   const filterOptions: { value: ConversationListFilter; label: string; badge?: number }[] = [
     { value: 'all', label: t('whatsapp.listFilter.all', 'Tümü') },
@@ -528,7 +542,12 @@ function ConversationListPanel({
   ]
 
   const totalCounts = useMemo(
-    () => conversations.reduce(
+    () => serverPaged ? {
+      intake: chipCounts?.intake ?? 0,
+      inProgress: chipCounts?.inProgress ?? 0,
+      completed: chipCounts?.completed ?? 0,
+      cancelled: chipCounts?.cancelled ?? 0,
+    } : conversations.reduce(
       (acc, conversation) => ({
         intake: acc.intake + (conversation.intakeCount ?? 0),
         inProgress: acc.inProgress + (conversation.inProgressCount ?? 0),
@@ -537,7 +556,7 @@ function ConversationListPanel({
       }),
       { intake: 0, inProgress: 0, completed: 0, cancelled: 0 },
     ),
-    [conversations],
+    [conversations, serverPaged, chipCounts],
   )
 
   // Tümü = yalnız üç görünür durumun toplamı; iptal dahil değil (#r473).
@@ -548,11 +567,12 @@ function ConversationListPanel({
     { value: 'in-progress', label: t('whatsapp.inProgressCount', 'Yapılmakta'), count: totalCounts.inProgress, className: 'text-orange-600 hover:bg-orange-100' },
     { value: 'completed', label: t('whatsapp.completedCount', 'Tamamlandı'), count: totalCounts.completed, className: 'text-emerald-700 hover:bg-emerald-100' },
   ]
-  const totalConversationPages = Math.max(1, Math.ceil(filtered.length / conversationPageSize))
+  const listTotalCount = serverPaged ? (serverTotalCount ?? 0) : filtered.length
+  const totalConversationPages = Math.max(1, Math.ceil(listTotalCount / conversationPageSize))
   const currentConversationPage = Math.min(conversationPage, totalConversationPages)
   const pagedFiltered = useMemo(
-    () => filtered.slice((currentConversationPage - 1) * conversationPageSize, currentConversationPage * conversationPageSize),
-    [currentConversationPage, conversationPageSize, filtered],
+    () => serverPaged ? filtered : filtered.slice((currentConversationPage - 1) * conversationPageSize, currentConversationPage * conversationPageSize),
+    [currentConversationPage, conversationPageSize, filtered, serverPaged],
   )
 
   return (
@@ -561,7 +581,7 @@ function ConversationListPanel({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">
             <h2 className="text-base font-bold text-slate-900">{t('whatsapp.conversationsTitle', 'Mesajlar')}</h2>
-            <span className="text-sm font-semibold text-emerald-700">{conversations.length}</span>
+            <span className="text-sm font-semibold text-emerald-700">{serverPaged ? (chipCounts?.all ?? conversations.length) : conversations.length}</span>
           </div>
           <button
             type="button"
@@ -600,7 +620,7 @@ function ConversationListPanel({
             type="text"
             value={search}
             onChange={value => {
-              setConversationPage(1)
+              onConversationPageChange(1)
               onSearchChange(value)
             }}
             placeholder={t('whatsapp.searchPlaceholderExtended', 'Telefon no, vatandaş adı…')}
@@ -610,7 +630,7 @@ function ConversationListPanel({
             <button
               type="button"
               onClick={() => {
-                setConversationPage(1)
+                onConversationPageChange(1)
                 onSearchChange('')
               }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-slate-400 hover:text-slate-600"
@@ -628,7 +648,7 @@ function ConversationListPanel({
                 key={option.value}
                 type="button"
                 onClick={() => {
-                  setConversationPage(1)
+                  onConversationPageChange(1)
                   onListFilterChange(option.value)
                 }}
                 className={`relative inline-flex h-7 shrink-0 items-center justify-center overflow-visible whitespace-nowrap rounded-full px-1.5 text-xs font-semibold leading-none tracking-tight transition-colors ${
@@ -669,14 +689,14 @@ function ConversationListPanel({
         )}
       </div>
       <TablePagination
-        totalCount={filtered.length}
+        totalCount={listTotalCount}
         pageSize={conversationPageSize}
         currentPage={currentConversationPage}
         onPageSizeChange={size => {
-          setConversationPageSize(size)
-          setConversationPage(1)
+          onConversationPageSizeChange(size)
+          onConversationPageChange(1)
         }}
-        onPageChange={setConversationPage}
+        onPageChange={onConversationPageChange}
         pageSizeOptions={[10, 25, 50]}
         className="whatsapp-conversation-pagination"
       />
@@ -2315,6 +2335,11 @@ export function WhatsAppConversationsPage() {
   const requestedAt = searchParams.get('at') ?? ''
   const requestedMessageId = searchParams.get('messageId') ?? ''
   const [conversations, setConversations] = useState<CitizenConversationSummary[]>([])
+  const { trustedNetwork, serverPaged, serverTotalCount, serverChipCounts, loadGrid } = useServerPagedGrid()
+  const [conversationPage, setConversationPage] = useState(1)
+  const [conversationPageSize, setConversationPageSize] = useState(10)
+  const [blockedServerTotal, setBlockedServerTotal] = useState<number | null>(null)
+  const [blockedServerRows, setBlockedServerRows] = useState<CitizenConversationSummary[]>([])
   const [userQuickReplies, setUserQuickReplies] = useState<UserQuickReplyTemplate[]>([])
   const [departments, setDepartments] = useState<Department[]>([])
   const [requestModalMessage, setRequestModalMessage] = useState<SocialMessage | null>(null)
@@ -2365,9 +2390,18 @@ export function WhatsAppConversationsPage() {
 
   // Yanıt bekliyor 0 olunca sol menü rozeti hemen kaybolsun (card #6a6b6ec6).
   useEffect(() => {
+    if (serverPaged) {
+      if (serverChipCounts?.unread != null) {
+        queryClient.setQueryData(queryKeys.conversations.waitingReplyCount(), serverChipCounts.unread)
+      }
+      if (serverChipCounts?.unreadMessages != null) {
+        queryClient.setQueryData(queryKeys.conversations.unreadMessageCount(), serverChipCounts.unreadMessages)
+      }
+      return
+    }
     syncWaitingWhatsAppReplyCount(queryClient, conversations)
     syncWhatsAppUnreadMessageCount(queryClient, conversations)
-  }, [conversations, queryClient])
+  }, [conversations, queryClient, serverPaged, serverChipCounts])
 
   const loadAuxiliaryData = useCallback(async (isActive: () => boolean) => {
     try {
@@ -2403,9 +2437,26 @@ export function WhatsAppConversationsPage() {
   }, [])
 
   const loadConversations = useCallback(async (isActive: () => boolean) => {
+    if (trustedNetwork === null) return
     setLoading(true)
     try {
-      const data = await api.getCitizenConversations({ whatsAppOnly: true })
+      const data = trustedNetwork === false
+        ? await loadGrid(
+          () => api.getCitizenConversations({ whatsAppOnly: true }),
+          grid => api.getCitizenConversationsGrid({ whatsAppOnly: true, grid }),
+          {
+            page: conversationPage,
+            pageSize: conversationPageSize,
+            search: search.trim().length >= 3 ? search : undefined,
+            from: filterFrom,
+            to: filterTo,
+            view: listFilter,
+            kind: statusFilter === 'all' ? undefined : statusFilter,
+            sortKey: 'lastMessageAt',
+            sortDir: 'desc',
+          },
+        )
+        : await api.getCitizenConversations({ whatsAppOnly: true })
       if (!isActive()) return
       setConversations(data)
     } finally {
@@ -2414,16 +2465,35 @@ export function WhatsAppConversationsPage() {
     scheduleIdleTask(() => {
       if (isActive()) void loadAuxiliaryData(isActive)
     })
-  }, [loadAuxiliaryData])
+  }, [loadAuxiliaryData, trustedNetwork, loadGrid, conversationPage, conversationPageSize, search, filterFrom, filterTo, listFilter, statusFilter])
 
   const silentRefreshConversations = useCallback(async () => {
     try {
+      if (trustedNetwork === false) {
+        const data = await loadGrid(
+          () => api.getCitizenConversations({ whatsAppOnly: true }),
+          grid => api.getCitizenConversationsGrid({ whatsAppOnly: true, grid }),
+          {
+            page: conversationPage,
+            pageSize: conversationPageSize,
+            search: search.trim().length >= 3 ? search : undefined,
+            from: filterFrom,
+            to: filterTo,
+            view: listFilter,
+            kind: statusFilter === 'all' ? undefined : statusFilter,
+            sortKey: 'lastMessageAt',
+            sortDir: 'desc',
+          },
+        )
+        if (mountedRef.current) setConversations(data)
+        return
+      }
       const data = await api.getCitizenConversations({ whatsAppOnly: true })
       if (mountedRef.current) setConversations(data)
     } catch {
       // Ignore background refresh failures.
     }
-  }, [])
+  }, [trustedNetwork, loadGrid, conversationPage, conversationPageSize, search, filterFrom, filterTo, listFilter, statusFilter])
 
   // SignalR bağlantısı kopup yeniden kurulursa (VPN/ağ kesintisi), kopukluk sırasında
   // kaçırılan mesajlar sayfa yenilenmeden görünsün diye liste ve açık konuşma tazelenir (card #1493).
@@ -2514,6 +2584,7 @@ export function WhatsAppConversationsPage() {
     || normalizedSearchName.length >= 3
     || normalizedSearchTicket.length >= 3
   const filtered = useMemo(() => {
+    if (serverPaged) return conversations
     const matches = conversations.filter(conversation => {
       const ticketNumber = conversation.latestCitizenRequestNumber?.toString() ?? ''
       const matchesPhoneSearch = (searchPlusCountry || normalizedSearchPhone.length >= 3)
@@ -2545,7 +2616,7 @@ export function WhatsAppConversationsPage() {
       const bTime = new Date(conversationListTimestamp(b)).getTime()
       return bTime - aTime
     })
-  }, [conversations, filterFrom, filterTo, listFilter, normalizedSearchName, normalizedSearchPhone, normalizedSearchTicket, searchActive, searchPlusCountry, statusFilter])
+  }, [conversations, filterFrom, filterTo, listFilter, normalizedSearchName, normalizedSearchPhone, normalizedSearchTicket, searchActive, searchPlusCountry, statusFilter, serverPaged])
 
   const handleListFilterChange = useCallback((value: ConversationListFilter) => {
     setListFilter(value)
@@ -2554,7 +2625,7 @@ export function WhatsAppConversationsPage() {
 
   const selectedConv = conversations.find(c => c.citizenConversationId === selectedId) ?? null
   const showConversationDetail = selectedId != null
-    && filtered.some(conversation => conversation.citizenConversationId === selectedId)
+    && (serverPaged || filtered.some(conversation => conversation.citizenConversationId === selectedId))
 
   const handleVisibleEntryAt = useCallback((displayAt: string) => {
     if (!selectedId) return
@@ -2810,11 +2881,49 @@ export function WhatsAppConversationsPage() {
     }
   }, [navigate, requestedAt, requestedMessageId, requestedPhone])
 
+  useEffect(() => {
+    if (!blockedListOpen || trustedNetwork !== false) return
+    let cancelled = false
+    void api.getCitizenConversationsGrid({
+      whatsAppOnly: true,
+      grid: {
+        page: blockedListPage,
+        pageSize: blockedListPageSize,
+        search: blockedListSearch,
+        filters: blockedListFilters,
+        sortKey: blockedListSortKey,
+        sortDir: blockedListSortDir,
+        view: 'blocked',
+      },
+    }).then(result => {
+      if (cancelled) return
+      setBlockedServerRows(result.items)
+      setBlockedServerTotal(result.totalCount)
+    }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [blockedListOpen, trustedNetwork, blockedListPage, blockedListPageSize, blockedListSearch, blockedListFilters, blockedListSortKey, blockedListSortDir])
+
   const blockedConversations = useMemo(
-    () => conversations.filter(item => item.isBlocked),
-    [conversations],
+    () => serverPaged ? blockedServerRows : conversations.filter(item => item.isBlocked),
+    [conversations, serverPaged, blockedServerRows],
   )
   const filteredBlockedConversations = useMemo(() => {
+    if (serverPaged) {
+      return blockedServerRows.map(item => {
+        const phone = citizenPhoneOrEmpty(item.citizenPhone)
+        const citizenName = phone ? (item.citizenName?.trim() ?? '') : conversationUsername(item)
+        const formattedPhone = phone ? formatPhone(phone) : ''
+        const blockerWhen = item.blockedAtUtc ? formatDateTime(item.blockedAtUtc, locale) : ''
+        return {
+          item,
+          primaryName: citizenName || formattedPhone || conversationUsername(item),
+          phoneLabel: citizenName && formattedPhone ? formattedPhone : '',
+          blockerName: item.blockedByDisplayName?.trim() ?? '',
+          blockerWhen,
+          reasonText: item.blockedReason?.trim() ?? '',
+        }
+      })
+    }
     const rows = blockedConversations
       .filter(item => matchesBlockedListSearch(item, blockedListSearch))
       .map(item => {
@@ -2838,7 +2947,7 @@ export function WhatsAppConversationsPage() {
         return ''
       }))
     return blockedListSortKey ? sortBlockedListItems(rows) : rows
-  }, [blockedConversations, blockedListSearch, blockedListSortKey, locale, matchesBlockedListFilters, sortBlockedListItems])
+  }, [blockedConversations, blockedListSearch, blockedListSortKey, locale, matchesBlockedListFilters, sortBlockedListItems, serverPaged, blockedServerRows])
   const handleBlockedListFilter = useCallback((key: string, value: string) => {
     setBlockedListFilter(key, value)
     setBlockedListPage(1)
@@ -2858,14 +2967,15 @@ export function WhatsAppConversationsPage() {
       onConfirm: () => handleSetBlocked(conversationId, false),
     })
   }, [handleSetBlocked, t])
-  const blockedListTotalPages = Math.max(1, Math.ceil(filteredBlockedConversations.length / blockedListPageSize))
+  const blockedListTotalCount = serverPaged ? (blockedServerTotal ?? 0) : filteredBlockedConversations.length
+  const blockedListTotalPages = Math.max(1, Math.ceil(blockedListTotalCount / blockedListPageSize))
   const blockedListCurrentPage = Math.min(blockedListPage, blockedListTotalPages)
   const pagedBlockedConversations = useMemo(
-    () => filteredBlockedConversations.slice(
+    () => serverPaged ? filteredBlockedConversations : filteredBlockedConversations.slice(
       (blockedListCurrentPage - 1) * blockedListPageSize,
       blockedListCurrentPage * blockedListPageSize,
     ),
-    [filteredBlockedConversations, blockedListCurrentPage, blockedListPageSize],
+    [filteredBlockedConversations, blockedListCurrentPage, blockedListPageSize, serverPaged],
   )
   const canUnblock = user?.role === 'Operator' || user?.role === 'SystemAdmin'
   const closeBlockedList = useCallback(() => {
@@ -2911,6 +3021,13 @@ export function WhatsAppConversationsPage() {
           onOpenStatusRequests={handleOpenStatusRequests}
           selectedId={selectedId}
           onSelect={handleSelectConversation}
+          conversationPage={conversationPage}
+          conversationPageSize={conversationPageSize}
+          onConversationPageChange={setConversationPage}
+          onConversationPageSizeChange={size => { setConversationPageSize(size); setConversationPage(1) }}
+          serverPaged={serverPaged}
+          serverTotalCount={serverTotalCount}
+          chipCounts={serverChipCounts}
         />
 
         {/* Right: conversation detail */}
@@ -3099,7 +3216,7 @@ export function WhatsAppConversationsPage() {
               </div>
               <TablePagination
                 className="mt-3 border-t border-slate-200 pt-2"
-                totalCount={filteredBlockedConversations.length}
+                totalCount={blockedListTotalCount}
                 pageSize={blockedListPageSize}
                 currentPage={blockedListCurrentPage}
                 onPageSizeChange={setBlockedListPageSize}

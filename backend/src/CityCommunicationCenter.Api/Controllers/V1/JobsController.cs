@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.AuditLogs;
 using CityCommunicationCenter.Application.Features.Jobs;
 using CityCommunicationCenter.Domain.Entities;
@@ -13,12 +14,73 @@ public sealed class JobsController : ApiControllerBase
     public JobsController(IMediator sender) { _sender = sender; }
 
     [HttpGet("")]
-    public async Task<ActionResult<IEnumerable<JobSummaryResponse>>> GetAll(
+    public async Task<IActionResult> GetAll(
         [FromQuery] string? scope,
         [FromQuery] Guid? departmentId,
         [FromQuery] string? requestType,
         CancellationToken cancellationToken)
-        => Ok(await _sender.Send(new GetJobsQuery(scope, departmentId, requestType), cancellationToken));
+    {
+        var items = await _sender.Send(new GetJobsQuery(scope, departmentId, requestType), cancellationToken);
+        var isManager = CurrentContext.RoleCode is "Manager" or "SystemAdmin";
+        var isReporter = CurrentContext.RoleCode == "Reporter";
+        return await OkListOrGridAsync(
+            items,
+            cancellationToken,
+            GridListPager.JobDisplayValue,
+            (list, request) => GridListPager.ApplyJobView(list, request, isManager, isReporter),
+            (list, request) => GridListPager.JobChipCounts(list, request, isManager, isReporter));
+    }
+
+    [HttpGet("incoming-grid")]
+    public async Task<IActionResult> GetIncomingGrid(CancellationToken cancellationToken)
+    {
+        var composer = HttpContext.RequestServices.GetRequiredService<IncomingRequestsGridComposer>();
+        var rows = await composer.BuildAsync(CurrentContext, cancellationToken);
+        return await OkListOrGridAsync(
+            rows,
+            cancellationToken,
+            IncomingRequestsGridComposer.DisplayValue,
+            IncomingRequestsGridComposer.ApplyView,
+            IncomingRequestsGridComposer.ChipCounts);
+    }
+
+    [HttpGet("citizen-requests-grid")]
+    public async Task<IActionResult> GetCitizenRequestsGrid(CancellationToken cancellationToken)
+    {
+        var composer = HttpContext.RequestServices.GetRequiredService<CitizenRequestsGridComposer>();
+        var rows = await composer.BuildAsync(cancellationToken);
+        return await OkListOrGridAsync(
+            rows,
+            cancellationToken,
+            CitizenRequestsGridComposer.DisplayValue,
+            CitizenRequestsGridComposer.ApplyView,
+            CitizenRequestsGridComposer.ChipCounts);
+    }
+
+    [HttpGet("returned-grid")]
+    public async Task<IActionResult> GetReturnedGrid(CancellationToken cancellationToken)
+    {
+        var composer = HttpContext.RequestServices.GetRequiredService<ReturnedCitizenRequestsGridComposer>();
+        var view = ReadGridListRequest().View;
+        var rows = await composer.BuildAsync(view, cancellationToken);
+        return await OkListOrGridAsync(
+            rows,
+            cancellationToken,
+            ReturnedCitizenRequestsGridComposer.DisplayValue);
+    }
+
+    [HttpGet("wallboard-grid")]
+    public async Task<IActionResult> GetWallboardGrid(CancellationToken cancellationToken)
+    {
+        var composer = HttpContext.RequestServices.GetRequiredService<WallboardGridComposer>();
+        var rows = await composer.BuildAsync(cancellationToken);
+        return await OkListOrGridAsync(
+            rows,
+            cancellationToken,
+            WallboardGridComposer.DisplayValue,
+            WallboardGridComposer.ApplyView,
+            WallboardGridComposer.ChipCounts);
+    }
 
     [HttpGet("{jobId:guid}", Name = "GetJobById")]
     public async Task<ActionResult<JobDetailResponse>> GetById(Guid jobId, CancellationToken cancellationToken)

@@ -12,11 +12,14 @@ public sealed class CitizenMessageApprovalsController : ApiControllerBase
     public CitizenMessageApprovalsController(IMediator sender) { _sender = sender; }
 
     [HttpGet("")]
-    public async Task<ActionResult<IEnumerable<CitizenMessageApprovalResponse>>> GetAll(
+    public async Task<IActionResult> GetAll(
         [FromQuery] string? scope,
         [FromQuery] string? channel,
         CancellationToken cancellationToken)
-        => Ok(await _sender.Send(new GetCitizenMessageApprovalsQuery(scope, channel), cancellationToken));
+    {
+        var items = await _sender.Send(new GetCitizenMessageApprovalsQuery(scope, channel), cancellationToken);
+        return await OkListOrGridAsync(items, cancellationToken);
+    }
 
     [HttpPost("{jobId:guid}/note")]
     public async Task<IActionResult> EditNote(

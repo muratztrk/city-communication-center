@@ -23,6 +23,7 @@ import { TableEmptyStateRows } from '../components/ui/table-empty-state-rows'
 import { TablePagination } from '../components/ui/table-pagination'
 import { useAuth } from '../context/AuthContext'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useServerPagedGrid } from '../hooks/useServerPagedGrid'
 import type { Department, DirectoryUserLookup, User, UserManagementContext } from '../types/platform'
 import { getRoleLabel, getUserSourceLabel } from '../utils/localization'
 import { uniqueDepartmentsByName } from '../utils/departments'
@@ -175,12 +176,20 @@ function titleImpliesManager(title: string | null | undefined): boolean {
   return (title ?? '').toLocaleLowerCase('tr').includes('müdür')
 }
 
-function resolveDataRequests(canManageUsers: boolean) {
-  return Promise.all([
-    api.getUsers(),
-    api.getDepartments(),
-    canManageUsers ? api.getUserManagementContext() : Promise.resolve<UserManagementContext | null>(null),
-  ] as const)
+async function resolveGridUsers(
+  loadGrid: ReturnType<typeof useServerPagedGrid>['loadGrid'],
+  page: number,
+  pageSize: number,
+  search: string,
+  filters: Record<string, string>,
+  sortKey: string | null,
+  sortDir: string | null,
+) {
+  return loadGrid(
+    () => api.getUsers(),
+    grid => api.getUsersGrid(grid),
+    { page, pageSize, search, filters, sortKey, sortDir },
+  )
 }
 
 export function UsersPage() {
@@ -190,7 +199,14 @@ export function UsersPage() {
   const { user: currentUser } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [users, setUsers] = useState<User[]>([])
+  const [gridUsers, setGridUsers] = useState<User[]>([])
   const [departments, setDepartments] = useState<Department[]>([])
+  const [usersPageSize, setUsersPageSize] = useState(10)
+  const [usersPage, setUsersPage] = useState(1)
+  const [userSearchText, setUserSearchText] = useState('')
+  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
+  const { sortKey: usersSortKey, sortDir: usersSortDir, toggleSort: toggleUsersSort, sortItems: sortUsers } = useSortable()
+  const { filters: userFilters, setFilter: setUserFilter, clearFilters: clearUserFilters, matchesFilters: userMatchesFilters, hasActiveFilters: hasActiveUserColumnFilters } = useColumnFilters()
   const [managementContext, setManagementContext] = useState<UserManagementContext | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -259,14 +275,23 @@ export function UsersPage() {
   }
 
   const loadData = (options?: { silent?: boolean }) => {
+    if (trustedNetwork === null) return
     if (!options?.silent) {
       setLoading(true)
     }
     setError('')
 
-    void resolveDataRequests(canManageUsers)
-      .then(([loadedUsers, loadedDepartments, capabilities]) => {
-        setUsers(loadedUsers)
+    void Promise.all([
+      trustedNetwork === false
+        ? resolveGridUsers(loadGrid, usersPage, usersPageSize, userSearchText, userFilters, usersSortKey, usersSortDir)
+        : api.getUsers(),
+      trustedNetwork === false ? api.getUsers() : Promise.resolve([] as User[]),
+      api.getDepartments(),
+      canManageUsers ? api.getUserManagementContext() : Promise.resolve<UserManagementContext | null>(null),
+    ])
+      .then(([loadedUsers, loadedLookupUsers, loadedDepartments, capabilities]) => {
+        setGridUsers(loadedUsers)
+        setUsers(trustedNetwork === false ? loadedLookupUsers : loadedUsers)
         setDepartments(loadedDepartments)
         setManagementContext(capabilities)
       })
@@ -276,14 +301,23 @@ export function UsersPage() {
 
   useEffect(() => {
     let isActive = true
+    if (trustedNetwork === null) return
 
-    void resolveDataRequests(canManageUsers)
-      .then(([loadedUsers, loadedDepartments, capabilities]) => {
+    void Promise.all([
+      trustedNetwork === false
+        ? resolveGridUsers(loadGrid, usersPage, usersPageSize, userSearchText, userFilters, usersSortKey, usersSortDir)
+        : api.getUsers(),
+      trustedNetwork === false ? api.getUsers() : Promise.resolve([] as User[]),
+      api.getDepartments(),
+      canManageUsers ? api.getUserManagementContext() : Promise.resolve<UserManagementContext | null>(null),
+    ])
+      .then(([loadedUsers, loadedLookupUsers, loadedDepartments, capabilities]) => {
         if (!isActive) {
           return
         }
 
-        setUsers(loadedUsers)
+        setGridUsers(loadedUsers)
+        setUsers(trustedNetwork === false ? loadedLookupUsers : loadedUsers)
         setDepartments(loadedDepartments)
         setManagementContext(capabilities)
       })
@@ -301,7 +335,7 @@ export function UsersPage() {
     return () => {
       isActive = false
     }
-  }, [canManageUsers, t])
+  }, [canManageUsers, t, trustedNetwork, usersPage, usersPageSize, userSearchText, userFilters, usersSortKey, usersSortDir, loadGrid])
 
   useEffect(() => {
     if (!shouldSearchDirectory) {
@@ -1185,11 +1219,10 @@ export function UsersPage() {
   const manualSubmitReady = createMode !== 'manual'
     || selectedLocalUserId
     || (newUser.password && newUser.password === newUser.passwordConfirm)
-  const { sortKey: usersSortKey, sortDir: usersSortDir, toggleSort: toggleUsersSort, sortItems: sortUsers } = useSortable()
-  const sortedUsers = useMemo(() => sortUsers(users), [users, sortUsers])
-  const { filters: userFilters, setFilter: setUserFilter, clearFilters: clearUserFilters, matchesFilters: userMatchesFilters, hasActiveFilters: hasActiveUserColumnFilters } = useColumnFilters()
-  const [userSearchText, setUserSearchText] = useState('')
+  const tableUsers = serverPaged ? gridUsers : users
+  const sortedUsers = useMemo(() => sortUsers(tableUsers), [tableUsers, sortUsers])
   const columnFilteredUsers = useMemo(() => {
+    if (serverPaged) return tableUsers
     const trimmedSearch = userSearchText.trim()
     const searchNormalized = trimmedSearch.length >= MIN_USER_SEARCH_LENGTH
       ? trimmedSearch.toLocaleLowerCase('tr')
@@ -1221,16 +1254,15 @@ export function UsersPage() {
         return String((item as unknown as Record<string, unknown>)[key] ?? '')
       })
     })
-  }, [sortedUsers, userMatchesFilters, userSearchText, departments, t])
-  const [usersPageSize, setUsersPageSize] = useState(10)
-  const [usersPage, setUsersPage] = useState(1)
-  const usersTotalCount = columnFilteredUsers.length
+  }, [sortedUsers, userMatchesFilters, userSearchText, departments, t, serverPaged, tableUsers])
+  const usersTotalCount = serverPaged ? (serverTotalCount ?? 0) : columnFilteredUsers.length
   const usersTotalPages = Math.max(1, Math.ceil(usersTotalCount / usersPageSize) || 1)
   const usersSafePage = Math.min(usersPage, usersTotalPages)
   const pagedUsers = useMemo(() => {
+    if (serverPaged) return tableUsers
     const start = (usersSafePage - 1) * usersPageSize
     return columnFilteredUsers.slice(start, start + usersPageSize)
-  }, [usersSafePage, usersPageSize, columnFilteredUsers])
+  }, [usersSafePage, usersPageSize, columnFilteredUsers, serverPaged, tableUsers])
   const handleUserFilter = (key: string, value: string) => {
     setUserFilter(key, value)
     setUsersPage(1)

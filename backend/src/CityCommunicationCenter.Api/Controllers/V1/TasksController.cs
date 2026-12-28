@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.AuditLogs;
 using CityCommunicationCenter.Application.Features.Tasks;
 using CityCommunicationCenter.Domain.Entities;
@@ -13,8 +14,16 @@ public sealed class TasksController : ApiControllerBase
     public TasksController(IMediator sender) { _sender = sender; }
 
     [HttpGet("")]
-    public async Task<ActionResult<IEnumerable<TaskSummaryResponse>>> GetAll([FromQuery] string? scope, CancellationToken cancellationToken)
-        => Ok(await _sender.Send(new GetTasksQuery(scope), cancellationToken));
+    public async Task<IActionResult> GetAll([FromQuery] string? scope, CancellationToken cancellationToken)
+    {
+        var items = await _sender.Send(new GetTasksQuery(scope), cancellationToken);
+        return await OkListOrGridAsync(
+            items,
+            cancellationToken,
+            GridListPager.TaskDisplayValue,
+            (list, request) => GridListPager.ApplyTaskView(list, request, CurrentContext),
+            (list, request) => GridListPager.TaskChipCounts(list, request, CurrentContext));
+    }
 
     [HttpGet("{taskId:guid}", Name = "GetTaskById")]
     public async Task<ActionResult<TaskDetailResponse>> GetById(Guid taskId, CancellationToken cancellationToken)

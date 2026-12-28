@@ -71,7 +71,8 @@ public sealed record DashboardEDevletPlanRow(
 
 public sealed record DashboardEDevletPlansResponse(
     string DepartmentName,
-    IReadOnlyList<DashboardEDevletPlanRow> Rows);
+    IReadOnlyList<DashboardEDevletPlanRow> Rows,
+    int? TotalCount = null);
 
 public sealed record DashboardChartDrilldownResponse(
     IReadOnlyList<DashboardChartDrilldownRow> Rows);

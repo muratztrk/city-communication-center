@@ -1,3 +1,4 @@
+using CityCommunicationCenter.Api.Services;
 using CityCommunicationCenter.Application.Features.Admin;
 using CityCommunicationCenter.Application.Features.InternalMessages;
 using CityCommunicationCenter.Domain.Enums;
@@ -689,10 +690,10 @@ public sealed class AdminController : ApiControllerBase
     }
 
     [HttpGet("audit-logs")]
-    public async Task<ActionResult<IEnumerable<AuditLogResponse>>> GetAuditLogs(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAuditLogs(CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetAuditLogsQuery(RequiredTenantId), cancellationToken);
-        return Ok(response);
+        return await OkListOrGridAsync(response, cancellationToken, applyView: GridListPager.ApplyAuditScope);
     }
 
     [HttpGet("sms-outbound-logs")]
@@ -705,6 +706,18 @@ public sealed class AdminController : ApiControllerBase
         var response = await _sender.Send(
             new GetSmsOutboundLogsQuery(RequiredTenantId, fromUtc, toUtc, kind),
             cancellationToken);
+        var pager = HttpContext.RequestServices.GetRequiredService<GridListPager>();
+        var gridRequest = ReadGridListRequest();
+        if (await pager.ShouldPageAsync(gridRequest, cancellationToken))
+        {
+            var scoped = GridListPager.ApplySmsScope(response.Items, gridRequest);
+            var paged = await pager.PageIfExternalAsync(scoped, gridRequest, cancellationToken);
+            if (paged is GridPageResponse<SmsOutboundLogItemResponse> page)
+            {
+                return Ok(response with { TotalMatching = page.TotalCount, Items = page.Items });
+            }
+        }
+
         return Ok(response);
     }
 
@@ -718,6 +731,17 @@ public sealed class AdminController : ApiControllerBase
         var response = await _sender.Send(
             new GetMailOutboundLogsQuery(RequiredTenantId, fromUtc, toUtc, kind),
             cancellationToken);
+        var pager = HttpContext.RequestServices.GetRequiredService<GridListPager>();
+        var gridRequest = ReadGridListRequest();
+        if (await pager.ShouldPageAsync(gridRequest, cancellationToken))
+        {
+            var paged = await pager.PageIfExternalAsync(response.Items, gridRequest, cancellationToken);
+            if (paged is GridPageResponse<MailOutboundLogItemResponse> page)
+            {
+                return Ok(response with { TotalMatching = page.TotalCount, Items = page.Items });
+            }
+        }
+
         return Ok(response);
     }
 }

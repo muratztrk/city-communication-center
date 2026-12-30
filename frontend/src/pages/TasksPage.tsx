@@ -522,7 +522,7 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
   const navigate = useNavigate()
   const [activeDeptId, setActiveDeptId] = useState(() => getActiveDepartmentId())
   const [tasks, setTasks] = useState<Task[]>([])
-  const { trustedNetwork, serverPaged, serverTotalCount, loadGrid } = useServerPagedGrid()
+  const { trustedNetwork, serverPaged, serverTotalCount, serverChipCounts, loadGrid } = useServerPagedGrid()
   const tasksGridStateRef = useRef({ filters: {} as Record<string, string>, sortKey: null as string | null, sortDir: null as string | null })
   const [socialMessages, setSocialMessages] = useState<SocialMessage[]>([])
   const [departments, setDepartments] = useState<Department[]>([])
@@ -903,6 +903,7 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
   }, [addressSearch, currentMyTaskView, currentRequestFlowFilter, currentTaskTypeFilter, currentStaffUserId, filterFrom, filterTo, getTaskColumnValue, isCitizenRequestManager, isDepartmentTasksView, isMyTasksView, isStaffTasksView, managedDepartmentIds, overdueOnly, searchParams, searchText, showRequestFlowFilters, staffUserIds, tasks, serverPaged])
 
   const myTasksOverdueCount = useMemo(() => {
+    if (serverPaged) return serverChipCounts?.overdue ?? 0
     if (!isMyTasksView) return 0
     let result = filterMyTasks(tasks, 'overdue')
     if (currentTaskTypeFilter === 'routine') {
@@ -914,9 +915,10 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
       result = result.filter(task => matchesRequestFlow(task.jobRequestType, currentRequestFlowFilter))
     }
     return result.length
-  }, [isMyTasksView, tasks, currentTaskTypeFilter, showRequestFlowFilters, currentRequestFlowFilter])
+  }, [isMyTasksView, tasks, currentTaskTypeFilter, showRequestFlowFilters, currentRequestFlowFilter, serverPaged, serverChipCounts?.overdue])
 
   const departmentTasksOverdueCount = useMemo(() => {
+    if (serverPaged) return serverChipCounts?.overdue ?? 0
     if (!isDepartmentTasksView) return 0
     let departmentTasks = tasks.filter(task =>
       task.assignedDepartmentId != null && managedDepartmentIds.has(task.assignedDepartmentId))
@@ -940,6 +942,8 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
     isCitizenRequestManager,
     currentRequestFlowFilter,
     currentTaskTypeFilter,
+    serverPaged,
+    serverChipCounts?.overdue,
   ])
 
   const { sortKey: tasksSortKey, sortDir: tasksSortDir, toggleSort: _toggleTasksSort, sortItems: sortTasks } = useSortable()
@@ -1082,7 +1086,7 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
     if (trustedNetwork === null) return
     setLoading(true)
     Promise.all([
-      trustedNetwork === false
+      serverPaged
         ? loadGrid(
           () => api.getTasks(currentScope),
           grid => api.getTasksGrid(currentScope, grid),
@@ -1123,7 +1127,7 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
-      const refresh = trustedNetwork === false
+      const refresh = serverPaged
         ? loadGrid(
           () => api.getTasks(currentScope),
           grid => api.getTasksGrid(currentScope, grid),
@@ -1158,7 +1162,7 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
   }, [currentScope, t, activeDeptId, trustedNetwork, tasksPage, tasksPageSize, searchText, currentMyTaskView, filterFrom, filterTo, addressSearch, currentRequestFlowFilter, overdueOnly, currentStaffUserId, currentTaskTypeFilter, isStaffTasksView, isDepartmentTasksView, isMyTasksView, loadGrid])
 
   useEffect(() => {
-    if (trustedNetwork !== false) return
+    if (!serverPaged) return
     setLoading(true)
     void loadGrid(
       () => api.getTasks(currentScope),
@@ -1189,7 +1193,7 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
   const reload = async () => {
     try {
       setLoading(true)
-      setTasks(trustedNetwork === false
+      setTasks(serverPaged
         ? await loadGrid(
           () => api.getTasks(currentScope),
           grid => api.getTasksGrid(currentScope, grid),
@@ -1319,7 +1323,29 @@ export function TasksPage({ fixedScope, mode = 'default', notificationTaskId, de
     const jobId = taskDetail?.jobId ?? selectedTask?.jobId ?? null
     const [updatedDetail, updatedList, parentJob] = await Promise.all([
       api.getTaskById(taskId),
-      api.getTasks(currentScope),
+      serverPaged
+        ? loadGrid(
+          () => api.getTasks(currentScope),
+          grid => api.getTasksGrid(currentScope, grid),
+          {
+            page: tasksPage,
+            pageSize: tasksPageSize,
+            search: searchText,
+            view: currentMyTaskView,
+            from: filterFrom,
+            to: filterTo,
+            addressSearch,
+            flow: currentRequestFlowFilter,
+            overdueOnly,
+            userId: currentStaffUserId,
+            taskType: currentTaskTypeFilter,
+            gridMode: isStaffTasksView ? 'staff' : isDepartmentTasksView ? 'department' : isMyTasksView ? 'myTasks' : undefined,
+            filters: tasksGridStateRef.current.filters,
+            sortKey: tasksGridStateRef.current.sortKey,
+            sortDir: tasksGridStateRef.current.sortDir,
+          },
+        )
+        : api.getTasks(currentScope),
       jobId ? api.getJobById(jobId).catch(() => null) : Promise.resolve(null),
     ])
     setTaskDetail(updatedDetail)

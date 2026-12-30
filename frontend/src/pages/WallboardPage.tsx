@@ -228,7 +228,7 @@ export function WallboardPage() {
       }
       touchSessionActivity()
 
-      if (trustedNetwork === false) {
+      if (serverPaged) {
         const rows = await loadGrid(
           async () => [] as WallboardGridRow[],
           grid => api.getWallboardGrid(grid),

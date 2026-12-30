@@ -1,3 +1,9 @@
+## Round 1552 — iç ağ paging, son tarih popup, LDAP günlük yeni kullanıcı
+
+- [x] #4367 İç ağ ve public IP’de gridler `pageSize` ile sayfalanır; `pageSize` yoksa tam dizi kalır.
+- [x] #4431 Tek düzenlemeden sonra `(Ad)` tıklanınca Son tarihi düzenleyenler popup’ı açılır.
+- [x] #4432 Ldap Günlük Sync planlanan saatte yeni aktif LDAP kullanıcılarını yazılıma ekler.
+
 ## Public IP grid paging
 
 - [x] İç ağda tam liste kalır; belediye ağı dışından gelen grid istekleri sunucuda sayfalanır.

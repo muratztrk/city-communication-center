@@ -143,7 +143,7 @@ export function ReturnedCitizenRequestsPage() {
 
   const jobsQuery = useQuery({
     queryKey: queryKeys.jobs.returnedCitizenRequests(scope),
-    enabled: trustedNetwork !== false,
+    enabled: trustedNetwork !== null && !serverPaged,
     queryFn: async () => {
       if (scope === 'all') {
         const [pending, forwarded, cancelled] = await Promise.all([
@@ -164,7 +164,7 @@ export function ReturnedCitizenRequestsPage() {
   const socialQuery = useQuery({
     queryKey: queryKeys.socialMessages.list(),
     queryFn: () => api.getSocialMessages(),
-    enabled: trustedNetwork !== false && (jobsQuery.data?.length ?? 0) > 0,
+    enabled: trustedNetwork !== null && !serverPaged && (jobsQuery.data?.length ?? 0) > 0,
   })
 
   const socialByJobId = useMemo(() => {
@@ -177,7 +177,7 @@ export function ReturnedCitizenRequestsPage() {
 
   const returnedGridQuery = useQuery({
     queryKey: ['ccc', 'jobs', 'returned-grid', scope, currentPage, pageSize, searchText, filters, sortKey, sortDir, filterFrom, filterTo, addressSearch],
-    enabled: trustedNetwork === false,
+    enabled: serverPaged,
     queryFn: () => loadGrid(
       async () => [] as ReturnedCitizenRequestGridRow[],
       grid => api.getReturnedCitizenRequestsGrid(grid),
@@ -535,7 +535,7 @@ export function ReturnedCitizenRequestsPage() {
             onReturnedCancelSuccess={() => {
               setDetailJobId(null)
               setDetailRefreshKey(current => current + 1)
-              void jobsQuery.refetch()
+              void returnedGridQuery.refetch()
             }}
           />
         </Suspense>

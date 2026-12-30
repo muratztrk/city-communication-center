@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { JobDueDateChange } from '../../../types/platform'
 import { formatDateTime } from './format'
 import { Button } from '../../ui/button'
 import { cn } from '../../../lib/cn'
+import { useEscapeKey } from '../../../hooks/useEscapeKey'
 
 interface DueDateEditorsHintProps {
   changes: JobDueDateChange[]
@@ -14,21 +16,16 @@ interface DueDateEditorsHintProps {
 export function DueDateEditorsHint({ changes, locale }: DueDateEditorsHintProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  useEscapeKey(() => setOpen(false), open, 'high')
   if (!changes.length) return null
 
   const latest = changes[0]
   const latestName = latest.actorDisplayName?.trim()
   if (!latestName && changes.length === 1) return null
 
-  if (changes.length === 1 && latestName) {
-    return (
-      <span className="font-semibold text-[#f97316]">
-        {' '}({latestName})
-      </span>
-    )
-  }
-
-  const editorsLabel = t('jobs.dueDate.editorsButton', 'Düzenleyenler')
+  const editorsLabel = changes.length === 1 && latestName
+    ? latestName
+    : t('jobs.dueDate.editorsButton', 'Düzenleyenler')
 
   return (
     <>
@@ -46,11 +43,12 @@ export function DueDateEditorsHint({ changes, locale }: DueDateEditorsHintProps)
         </button>
         )
       </span>
-      {open ? (
+      {open ? createPortal(
         <div
-          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-[220] flex items-center justify-center bg-black/40 p-4"
           role="dialog"
           aria-modal="true"
+          data-escape-overlay="high"
           onClick={() => setOpen(false)}
         >
           <section
@@ -82,7 +80,8 @@ export function DueDateEditorsHint({ changes, locale }: DueDateEditorsHintProps)
               </Button>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   )

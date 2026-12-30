@@ -170,7 +170,7 @@ export function NotificationBell({ onOpenDetail }: NotificationBellProps) {
   })
 
   const trustedNetwork = useTrustedNetwork()
-  const serverPaged = trustedNetwork === false
+  const serverPaged = trustedNetwork !== null
   const notifQuery = useQuery({
     queryKey: queryKeys.notifications.list(activeDeptId),
     queryFn: () => api.getNotifications(),

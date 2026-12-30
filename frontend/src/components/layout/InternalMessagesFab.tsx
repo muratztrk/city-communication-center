@@ -275,7 +275,7 @@ export function InternalMessagesFab() {
   const refreshConversations = useCallback(async () => {
     if (trustedNetwork === null) return
     try {
-      const data = trustedNetwork === false
+      const data = serverPaged
         ? await loadGrid(
           () => api.getInternalConversations(),
           grid => api.getInternalConversationsGrid(grid),

@@ -1315,7 +1315,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
       return () => { cancelled = true }
     }
     if (trustedNetwork === null) return
-    const jobsPromise = trustedNetwork === false
+    const jobsPromise = serverPaged
       ? loadGrid(
         () => loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs),
         grid => api.getJobsGrid(scope, reporterDepartmentId, null, grid),
@@ -1357,7 +1357,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
     if (detailOnly) return
 
     const intervalId = window.setInterval(() => {
-      const refreshPromise = trustedNetwork === false
+      const refreshPromise = serverPaged
         ? loadGrid(
           () => loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs),
           grid => api.getJobsGrid(scope, reporterDepartmentId, null, grid),
@@ -1397,7 +1397,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
 
   const reload = async () => {
     try {
-      if (trustedNetwork === false) {
+      if (serverPaged) {
         setJobs(await loadGrid(
           () => loadJobsForView(scope, reporterDepartmentId, includeDepartmentJobs),
           grid => api.getJobsGrid(scope, reporterDepartmentId, null, grid),
@@ -1598,7 +1598,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
     sortDir: jobsSortKey ? jobsSortDir : 'desc',
   }
   useEffect(() => {
-    if (trustedNetwork !== false || !hasLoadedJobsRef.current) return
+    if (!serverPaged || !hasLoadedJobsRef.current) return
     void reload()
   }, [jobFilters, jobsSortKey, jobsSortDir]) // eslint-disable-line react-hooks/exhaustive-deps
 

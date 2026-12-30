@@ -282,16 +282,16 @@ export function UsersPage() {
     setError('')
 
     void Promise.all([
-      trustedNetwork === false
+      serverPaged
         ? resolveGridUsers(loadGrid, usersPage, usersPageSize, userSearchText, userFilters, usersSortKey, usersSortDir)
         : api.getUsers(),
-      trustedNetwork === false ? api.getUsers() : Promise.resolve([] as User[]),
+      serverPaged ? api.getUsers() : Promise.resolve([] as User[]),
       api.getDepartments(),
       canManageUsers ? api.getUserManagementContext() : Promise.resolve<UserManagementContext | null>(null),
     ])
       .then(([loadedUsers, loadedLookupUsers, loadedDepartments, capabilities]) => {
         setGridUsers(loadedUsers)
-        setUsers(trustedNetwork === false ? loadedLookupUsers : loadedUsers)
+        setUsers(serverPaged ? loadedLookupUsers : loadedUsers)
         setDepartments(loadedDepartments)
         setManagementContext(capabilities)
       })
@@ -304,10 +304,10 @@ export function UsersPage() {
     if (trustedNetwork === null) return
 
     void Promise.all([
-      trustedNetwork === false
+      serverPaged
         ? resolveGridUsers(loadGrid, usersPage, usersPageSize, userSearchText, userFilters, usersSortKey, usersSortDir)
         : api.getUsers(),
-      trustedNetwork === false ? api.getUsers() : Promise.resolve([] as User[]),
+      serverPaged ? api.getUsers() : Promise.resolve([] as User[]),
       api.getDepartments(),
       canManageUsers ? api.getUserManagementContext() : Promise.resolve<UserManagementContext | null>(null),
     ])
@@ -317,7 +317,7 @@ export function UsersPage() {
         }
 
         setGridUsers(loadedUsers)
-        setUsers(trustedNetwork === false ? loadedLookupUsers : loadedUsers)
+        setUsers(serverPaged ? loadedLookupUsers : loadedUsers)
         setDepartments(loadedDepartments)
         setManagementContext(capabilities)
       })

@@ -512,7 +512,7 @@ export function DashboardChartDrilldownModal({ chartKey, sliceKey, from, to, req
   useEffect(() => {
     if (trustedNetwork === null) return
     let cancelled = false
-    const load = trustedNetwork === false
+    const load = serverPaged
       ? api.getDashboardChartDrilldownGrid(chartKey, sliceKey, from, to, requestTagStatus, overdueOnly, includeNonCitizenRequests, reporterOverview, {
         page,
         pageSize,

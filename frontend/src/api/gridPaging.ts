@@ -91,7 +91,6 @@ export async function gridQueryForCurrentNetwork(
   pageSize: number,
   extra?: Omit<GridQuery, 'page' | 'pageSize'>,
 ): Promise<GridQuery | undefined> {
-  const trusted = await resolveTrustedNetwork()
-  if (trusted) return undefined
+  await resolveTrustedNetwork()
   return { page, pageSize, ...extra }
 }

@@ -58,7 +58,7 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   `AppShell` zoom'u `--app-content-zoom` olarak `documentElement`'e yazar; popup kuralları
   `calc(... * var(--app-content-zoom, 1))` ile çarpmalı. Ayrıca **`min-height` table-cell'de
   yok sayılır** — başlık yüksekliğini sabitlemek için `height` kullan (`--table-header-row-height`).
-- **Public IP grid paging:** Belediye iç ağı (`isTrustedNetwork`) tam listeyi korur. Belediye ağı dışından gelen isteklerde grid `pageSize` ile sunucu tarafında filtrelenir, sıralanır ve sayfalanır; `pageSize` yoksa rozet/arama için tam dizi döner. Tenant-context alınamazsa iç ağ kabul edilir. `loadGrid` kimliği sabit kalmalı; aksi halde grid sonsuz yeniden yüklenir.
+- **Grid paging (#4367):** İç ağ ve public IP’de grid `pageSize` ile sunucu tarafında filtrelenir, sıralanır ve sayfalanır; `pageSize` yoksa rozet/arama/FAB için tam dizi döner. `loadGrid` kimliği sabit kalmalı; aksi halde grid sonsuz yeniden yüklenir. Görevlerim/Birimdeki Görevler geciken rozeti `serverChipCounts.overdue` kullanır. WhatsApp `?phone=` ve Vatandaş Talepleri `?jobId=` sayfadaki satıra bağlı kalmadan kaydı açar. İade iptalinden sonra `returnedGridQuery` yenilenir.
 - **Grid thead + paging sabit yükseklik (#2824):** sayfa boyutu değişince başlık şeridi büyümemeli —
   `thead th` `height`/`max-height: var(--table-header-row-height)`; paging bar `max-height:
   `var(--table-chrome-row-min-height)`; genel `.data-table thead th`'de `background-attachment:
@@ -1910,8 +1910,8 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   İşlemler’de kalem+Düzenle / çöp+Sil ve satır ortalı (cards #1722/#1725/#1732). Banner `+Yeni…`
   açıkken İptal destructive kırmızı; form altındaki ekstra İptal yok (card #1721). Yeni kullanıcı
   **Aktif** Rol kolonunun altında (Ek roller satırını itmez) (card #1718). LDAP kullanıcı
-  seçimi birimi otomatik oluşturmaz; kullanıcı/birim **Oluştur** ile eklenir; senkron yalnız
-  dizin listesini yeniler (card #1729). “Tüm LDAP Kullanıcılarını Ekle” önce yalnız aktif
+  seçimi birimi otomatik oluşturmaz; kullanıcı/birim **Oluştur** ile eklenir; anlık senkron yalnız
+  dizin listesini yeniler (card #1729). Günlük LDAP sync yeni aktif kullanıcıları ekler (#4432). “Tüm LDAP Kullanıcılarını Ekle” önce yalnız aktif
   LDAP kullanıcılarını çeker (disable olanlar gelmez — cards #1754/#1757); dizin senkronu
   ACCOUNTDISABLE (bit 2) hesapları pozitif LDAP aramasıyla bulur ve bağlı `UserSource.Ldap`
   kullanıcıyı `IsActive=false` yapıp oturum kimliklerini temizler — listede yok diye pasifleştirmez,
@@ -1944,8 +1944,12 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   şart değil); dropdown her zaman görünür. Genişlik `12–16rem`. Placeholder **span** `0.68rem`
   (admin-surface `.field-select span` 0.95rem’i ezer, #3307). Açık liste satırı `min-height` 1.85rem (#3313).
   **Ldap Günlük Sync** Aktif anahtar + saat (`Europe/Istanbul`); saat değişince kaydedilir,
-  ayrı Kaydet yok (#3308). API `LdapDailySyncHostedService` anlık senkronla aynı `SyncDirectoryCommand`
-  çalıştırır. Ayar `LdapSettingsJson` içinde, Ayarlar LDAP kaydı günlük sync’i silmez (#3298). LDAP formunda Dizin Hesabı alanı yok; **İptal Et** yalnız LDAP
+  ayrı Kaydet yok (#3308). API `LdapDailySyncHostedService` profil senkronuna ek olarak LDAP’ta
+  yeni görünen aktif kullanıcıları ekler (#4432): PDO dolu, sAMAccountName/DN bağlı olmayanlar;
+  PDO boş atlanır; sistemde yoksa birim `ldapDepartmentName` ile oluşur; rol Staff, ünvan Müdür
+  ve kontenjan boşsa Manager. Yeni birimde `MarkAsManagerAsync` henüz kaydedilmemiş `Departments.Local`
+  kaydına `ManagerUserId` yazar. Senkron hata verirse gün işaretlenmez; sonraki dakikada yeniden dener.
+  Anlık senkron yalnız bağlı kayıtları günceller. Ayar `LdapSettingsJson` içinde, Ayarlar LDAP kaydı günlük sync’i silmez (#3298). LDAP formunda Dizin Hesabı alanı yok; **İptal Et** yalnız LDAP
   kullanıcısı seçiliyken Oluştur altında görünür (cards #1755/#1756). Anlık senkron `listDirectoryUsers`
   ile çalışır (arama zorunlu değil); ConfirmDialog `"LDAP Kullanıcı Senkronize Edildi"` + bağlı
   kullanıcıların username/ad/ünvan/dahili/cep/e-posta güncellemesi (`POST /users/sync/ad` — card #1787/#2902);
@@ -2131,8 +2135,8 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
 - **Son Tarih düzenleyen ipucu (#3886/#3890):** `JobDetailResponse.DueDateChanges` = talebin
   `JobDueDateUpdated` + bağlı görevlerin `TaskDueDateUpdated` audit'leri; **aynı aktör + ≤10 sn**
   içindeki satırlar tek düzenleme sayılır (görev↔talep senkronu aynı SaveChanges'te 2+ audit yazar).
-  Tek düzenleme → `(Ad)`, birden fazla → `(Düzenleyenler)`; ActorDisplayName boşsa Users'tan çözülür.
-  `(Düzenleyenler)` popup satırında düzenleme zamanının sağında yeşil ok + yeni son tarih (`DueDateUtc`, audit Notes/Details) durur; iki tarih de `0.8rem` (#4431).
+  Tek düzenleme → tıklanınca `(Ad)`, birden fazla → `(Düzenleyenler)`; her ikisi de **Son tarihi düzenleyenler** popup'ını açar (#4431). Popup body portal + `data-escape-overlay="high"`; ESC yalnız popup'ı kapatır. ActorDisplayName boşsa Users'tan çözülür.
+  Popup satırında düzenleme zamanının sağında yeşil ok + yeni son tarih (`DueDateUtc`, audit Notes/Details) durur; iki tarih de `0.8rem`.
   Görev detayındaki **İlgili Talep Detayları** kartı görev son tarihi kaydedilince
   `refreshParentJobDetailForJob` ile yenilenir.
 - **Sol menü iki satırlı başlık (#3887):** `labelLines` satırları `block whitespace-nowrap`;

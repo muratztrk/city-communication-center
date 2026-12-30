@@ -66,7 +66,7 @@ export function CitizenChannelMessagesModal({
   const columnCount = hideRequestTag ? 6 : 7
 
   const trustedNetwork = useTrustedNetwork()
-  const serverPaged = trustedNetwork === false
+  const serverPaged = trustedNetwork !== null
   const [serverTotalCount, setServerTotalCount] = useState<number | null>(null)
   const [rows, setRows] = useState<DashboardChartDrilldownRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -80,7 +80,7 @@ export function CitizenChannelMessagesModal({
   useEffect(() => {
     if (trustedNetwork === null) return
     let cancelled = false
-    const load = trustedNetwork === false
+    const load = serverPaged
       ? api.getDashboardChartDrilldownGrid(CHART_KEY, sliceKey, from, to, undefined, overdueOnly, undefined, reporterOverview, { page, pageSize })
       : api.getDashboardChartDrilldown(CHART_KEY, sliceKey, from, to, undefined, overdueOnly, undefined, reporterOverview)
     void load

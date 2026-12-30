@@ -263,7 +263,7 @@ export function AuditLogsPage() {
     queryKey: [...queryKeys.smsOutboundLogs.list(smsQueryParams), trustedNetwork, currentPage, pageSize, searchText, filters, sortKey, sortDir, activeScope],
     queryFn: () => api.getSmsOutboundLogs({
       ...smsQueryParams,
-      grid: trustedNetwork === false
+      grid: serverPaged
         ? { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir, view: activeScope }
         : undefined,
     }),
@@ -281,7 +281,7 @@ export function AuditLogsPage() {
     queryKey: [...queryKeys.mailOutboundLogs.list(mailQueryParams), trustedNetwork, currentPage, pageSize, searchText, filters, sortKey, sortDir],
     queryFn: () => api.getMailOutboundLogs({
       ...mailQueryParams,
-      grid: trustedNetwork === false
+      grid: serverPaged
         ? { page: currentPage, pageSize, search: searchText, filters, sortKey, sortDir }
         : undefined,
     }),

@@ -2370,6 +2370,14 @@ export function WhatsAppConversationsPage() {
     sortItems: sortBlockedListItems,
   } = useSortable()
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const pinnedConversationRef = useRef<CitizenConversationSummary | null>(null)
+  const withPinnedConversation = (rows: CitizenConversationSummary[]) => {
+    const pinned = pinnedConversationRef.current
+    if (!pinned) return rows
+    return rows.some(item => item.citizenConversationId === pinned.citizenConversationId)
+      ? rows
+      : [pinned, ...rows]
+  }
   const [detailRefreshKey, setDetailRefreshKey] = useState(0)
   const mountedRef = useRef(true)
 
@@ -2440,7 +2448,7 @@ export function WhatsAppConversationsPage() {
     if (trustedNetwork === null) return
     setLoading(true)
     try {
-      const data = trustedNetwork === false
+      const data = serverPaged
         ? await loadGrid(
           () => api.getCitizenConversations({ whatsAppOnly: true }),
           grid => api.getCitizenConversationsGrid({ whatsAppOnly: true, grid }),
@@ -2458,7 +2466,7 @@ export function WhatsAppConversationsPage() {
         )
         : await api.getCitizenConversations({ whatsAppOnly: true })
       if (!isActive()) return
-      setConversations(data)
+      setConversations(withPinnedConversation(data))
     } finally {
       if (isActive()) setLoading(false)
     }
@@ -2469,7 +2477,7 @@ export function WhatsAppConversationsPage() {
 
   const silentRefreshConversations = useCallback(async () => {
     try {
-      if (trustedNetwork === false) {
+      if (serverPaged) {
         const data = await loadGrid(
           () => api.getCitizenConversations({ whatsAppOnly: true }),
           grid => api.getCitizenConversationsGrid({ whatsAppOnly: true, grid }),
@@ -2485,11 +2493,11 @@ export function WhatsAppConversationsPage() {
             sortDir: 'desc',
           },
         )
-        if (mountedRef.current) setConversations(data)
+        if (mountedRef.current) setConversations(withPinnedConversation(data))
         return
       }
       const data = await api.getCitizenConversations({ whatsAppOnly: true })
-      if (mountedRef.current) setConversations(data)
+      if (mountedRef.current) setConversations(withPinnedConversation(data))
     } catch {
       // Ignore background refresh failures.
     }
@@ -2571,8 +2579,37 @@ export function WhatsAppConversationsPage() {
     if (!requestedPhone) return
     const requestedDigits = normalizePhone(requestedPhone)
     const matchingConversation = conversations.find(conversation => normalizePhone(conversation.citizenPhone) === requestedDigits)
-    setSelectedId(matchingConversation?.citizenConversationId ?? null)
-  }, [conversations, requestedPhone])
+    if (matchingConversation) {
+      pinnedConversationRef.current = matchingConversation
+      setSelectedId(matchingConversation.citizenConversationId)
+      return
+    }
+    if (!serverPaged) {
+      setSelectedId(null)
+      return
+    }
+    let cancelled = false
+    void api.getCitizenConversations({ whatsAppOnly: true }).then(all => {
+      if (cancelled) return
+      const match = all.find(conversation => normalizePhone(conversation.citizenPhone) === requestedDigits)
+      if (!match) {
+        setSelectedId(null)
+        return
+      }
+      pinnedConversationRef.current = match
+      setConversations(prev => (
+        prev.some(item => item.citizenConversationId === match.citizenConversationId)
+          ? prev
+          : [match, ...prev]
+      ))
+      setSelectedId(match.citizenConversationId)
+    }).catch(() => {
+      if (!cancelled) setSelectedId(null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [conversations, requestedPhone, serverPaged])
 
   const normalizedSearchPhone = normalizePhone(search)
   const normalizedSearchName = search.trim().toLocaleLowerCase('tr')
@@ -2620,10 +2657,12 @@ export function WhatsAppConversationsPage() {
 
   const handleListFilterChange = useCallback((value: ConversationListFilter) => {
     setListFilter(value)
+    pinnedConversationRef.current = null
     setSelectedId(null)
   }, [])
 
-  const selectedConv = conversations.find(c => c.citizenConversationId === selectedId) ?? null
+  const selectedConv = conversations.find(c => c.citizenConversationId === selectedId)
+    ?? (pinnedConversationRef.current?.citizenConversationId === selectedId ? pinnedConversationRef.current : null)
   const showConversationDetail = selectedId != null
     && (serverPaged || filtered.some(conversation => conversation.citizenConversationId === selectedId))
 
@@ -2882,7 +2921,7 @@ export function WhatsAppConversationsPage() {
   }, [navigate, requestedAt, requestedMessageId, requestedPhone])
 
   useEffect(() => {
-    if (!blockedListOpen || trustedNetwork !== false) return
+    if (!blockedListOpen || !serverPaged) return
     let cancelled = false
     void api.getCitizenConversationsGrid({
       whatsAppOnly: true,

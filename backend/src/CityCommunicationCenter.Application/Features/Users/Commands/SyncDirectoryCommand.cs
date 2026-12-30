@@ -3,7 +3,7 @@ using Microsoft.Extensions.Localization;
 
 namespace CityCommunicationCenter.Application.Features.Users;
 
-public sealed record SyncDirectoryCommand(Guid? TenantIdOverride = null) : ICommand<SyncDirectoryResult>;
+public sealed record SyncDirectoryCommand(Guid? TenantIdOverride = null, bool AddNewUsers = false) : ICommand<SyncDirectoryResult>;
 
 public sealed record SyncDirectoryProfileChange(
     string Field,
@@ -82,6 +82,7 @@ public sealed class SyncDirectoryCommandHandler : ICommandHandler<SyncDirectoryC
 
         var updatedCount = 0;
         var unchangedCount = 0;
+        var createdCount = 0;
         var updatedUsers = new List<SyncDirectoryUpdatedUser>();
 
         foreach (var directoryUser in directoryUsers)
@@ -151,6 +152,19 @@ public sealed class SyncDirectoryCommandHandler : ICommandHandler<SyncDirectoryC
             }
         }
 
+        if (request.AddNewUsers)
+        {
+            createdCount = await AddNewDirectoryUsersAsync(
+                directoryUsers,
+                tenantId,
+                context.UserId,
+                departments,
+                departmentByName,
+                byExternalId,
+                byUsername,
+                cancellationToken);
+        }
+
         var disabledDirectoryUsers = await _ldapAuthenticationService.ListDisabledUsersAsync(tenantId, cancellationToken);
         var disabledUserIds = new HashSet<Guid>();
         foreach (var directoryUser in disabledDirectoryUsers)
@@ -200,15 +214,191 @@ public sealed class SyncDirectoryCommandHandler : ICommandHandler<SyncDirectoryC
             EntityId = tenantId.ToString(),
             Action = "DirectorySyncCompleted",
             ActorUserId = context.UserId,
-            Details = $"LDAP profil senkronu: updated={updatedCount}, unchanged={unchangedCount}, new={newDirectoryCount}.",
+            Details = $"LDAP profil senkronu: updated={updatedCount}, unchanged={unchangedCount}, created={createdCount}, new={newDirectoryCount}.",
         });
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        var message = updatedCount > 0
-            ? $"{updatedCount} kullanıcının LDAP profili güncellendi."
-            : "Güncellenecek LDAP profili bulunamadı.";
+        var message = createdCount > 0 && updatedCount > 0
+            ? $"{createdCount} yeni LDAP kullanıcısı eklendi, {updatedCount} kullanıcının profili güncellendi."
+            : createdCount > 0
+                ? $"{createdCount} yeni LDAP kullanıcısı eklendi."
+                : updatedCount > 0
+                    ? $"{updatedCount} kullanıcının LDAP profili güncellendi."
+                    : "Güncellenecek LDAP profili bulunamadı.";
 
         return new SyncDirectoryResult(updatedCount, unchangedCount, newDirectoryCount, message, updatedUsers);
+    }
+
+    private async Task<int> AddNewDirectoryUsersAsync(
+        IReadOnlyList<LdapDirectoryUser> directoryUsers,
+        Guid tenantId,
+        Guid? actorUserId,
+        List<Department> departments,
+        Dictionary<string, Department> departmentByName,
+        Dictionary<string, ApplicationUser> byExternalId,
+        Dictionary<string, ApplicationUser> byUsername,
+        CancellationToken cancellationToken)
+    {
+        var allUsers = await _dbContext.Users
+            .Where(user => user.TenantId == tenantId)
+            .ToListAsync(cancellationToken);
+        var takenUsernames = allUsers
+            .Where(user => !string.IsNullOrWhiteSpace(user.Username))
+            .Select(user => user.Username!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var takenExternalIds = allUsers
+            .Where(user => !string.IsNullOrWhiteSpace(user.ExternalIdentityId))
+            .Select(user => user.ExternalIdentityId!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var occupiedManagerDepartments = allUsers
+            .Where(user => user.RoleCode == RoleCode.Manager && user.IsActive)
+            .Select(user => user.DepartmentId)
+            .ToHashSet();
+
+        var createdCount = 0;
+        foreach (var directoryUser in directoryUsers)
+        {
+            if (string.IsNullOrWhiteSpace(directoryUser.Username)
+                || string.IsNullOrWhiteSpace(directoryUser.Department))
+            {
+                continue;
+            }
+
+            var username = directoryUser.Username.Trim();
+            var alreadyLinked =
+                (!string.IsNullOrWhiteSpace(directoryUser.ExternalIdentityId)
+                    && (byExternalId.ContainsKey(directoryUser.ExternalIdentityId)
+                        || takenExternalIds.Contains(directoryUser.ExternalIdentityId)))
+                || byUsername.ContainsKey(username)
+                || takenUsernames.Contains(username);
+            if (alreadyLinked)
+            {
+                continue;
+            }
+
+            var department = ResolveOrCreateDirectoryDepartment(
+                directoryUser.Department,
+                departments,
+                departmentByName,
+                tenantId,
+                actorUserId);
+            if (department is null)
+            {
+                continue;
+            }
+
+            var roleCode = RoleCode.Staff;
+            if (TurkishText.TitleImpliesManager(directoryUser.Title)
+                && !occupiedManagerDepartments.Contains(department.DepartmentId))
+            {
+                var managerSeatTaken = await UserManagerQuotaValidator.IsManagerSeatTakenAsync(
+                    _dbContext,
+                    tenantId,
+                    department.DepartmentId,
+                    currentUserId: null,
+                    cancellationToken);
+                if (!managerSeatTaken)
+                {
+                    roleCode = RoleCode.Manager;
+                }
+            }
+
+            var user = new ApplicationUser
+            {
+                UserId = Guid.NewGuid(),
+                TenantId = tenantId,
+                DepartmentId = department.DepartmentId,
+                Username = username,
+                DisplayName = string.IsNullOrWhiteSpace(directoryUser.DisplayName)
+                    ? username
+                    : directoryUser.DisplayName.Trim(),
+                Email = NormalizeOptionalEmail(directoryUser.Email),
+                ExternalIdentityId = string.IsNullOrWhiteSpace(directoryUser.ExternalIdentityId)
+                    ? null
+                    : directoryUser.ExternalIdentityId,
+                RoleCode = roleCode,
+                UserSource = UserSource.Ldap,
+                IsActive = true,
+                Title = Truncate(directoryUser.Title, 200),
+                Phone = Truncate(directoryUser.Phone, 50),
+                MobilePhone = Truncate(directoryUser.MobilePhone, 50),
+                CreatedByUserId = actorUserId,
+            };
+
+            _dbContext.Users.Add(user);
+            if (roleCode == RoleCode.Manager)
+            {
+                await UserManagerQuotaValidator.MarkAsManagerAsync(
+                    _dbContext,
+                    tenantId,
+                    department.DepartmentId,
+                    user.UserId,
+                    cancellationToken);
+                occupiedManagerDepartments.Add(department.DepartmentId);
+            }
+
+            _dbContext.AuditLogs.Add(new AuditLog
+            {
+                AuditLogId = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityType = nameof(ApplicationUser),
+                EntityId = user.UserId.ToString(),
+                Action = "UserCreated",
+                ActorUserId = actorUserId,
+                Details = $"User '{user.Username}' created (role={user.RoleCode}).",
+            });
+
+            takenUsernames.Add(username);
+            if (!string.IsNullOrWhiteSpace(user.ExternalIdentityId))
+            {
+                takenExternalIds.Add(user.ExternalIdentityId);
+                byExternalId[user.ExternalIdentityId] = user;
+            }
+
+            byUsername[username] = user;
+            createdCount += 1;
+        }
+
+        return createdCount;
+    }
+
+    private Department? ResolveOrCreateDirectoryDepartment(
+        string ldapDepartmentName,
+        List<Department> departments,
+        Dictionary<string, Department> departmentByName,
+        Guid tenantId,
+        Guid? actorUserId)
+    {
+        var name = ldapDepartmentName.Trim();
+        var existingDepartment = departments.FirstOrDefault(entity =>
+                entity.DepartmentType != "Administration"
+                && TurkishText.EqualsIgnoreCase(entity.Name, name))
+            ?? departments.FirstOrDefault(entity =>
+                TurkishText.EqualsIgnoreCase(entity.Name, name));
+
+        if (existingDepartment is not null)
+        {
+            if (existingDepartment.DepartmentType == "Administration"
+                && !TurkishText.EqualsIgnoreCase(existingDepartment.Name, "Sistem Yönetimi"))
+            {
+                existingDepartment.DepartmentType = "Müdürlük";
+            }
+
+            return existingDepartment;
+        }
+
+        var newDepartment = new Department
+        {
+            DepartmentId = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = name,
+            DepartmentType = "Müdürlük",
+            CreatedByUserId = actorUserId,
+        };
+        _dbContext.Departments.Add(newDepartment);
+        departments.Add(newDepartment);
+        departmentByName[name] = newDepartment;
+        return newDepartment;
     }
 
     private static List<SyncDirectoryProfileChange> ApplyDirectoryProfile(ApplicationUser user, LdapDirectoryUser directoryUser)

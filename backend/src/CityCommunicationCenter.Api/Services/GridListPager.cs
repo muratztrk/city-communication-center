@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using CityCommunicationCenter.Application;
-using CityCommunicationCenter.Application.Abstractions;
-using CityCommunicationCenter.Application.Abstractions.Identity;
 using CityCommunicationCenter.Shared.Contracts;
 
 namespace CityCommunicationCenter.Api.Services;
@@ -36,27 +34,10 @@ public sealed class GridListPager
         "Completed", "Cancelled", "Rejected", "RevisionRequested",
     };
 
-    private readonly IRequestNetworkEvaluator _networkEvaluator;
-    private readonly ITenantContextAccessor _tenantContextAccessor;
-
-    public GridListPager(
-        IRequestNetworkEvaluator networkEvaluator,
-        ITenantContextAccessor tenantContextAccessor)
+    public Task<bool> ShouldPageAsync(GridListRequest request, CancellationToken cancellationToken)
     {
-        _networkEvaluator = networkEvaluator;
-        _tenantContextAccessor = tenantContextAccessor;
-    }
-
-    public async Task<bool> ShouldPageAsync(GridListRequest request, CancellationToken cancellationToken)
-    {
-        if (request.PageSize is null or <= 0)
-        {
-            return false;
-        }
-
-        var tenantId = _tenantContextAccessor.GetCurrent().RequireTenantId();
-        var network = await _networkEvaluator.EvaluateAsync(tenantId, cancellationToken);
-        return !network.IsTrustedNetwork;
+        _ = cancellationToken;
+        return Task.FromResult(request.PageSize is > 0);
     }
 
     public async Task<object> PageIfExternalAsync<T>(

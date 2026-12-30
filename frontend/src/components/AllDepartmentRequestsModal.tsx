@@ -110,7 +110,7 @@ export function AllDepartmentRequestsModal({ onClose, wasOverdueFilter = false }
   useEffect(() => {
     if (trustedNetwork === null) return
     let cancelled = false
-    const load = trustedNetwork === false
+    const load = serverPaged
       ? loadGrid(
         async () => [] as JobSummary[],
         grid => api.getJobsGrid('all', null, null, grid),

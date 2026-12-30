@@ -82,18 +82,17 @@ public sealed class LdapDailySyncHostedService : BackgroundService
 
             try
             {
-                await mediator.Send(new SyncDirectoryCommand(tenantId), cancellationToken);
+                await mediator.Send(new SyncDirectoryCommand(tenantId, AddNewUsers: true), cancellationToken);
                 _logger.LogInformation("Günlük LDAP kullanıcı senkronu tamamlandı. TenantId={TenantId}", tenantId);
+                await ldapSettings.MarkDailySyncRanAsync(
+                    tenantId,
+                    LdapDailySyncSchedule.TurkeyDate(now, TurkeyTimeZone),
+                    cancellationToken);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Günlük LDAP kullanıcı senkronu başarısız oldu. TenantId={TenantId}", tenantId);
             }
-
-            await ldapSettings.MarkDailySyncRanAsync(
-                tenantId,
-                LdapDailySyncSchedule.TurkeyDate(now, TurkeyTimeZone),
-                cancellationToken);
         }
     }
 

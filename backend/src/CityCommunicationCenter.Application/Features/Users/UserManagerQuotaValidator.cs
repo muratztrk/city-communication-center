@@ -161,10 +161,12 @@ internal static class UserManagerQuotaValidator
         Guid userId,
         CancellationToken cancellationToken)
     {
-        var department = await dbContext.Departments
-            .FirstOrDefaultAsync(
-                entity => entity.TenantId == tenantId && entity.DepartmentId == departmentId,
-                cancellationToken);
+        var department = dbContext.Departments.Local
+            .FirstOrDefault(entity => entity.TenantId == tenantId && entity.DepartmentId == departmentId)
+            ?? await dbContext.Departments
+                .FirstOrDefaultAsync(
+                    entity => entity.TenantId == tenantId && entity.DepartmentId == departmentId,
+                    cancellationToken);
 
         if (department is null)
         {

@@ -578,11 +578,11 @@ export function IncomingRequestsPage() {
     if (trustedNetwork === null) return
     setLoading(true)
     Promise.all([
-      trustedNetwork === false ? Promise.resolve([] as Task[]) : api.getTasks('all'),
-      trustedNetwork === false ? Promise.resolve([] as JobSummary[]) : api.getJobs('my-department'),
+      serverPaged ? Promise.resolve([] as Task[]) : api.getTasks('all'),
+      serverPaged ? Promise.resolve([] as JobSummary[]) : api.getJobs('my-department'),
       api.getUsers(),
-      trustedNetwork === false ? Promise.resolve([] as SocialMessage[]) : api.getSocialMessages(),
-      trustedNetwork === false
+      serverPaged ? Promise.resolve([] as SocialMessage[]) : api.getSocialMessages(),
+      serverPaged
         ? loadGrid(
           async () => [] as IncomingRequestGridRow[],
           grid => api.getIncomingRequestsGrid(grid),
@@ -625,7 +625,7 @@ export function IncomingRequestsPage() {
 
   const reload = useCallback(async () => {
     try {
-      if (trustedNetwork === false) {
+      if (serverPaged) {
         const incomingRows = await loadGrid(
           async () => [] as IncomingRequestGridRow[],
           grid => api.getIncomingRequestsGrid(grid),
@@ -990,7 +990,7 @@ export function IncomingRequestsPage() {
     sortDir: incomingSortKey ? incomingSortDir : 'desc',
   }
   useEffect(() => {
-    if (trustedNetwork !== false) return
+    if (!serverPaged) return
     void reload()
   }, [incomingFilters, incomingSortKey, incomingSortDir]) // eslint-disable-line react-hooks/exhaustive-deps
 

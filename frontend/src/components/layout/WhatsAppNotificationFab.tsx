@@ -18,7 +18,6 @@ import { matchesPhone } from '../../utils/phoneNormalization'
 import { citizenPhoneOrEmpty } from '../../utils/phoneDisplay'
 import { syncWaitingWhatsAppReplyCount } from '../../utils/syncWaitingWhatsAppReplyCount'
 import { syncWhatsAppUnreadMessageCount } from '../../utils/whatsappUnreadMessageCount'
-import { resolveTrustedNetwork } from '../../api/gridPaging'
 import { WhatsAppConversationModal } from '../WhatsAppConversationModal'
 import {
   notifyFloatingChatFabClosed,
@@ -134,14 +133,6 @@ export function WhatsAppNotificationFab() {
 
   const fetchConversations = useCallback(async () => {
     try {
-      const trusted = await resolveTrustedNetwork()
-      if (!trusted) {
-        const result = await api.getCitizenConversationsGrid({
-          whatsAppOnly: true,
-          grid: { page: 1, pageSize: 50, view: 'unread', sortKey: 'lastMessageAt', sortDir: 'desc' },
-        })
-        return result.items
-      }
       return await api.getCitizenConversations({ whatsAppOnly: true })
     } catch {
       return null

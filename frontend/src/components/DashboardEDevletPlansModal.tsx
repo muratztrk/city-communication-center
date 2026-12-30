@@ -54,7 +54,7 @@ export function DashboardEDevletPlansModal({ departmentId, departmentName, from,
   useEffect(() => {
     if (trustedNetwork === null) return
     let active = true
-    const grid = trustedNetwork === false
+    const grid = serverPaged
       ? { page, pageSize, filters, sortKey, sortDir }
       : undefined
     api.getDashboardEDevletPlans(departmentId, from, to, grid)

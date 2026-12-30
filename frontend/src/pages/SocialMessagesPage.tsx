@@ -398,6 +398,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
   const [error, setError] = useState('')
   const [cancelModal, setCancelModal] = useState<{ jobId: string; reason: string; saving: boolean; displayNumber?: string } | null>(null)
   const [detailJobId, setDetailJobId] = useState<string | null>(null)
+  const [detailSocialMessage, setDetailSocialMessage] = useState<SocialMessage | null>(null)
   const [pendingBasvuruId, setPendingBasvuruId] = useState<string | null>(null)
   const [detailRefreshKey, setDetailRefreshKey] = useState(0)
   const [filterFrom, setFilterFrom] = useState('')
@@ -436,16 +437,44 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     if (embedded) return
     const jobId = searchParams.get('jobId')?.trim()
     if (!jobId) return
-    if (messages.some(message => message.jobId === jobId) || jobsById.has(jobId)) {
-      setDetailJobId(jobId)
+    setDetailJobId(jobId)
+  }, [embedded, searchParams])
+
+  useEffect(() => {
+    if (!detailJobId) {
+      setDetailSocialMessage(null)
+      return
     }
-  }, [embedded, jobsById, messages, searchParams])
+    const onPage = messages.find(item => item.jobId === detailJobId)
+    if (onPage) {
+      setDetailSocialMessage(onPage)
+      return
+    }
+    let cancelled = false
+    void api.getCitizenRequestsGrid().then(result => {
+      if (cancelled) return
+      const match = result.items.find(item => item.jobId === detailJobId) ?? null
+      setDetailSocialMessage(match)
+      if (match) {
+        setJobsById(current => {
+          const next = new Map(current)
+          for (const job of rowsToJobs([match])) next.set(job.jobId, job)
+          return next
+        })
+      }
+    }).catch(() => {
+      if (!cancelled) setDetailSocialMessage(null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [detailJobId, messages])
 
   useEffect(() => {
     let isActive = true
     if (trustedNetwork === null) return
 
-    const load = trustedNetwork === false
+    const load = serverPaged
       ? loadGrid(
         async () => [] as SocialMessage[],
         grid => api.getCitizenRequestsGrid(grid),
@@ -512,7 +541,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
     setError('')
 
     try {
-      if (trustedNetwork === false) {
+      if (serverPaged) {
         const rows = await loadGrid(
           async () => [] as SocialMessage[],
           grid => api.getCitizenRequestsGrid(grid),
@@ -1147,7 +1176,7 @@ export function SocialMessagesPage({ embedded = false, embeddedWasOverdue = fals
           notificationJobId={detailJobId}
           onNotificationDetailClose={() => setDetailJobId(null)}
           socialActions={(() => {
-            const message = messages.find(item => item.jobId === detailJobId)
+            const message = detailSocialMessage ?? messages.find(item => item.jobId === detailJobId)
             if (!message) return undefined
             const linkedJob = message.jobId ? jobsById.get(message.jobId) : undefined
             const canCancelJob = message.jobId && canCancelLinkedJob(linkedJob)

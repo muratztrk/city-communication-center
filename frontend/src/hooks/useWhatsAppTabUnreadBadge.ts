@@ -3,8 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { queryKeys } from '../api/queryKeys'
 import { applyWhatsAppTabBadge, clearWhatsAppTabBadge } from '../utils/whatsappTabBadge'
-import { isWaitingForConversationResponse } from '../utils/whatsappConversationTicket'
-import { resolveTrustedNetwork } from '../api/gridPaging'
 
 /** Sekme sayısı sol menüdeki WhatsApp yanıt rozetiyle aynıdır; rozet yoksa (N) yazılmaz. */
 export function useWhatsAppTabUnreadBadge(enabled: boolean): void {
@@ -12,13 +10,8 @@ export function useWhatsAppTabUnreadBadge(enabled: boolean): void {
   const waitingQuery = useQuery({
     queryKey: queryKeys.conversations.waitingReplyCount(),
     queryFn: async () => {
-      const trusted = await resolveTrustedNetwork()
-      if (!trusted) {
-        const result = await api.getCitizenConversationsGrid({ grid: { page: 1, pageSize: 1, view: 'unread' } })
-        return result.totalCount
-      }
-      const conversations = await api.getCitizenConversations()
-      return conversations.filter(conversation => isWaitingForConversationResponse(conversation)).length
+      const result = await api.getCitizenConversationsGrid({ grid: { page: 1, pageSize: 1, view: 'unread' } })
+      return result.totalCount
     },
     enabled,
     refetchInterval: 15_000,

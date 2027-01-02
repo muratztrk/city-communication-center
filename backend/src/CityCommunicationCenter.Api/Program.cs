@@ -369,6 +369,7 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseMiddleware<ExceptionMiddleware>();
 app.UseMiddleware<BelediyeSoapMiddleware>();
 app.UseAuthentication();
+app.UseMiddleware<LockedAccountMiddleware>();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.UseSerilogRequestLogging(options =>

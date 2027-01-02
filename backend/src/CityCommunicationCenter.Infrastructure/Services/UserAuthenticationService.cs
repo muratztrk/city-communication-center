@@ -173,13 +173,14 @@ public sealed class UserAuthenticationService : IUserAuthenticationService, IAut
             return null;
         }
 
+        var identityPattern = EscapeLikePattern(normalizedUsername);
         return await _dbContext.Users
             .IgnoreQueryFilters()
             .Where(entity => entity.TenantId == tenantId && entity.UserSource == UserSource.Ldap)
             .FirstOrDefaultAsync(
-                entity => EF.Functions.ILike(entity.Username ?? string.Empty, normalizedUsername) ||
-                          EF.Functions.ILike(entity.Email ?? string.Empty, normalizedUsername) ||
-                          EF.Functions.ILike(entity.ExternalIdentityId ?? string.Empty, normalizedUsername),
+                entity => EF.Functions.ILike(entity.Username ?? string.Empty, identityPattern, "\\") ||
+                          EF.Functions.ILike(entity.Email ?? string.Empty, identityPattern, "\\") ||
+                          EF.Functions.ILike(entity.ExternalIdentityId ?? string.Empty, identityPattern, "\\"),
                 cancellationToken);
     }
 
@@ -191,15 +192,21 @@ public sealed class UserAuthenticationService : IUserAuthenticationService, IAut
             return null;
         }
 
+        var identityPattern = EscapeLikePattern(normalizedUsername);
         return await _dbContext.Users
             .IgnoreQueryFilters()
             .Where(entity => entity.TenantId == tenantId)
             .FirstOrDefaultAsync(
-                entity => EF.Functions.ILike(entity.Username ?? string.Empty, normalizedUsername) ||
-                          EF.Functions.ILike(entity.Email ?? string.Empty, normalizedUsername) ||
-                          EF.Functions.ILike(entity.ExternalIdentityId ?? string.Empty, normalizedUsername),
+                entity => EF.Functions.ILike(entity.Username ?? string.Empty, identityPattern, "\\") ||
+                          EF.Functions.ILike(entity.Email ?? string.Empty, identityPattern, "\\") ||
+                          EF.Functions.ILike(entity.ExternalIdentityId ?? string.Empty, identityPattern, "\\"),
                 cancellationToken);
     }
+
+    private static string EscapeLikePattern(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
 
     private Task<ApplicationUser?> FindLinkedLdapUserAsync(
         Guid tenantId,

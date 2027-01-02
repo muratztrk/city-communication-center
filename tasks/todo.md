@@ -1,6 +1,7 @@
 ## Round 1553 — 10 başarısız girişte hesap kilidi
 
 - [x] #4435 10 başarısız parola denemesinde hesap Kilitli olur; Kullanıcılar Durum altında `Başarısız Giriş:{sayı}` yazar. Yönetici kaydı kilidi açar.
+- [x] Prod öncesi: Taleplerim/Giden 30 sn yenilemesi sayfalı kalır; kilitli hesabın açık bearer oturumu 401 olur.
 
 ## Round 1552 — iç ağ paging, son tarih popup, LDAP günlük yeni kullanıcı
 

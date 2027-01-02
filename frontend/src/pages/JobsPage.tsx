@@ -1354,7 +1354,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
   }, [detailRefreshToken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (detailOnly) return
+    if (detailOnly || trustedNetwork === null) return
 
     const intervalId = window.setInterval(() => {
       const refreshPromise = serverPaged
@@ -1393,7 +1393,7 @@ export function JobsPage({ fixedScope, mode = 'external', notificationJobId, det
     }, 30000)
 
     return () => window.clearInterval(intervalId)
-  }, [detail?.jobId, detailOnly, scope, t, activeDeptId, reporterDepartmentId, includeDepartmentJobs])
+  }, [detail?.jobId, detailOnly, scope, t, activeDeptId, reporterDepartmentId, includeDepartmentJobs, trustedNetwork, serverPaged, jobsPage, jobsPageSize, searchText, filterFrom, filterTo, addressSearch, currentRequestFlowFilter, currentMyRequestsView, currentDepartmentOutgoingView, isMyRequestsView, isDepartmentOutgoingView, user?.role, loadGrid])
 
   const reload = async () => {
     try {

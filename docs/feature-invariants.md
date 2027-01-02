@@ -2991,7 +2991,10 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   10 başarısız parola denemesinde hesap `Kilitli` olur; Durum altında `Başarısız Giriş:{sayı}` yazar.
   Kilitliyken yeni giriş, trusted-network otomatik giriş ve mobil refresh reddedilir. Başarılı parola
   sayacı sıfırlar; MFA tamamlanmasa da ardışık hata kesilir. Yönetici kullanıcıyı kaydedince kilit
-  ve sayaç kalkar (#4435).
+  ve sayaç kalkar. Kilit veya pasif hesap mevcut bearer/cookie isteğini 401 ile keser. Kimlik
+  eşlemesinde `%` `_` `\` düz karakterdir; joker kullanıcı adı başka hesabı kilitlemez (#4435).
+  Taleplerim/Giden 30 sn yenilemesi `trustedNetwork` çözülmeden başlamaz; `serverPaged` effect
+  bağımlılığında durur, aksi halde ilk tur tam listeyi basar (#4367).
   Grid Ek Roller/Ek birimler footer Çıkış/Seç ~0.85rem (#r526/#1994).
 - **Rol etiketi e-Devlet (#2000):** `enum.role.EDevletActivityPlan` → `e-Devlet Günlük Faaliyet`
   (eski “… Planı” kaldırıldı; RoleCode değişmez).

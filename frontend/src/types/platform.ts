@@ -153,6 +153,8 @@ export interface User {
   roleCode: string;
   additionalRoleCodes?: string[] | null;
   isActive: boolean;
+  isLocked?: boolean;
+  failedLoginCount?: number;
   lastSuccessfulLoginAtUtc?: string | null;
   userSource: string;
   title: string | null;

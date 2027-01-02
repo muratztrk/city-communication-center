@@ -29,6 +29,18 @@ import { getRoleLabel, getUserSourceLabel } from '../utils/localization'
 import { uniqueDepartmentsByName } from '../utils/departments'
 import { formatTrNationalGrouped, sanitizeMobilePhoneInput } from '../utils/phoneNormalization'
 
+function userStatusLabel(t: TFunction, user: Pick<User, 'isActive' | 'isLocked'>) {
+  if (user.isLocked) return t('users.locked', 'Kilitli')
+  return user.isActive ? t('users.active') : t('users.inactive')
+}
+
+function UserStatusSubtitle({ user, locale, t }: { user: User; locale: string; t: TFunction }) {
+  if (user.isLocked) {
+    return <>{t('users.failedLoginCount', { count: user.failedLoginCount ?? 0, defaultValue: 'Başarısız Giriş:{{count}}' })}</>
+  }
+  return <LastSuccessfulLoginStamp value={user.lastSuccessfulLoginAtUtc} locale={locale} emptyLabel={t('users.lastLoginNever', 'Giriş yok')} />
+}
+
 function LastSuccessfulLoginStamp({ value, locale, emptyLabel }: { value: string | null | undefined; locale: string; emptyLabel: string }) {
   const rootRef = useRef<HTMLSpanElement>(null)
   const dateRef = useRef<HTMLSpanElement>(null)
@@ -1243,7 +1255,7 @@ export function UsersPage() {
           return getRoleLabel(t, resolveUiRoleCode(item, departments))
         }
         if (key === 'isActive') {
-          return item.isActive ? t('common.active', 'Aktif') : t('common.inactive', 'Pasif')
+          return userStatusLabel(t, item)
         }
         if (key === 'userSource') {
           return getUserSourceLabel(t, item.userSource)
@@ -2057,7 +2069,7 @@ export function UsersPage() {
                           {editForm.isActive ? t('users.active') : t('users.inactive')}
                         </label>
                         <span className="block w-full text-center text-xs text-slate-500">
-                          <LastSuccessfulLoginStamp value={user.lastSuccessfulLoginAtUtc} locale={locale} emptyLabel={t('users.lastLoginNever', 'Giriş yok')} />
+                          <UserStatusSubtitle user={user} locale={locale} t={t} />
                         </span>
                       </div>
                     </td>
@@ -2106,11 +2118,11 @@ export function UsersPage() {
                     <td><StatusPill tone="info">{getUserSourceLabel(t, user.userSource)}</StatusPill></td>
                     <td className="text-center">
                       <div className="grid justify-items-center gap-0.5">
-                        <StatusPill tone={user.isActive ? 'success' : 'danger'}>
-                          {user.isActive ? t('users.active') : t('users.inactive')}
+                        <StatusPill tone={user.isLocked || !user.isActive ? 'danger' : 'success'}>
+                          {userStatusLabel(t, user)}
                         </StatusPill>
                         <span className="block w-full text-center text-xs text-slate-500">
-                          <LastSuccessfulLoginStamp value={user.lastSuccessfulLoginAtUtc} locale={locale} emptyLabel={t('users.lastLoginNever', 'Giriş yok')} />
+                          <UserStatusSubtitle user={user} locale={locale} t={t} />
                         </span>
                       </div>
                     </td>

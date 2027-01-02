@@ -27,11 +27,35 @@ public sealed class UserAuthenticationService : IUserAuthenticationService, IAut
         _localUserPasswordService = localUserPasswordService;
     }
 
+    private const int FailedLoginLockThreshold = 10;
+
     public async Task<AuthenticatedUserDescriptor?> AuthenticateAsync(
         Guid tenantId,
         string username,
         string password,
         CancellationToken cancellationToken = default)
+    {
+        var authenticatedUser = await AuthenticateCoreAsync(tenantId, username, password, cancellationToken);
+        if (!username.StartsWith("auth-ticket:", StringComparison.Ordinal))
+        {
+            if (authenticatedUser is null)
+            {
+                await RecordFailedLoginAsync(tenantId, username, cancellationToken);
+            }
+            else
+            {
+                await ResetFailedLoginCountAsync(tenantId, username, cancellationToken);
+            }
+        }
+
+        return authenticatedUser;
+    }
+
+    private async Task<AuthenticatedUserDescriptor?> AuthenticateCoreAsync(
+        Guid tenantId,
+        string username,
+        string password,
+        CancellationToken cancellationToken)
     {
         var exchangedUser = await _authenticationExchangeTicketService.ConsumeAsync(tenantId, username, password, cancellationToken);
         if (exchangedUser is not null)
@@ -51,7 +75,7 @@ public sealed class UserAuthenticationService : IUserAuthenticationService, IAut
         var localUser = await FindLocalUserAsync(tenantId, username, cancellationToken);
         if (localUser is not null)
         {
-            if (!localUser.IsActive)
+            if (!localUser.IsActive || localUser.IsLocked)
             {
                 return null;
             }
@@ -69,7 +93,7 @@ public sealed class UserAuthenticationService : IUserAuthenticationService, IAut
             return await AuthenticateLinkedLdapUserAsync(tenantId, tenant.DisplayName, username, password, cancellationToken);
         }
 
-        if (!linkedLdapUser.IsActive)
+        if (!linkedLdapUser.IsActive || linkedLdapUser.IsLocked)
         {
             return null;
         }
@@ -103,7 +127,7 @@ public sealed class UserAuthenticationService : IUserAuthenticationService, IAut
         var matchedUser = await FindExistingUserByIdentityAsync(tenantId, username.Trim(), cancellationToken);
         if (matchedUser is not null)
         {
-            return matchedUser.IsActive
+            return matchedUser.IsActive && !matchedUser.IsLocked
                 ? ToDescriptor(matchedUser, tenant.DisplayName, authenticationMode)
                 : null;
         }
@@ -225,7 +249,7 @@ public sealed class UserAuthenticationService : IUserAuthenticationService, IAut
         }
 
         var linkedUser = await FindLinkedLdapUserAsync(tenantId, ldapUser, cancellationToken);
-        if (linkedUser is null || !linkedUser.IsActive)
+        if (linkedUser is null || !linkedUser.IsActive || linkedUser.IsLocked)
         {
             return null;
         }
@@ -278,6 +302,52 @@ public sealed class UserAuthenticationService : IUserAuthenticationService, IAut
         {
             user.Phone = ldapUser.Phone;
         }
+    }
+
+    private async Task RecordFailedLoginAsync(Guid tenantId, string username, CancellationToken cancellationToken)
+    {
+        var user = await FindExistingUserByIdentityAsync(tenantId, username, cancellationToken);
+        if (user is null || !user.IsActive || user.IsLocked)
+        {
+            return;
+        }
+
+        await _dbContext.Users
+            .IgnoreQueryFilters()
+            .Where(entity => entity.UserId == user.UserId
+                && entity.TenantId == tenantId
+                && entity.IsActive
+                && !entity.IsLocked)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(entity => entity.FailedLoginCount, entity => entity.FailedLoginCount + 1)
+                    .SetProperty(entity => entity.UpdatedAtUtc, DateTimeOffset.UtcNow),
+                cancellationToken);
+
+        await _dbContext.Entry(user).ReloadAsync(cancellationToken);
+        if (user.IsLocked || user.FailedLoginCount < FailedLoginLockThreshold)
+        {
+            return;
+        }
+
+        user.IsLocked = true;
+        user.ActiveSessionId = Guid.NewGuid();
+        user.MobileSessionId = null;
+        user.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task ResetFailedLoginCountAsync(Guid tenantId, string username, CancellationToken cancellationToken)
+    {
+        var user = await FindExistingUserByIdentityAsync(tenantId, username, cancellationToken);
+        if (user is null || user.FailedLoginCount == 0)
+        {
+            return;
+        }
+
+        user.FailedLoginCount = 0;
+        user.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private static AuthenticatedUserDescriptor ToDescriptor(ApplicationUser user, string tenantName, string authenticationMode)

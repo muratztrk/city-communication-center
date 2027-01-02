@@ -220,6 +220,11 @@ public sealed class UpdateUserCommandHandler : ICommandHandler<UpdateUserCommand
         user.DepartmentId = request.DepartmentId;
         user.RoleCode = roleCode;
         user.IsActive = request.IsActive;
+        if (user.IsLocked || user.FailedLoginCount > 0)
+        {
+            user.IsLocked = false;
+            user.FailedLoginCount = 0;
+        }
         UserRoleAccess.ApplyAdditionalRoleCodes(user, request.AdditionalRoleCodes);
         user.UpdatedAtUtc = DateTimeOffset.UtcNow;
         user.UpdatedByUserId = context.UserId;
@@ -267,6 +272,8 @@ public sealed class UpdateUserCommandHandler : ICommandHandler<UpdateUserCommand
             departments,
             UserRoleAccess.GetAdditionalRoleCodeStrings(user),
             user.MobilePhone,
-            user.LastSuccessfulLoginAtUtc);
+            user.LastSuccessfulLoginAtUtc,
+            user.IsLocked,
+            user.FailedLoginCount);
     }
 }

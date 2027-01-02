@@ -72,7 +72,7 @@ internal sealed class AuthenticationExchangeTicketService : IAuthenticationExcha
 
         var user = await _dbContext.Users
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(entity => entity.TenantId == tenantId && entity.UserId == userId && entity.IsActive, cancellationToken);
+            .FirstOrDefaultAsync(entity => entity.TenantId == tenantId && entity.UserId == userId && entity.IsActive && !entity.IsLocked, cancellationToken);
         if (user is null)
         {
             return null;

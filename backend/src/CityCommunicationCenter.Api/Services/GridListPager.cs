@@ -318,7 +318,7 @@ public sealed class GridListPager
 
         if (string.Equals(key, "isActive", StringComparison.OrdinalIgnoreCase))
         {
-            return user.IsActive ? "Aktif" : "Pasif";
+            return user.IsLocked ? "Kilitli" : user.IsActive ? "Aktif" : "Pasif";
         }
 
         if (string.Equals(key, "userSource", StringComparison.OrdinalIgnoreCase))

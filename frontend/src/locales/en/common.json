@@ -827,6 +827,8 @@
     "directorySelectionRequired": "Select a directory user first",
     "active": "Active",
     "inactive": "Inactive",
+    "locked": "Locked",
+    "failedLoginCount": "Failed login:{{count}}",
     "status": "Status",
     "lastLoginNever": "No login",
     "empty": "No users found yet",

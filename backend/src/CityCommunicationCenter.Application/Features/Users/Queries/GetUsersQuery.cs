@@ -48,7 +48,9 @@ public sealed class GetUsersQueryHandler : IQueryHandler<GetUsersQuery, IReadOnl
                 departments,
                 UserRoleAccess.GetAdditionalRoleCodeStrings(user),
                 user.MobilePhone,
-                user.LastSuccessfulLoginAtUtc));
+                user.LastSuccessfulLoginAtUtc,
+                user.IsLocked,
+                user.FailedLoginCount));
         }
 
         return responses;

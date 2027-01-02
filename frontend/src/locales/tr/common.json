@@ -831,6 +831,8 @@
     "directorySelectionRequired": "Önce bir dizin kullanıcısı seçin",
     "active": "Aktif",
     "inactive": "Pasif",
+    "locked": "Kilitli",
+    "failedLoginCount": "Başarısız Giriş:{{count}}",
     "status": "Durum",
     "lastLoginNever": "Giriş yok",
     "empty": "Henüz kullanıcı bulunmuyor",

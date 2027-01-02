@@ -722,6 +722,7 @@ Yapılabilecek işlemler:
 - Kullanıcı bilgilerini düzenleme
 - Rol ve birim ilişkilerini ayarlama
 - Kullanıcı aktiflik durumunu yönetme
+- 10 başarısız girişten sonra kilitlenen hesabı düzenleyip kaydederek kilidi açma
 
 ### 17.3 Ayarlar
 

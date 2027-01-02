@@ -2988,6 +2988,10 @@ kart bazlı log → [`../tasks/todo.md`](../tasks/todo.md); doc indeksi → [`RE
   boşsa “Giriş yok”); login bu alanı ve `Login` audit kaydını yazar, migration geçmiş Login’lerden
   doldurur (#4300). Tarih ve saat aynı satırdaysa aralarında küçük dairesel bullet vardır; saat
   alt satıra düşerse bullet yoktur. Durum hücresinde durum etiketi ve son giriş metni ortalanır (#4300).
+  10 başarısız parola denemesinde hesap `Kilitli` olur; Durum altında `Başarısız Giriş:{sayı}` yazar.
+  Kilitliyken yeni giriş, trusted-network otomatik giriş ve mobil refresh reddedilir. Başarılı parola
+  sayacı sıfırlar; MFA tamamlanmasa da ardışık hata kesilir. Yönetici kullanıcıyı kaydedince kilit
+  ve sayaç kalkar (#4435).
   Grid Ek Roller/Ek birimler footer Çıkış/Seç ~0.85rem (#r526/#1994).
 - **Rol etiketi e-Devlet (#2000):** `enum.role.EDevletActivityPlan` → `e-Devlet Günlük Faaliyet`
   (eski “… Planı” kaldırıldı; RoleCode değişmez).

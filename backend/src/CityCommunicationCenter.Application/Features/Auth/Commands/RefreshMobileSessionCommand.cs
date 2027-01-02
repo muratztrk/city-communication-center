@@ -29,6 +29,7 @@ public sealed class RefreshMobileSessionCommandHandler : ICommandHandler<Refresh
                 entity => entity.UserId == request.UserId
                     && entity.TenantId == request.TenantId
                     && entity.IsActive
+                    && !entity.IsLocked
                     && entity.MobileSessionId == request.MobileSessionId,
                 cancellationToken);
         if (user is null)

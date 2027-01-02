@@ -51,7 +51,7 @@ public sealed class AuthenticateUserCommandHandler : ICommandHandler<Authenticat
 
         var entity = await _dbContext.Users
             .FirstOrDefaultAsync(u => u.UserId == user.UserId && u.TenantId == user.TenantId, cancellationToken);
-        if (entity is null)
+        if (entity is null || entity.IsLocked)
         {
             return null;
         }
@@ -66,6 +66,7 @@ public sealed class AuthenticateUserCommandHandler : ICommandHandler<Authenticat
 
         var loggedInAtUtc = DateTimeOffset.UtcNow;
         entity.LastSuccessfulLoginAtUtc = loggedInAtUtc;
+        entity.FailedLoginCount = 0;
         entity.UpdatedAtUtc = loggedInAtUtc;
         var departmentName = await _dbContext.Departments
             .Where(department => department.DepartmentId == entity.DepartmentId && department.TenantId == entity.TenantId)

@@ -38,7 +38,9 @@ public sealed record UserSummaryResponse(
     IReadOnlyList<DepartmentSummaryResponse>? Departments = null,
     IReadOnlyList<string>? AdditionalRoleCodes = null,
     string? MobilePhone = null,
-    DateTimeOffset? LastSuccessfulLoginAtUtc = null);
+    DateTimeOffset? LastSuccessfulLoginAtUtc = null,
+    bool IsLocked = false,
+    int FailedLoginCount = 0);
 
 public sealed record CreateUserRequest(
     string? Username,

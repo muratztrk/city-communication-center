@@ -1,3 +1,7 @@
+## Round 1553 — 10 başarısız girişte hesap kilidi
+
+- [x] #4435 10 başarısız parola denemesinde hesap Kilitli olur; Kullanıcılar Durum altında `Başarısız Giriş:{sayı}` yazar. Yönetici kaydı kilidi açar.
+
 ## Round 1552 — iç ağ paging, son tarih popup, LDAP günlük yeni kullanıcı
 
 - [x] #4367 İç ağ ve public IP’de gridler `pageSize` ile sayfalanır; `pageSize` yoksa tam dizi kalır.

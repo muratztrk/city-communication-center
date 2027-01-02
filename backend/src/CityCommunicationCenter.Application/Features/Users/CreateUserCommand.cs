@@ -397,7 +397,9 @@ public sealed class CreateUserCommandHandler : ICommandHandler<CreateUserCommand
             departments,
             UserRoleAccess.GetAdditionalRoleCodeStrings(user),
             user.MobilePhone,
-            user.LastSuccessfulLoginAtUtc);
+            user.LastSuccessfulLoginAtUtc,
+            user.IsLocked,
+            user.FailedLoginCount);
     }
 
     private static string? Truncate(string? value, int maxLength)
